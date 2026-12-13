@@ -1,0 +1,169 @@
+import io
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from recslot.detect import Detection
+from recslot.hotkey import Hotkey, parse_hotkey
+from recslot.log import EventLogger
+from recslot.prompt import Answer
+from recslot.runner import Runner, RunOptions
+from recslot.schedule import Schedule
+from recslot.state import StateStore
+
+JST = timezone(timedelta(hours=9))
+T0 = datetime(2026, 12, 11, 20, 59, 0, tzinfo=JST)
+# Not a parent of tmp_path, so output about test files keeps their real paths.
+TEST_HOME = "C:\\Users\\recslot-test-home"
+
+
+@pytest.fixture(autouse=True)
+def _test_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Output hides the home folder; give tests a fixed one instead of the real one."""
+    monkeypatch.setenv("USERPROFILE", TEST_HOME)
+    monkeypatch.setenv("HOME", TEST_HOME)
+
+
+class FakeClock:
+    """Clock whose sleep() advances time instantly and runs registered hooks."""
+
+    def __init__(self, start: datetime = T0) -> None:
+        self.current = start
+        self.hooks: list[tuple[datetime, Callable[[], None]]] = []
+
+    def now(self) -> datetime:
+        return self.current
+
+    def sleep(self, seconds: float) -> None:
+        self.current += timedelta(seconds=seconds)
+        due = [hook for hook in self.hooks if hook[0] <= self.current]
+        for hook in due:
+            self.hooks.remove(hook)
+            hook[1]()
+
+    def at(self, when: datetime, action: Callable[[], None]) -> None:
+        self.hooks.append((when, action))
+
+
+class RecordingSender:
+    def __init__(self, clock: FakeClock) -> None:
+        self.clock = clock
+        self.sent: list[tuple[datetime, str]] = []
+
+    def send(self, hotkey: Hotkey) -> None:
+        self.sent.append((self.clock.now(), hotkey.text))
+
+
+class FakePrompter:
+    def __init__(self, answer: Answer = Answer.YES, interactive: bool = True) -> None:
+        self.answer = answer
+        self._interactive = interactive
+        self.asked = 0
+
+    @property
+    def interactive(self) -> bool:
+        return self._interactive
+
+    def confirm(self, message: str, timeout: float, should_abort: Callable[[], bool]) -> Answer:
+        self.asked += 1
+        return self.answer
+
+
+class FakeDetector:
+    def __init__(self, *results: Detection) -> None:
+        self.results = list(results) or [Detection.NOT_DETECTED]
+        self.calls: list[Path | None] = []
+
+    def __call__(self, watch_dir: Path | None) -> Detection:
+        self.calls.append(watch_dir)
+        if watch_dir is None:
+            return Detection.UNKNOWN
+        return self.results.pop(0) if len(self.results) > 1 else self.results[0]
+
+
+class Harness:
+    def __init__(self, tmp_path: Path) -> None:
+        self.clock = FakeClock()
+        self.sender = RecordingSender(self.clock)
+        self.store = StateStore(tmp_path / "state")
+        self.output = io.StringIO()
+        self.prompter = FakePrompter()
+        self.detector = FakeDetector()
+        self.alive_pids: set[int] = {1000}
+        self.state_snapshots: list[str] = []
+
+    def is_alive(self, pid: int) -> bool:
+        return pid in self.alive_pids
+
+    def runner(
+        self,
+        schedule: Schedule,
+        *,
+        hotkey: str = "alt+f9",
+        stop_hotkey: str | None = None,
+        watch_dir: Path | None = None,
+        assume_yes: bool = False,
+        output_dir: Path | None = None,
+        dry_run: bool = False,
+        notifier: object = None,
+        crop: object = None,
+        crop_skipped: str = "",
+        crop_queue: object = None,
+    ) -> Runner:
+        options = RunOptions(
+            crop=crop,  # type: ignore[arg-type]
+            crop_skipped=crop_skipped,
+            schedule=schedule,
+            hotkey=parse_hotkey(hotkey),
+            stop_hotkey=parse_hotkey(stop_hotkey or hotkey),
+            watch_dir=watch_dir,
+            assume_yes=assume_yes,
+            lead=10,
+            output_dir=output_dir,
+            dry_run=dry_run,
+        )
+        return Runner(
+            options,
+            sender=self.sender,
+            clock=self.clock,
+            store=self.store,
+            logger=EventLogger(self.clock, self.output),
+            prompter=self.prompter,
+            detector=self.detector,
+            is_alive=self.is_alive,
+            pid=1000,
+            notifier=notifier,  # type: ignore[arg-type]
+            crop_queue=crop_queue,  # type: ignore[arg-type]
+        )
+
+    @property
+    def log(self) -> str:
+        return self.output.getvalue()
+
+    def sent_keys(self) -> list[str]:
+        return [key for _, key in self.sender.sent]
+
+
+@pytest.fixture(autouse=True)
+def no_nvidia_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep tests independent of the NVIDIA App settings of the machine running them."""
+    monkeypatch.setattr("recslot.nvidia.read_gallery_dir", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def no_discord_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never post to a real Discord channel from the tests."""
+    monkeypatch.delenv("RECSLOT_DISCORD_WEBHOOK_URL", raising=False)
+
+    def refuse(url: str, body: bytes, timeout: float):  # type: ignore[no-untyped-def]
+        raise AssertionError("tests must not send real Discord notifications")
+
+    monkeypatch.setattr("recslot.notify.urllib_post", refuse)
+    monkeypatch.setattr("recslot.cli.urllib_post", refuse)
+
+
+@pytest.fixture
+def harness(tmp_path: Path) -> Harness:
+    return Harness(tmp_path)

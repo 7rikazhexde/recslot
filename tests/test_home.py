@@ -1,0 +1,77 @@
+"""Showing the home folder as %USERPROFILE% in output."""
+
+import io
+import os
+from pathlib import Path
+
+import pytest
+
+from recslot.config import parse_config
+from recslot.home import HOME_VARIABLE, hide_home, home_dir
+from recslot.log import EventLogger
+from recslot.notify import DiscordSettings, Notification, build_payload
+from tests.conftest import TEST_HOME, FakeClock
+
+HOME = "C:\\Users\\someone"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("C:\\Users\\someone\\Videos\\a.mp4", "%USERPROFILE%\\Videos\\a.mp4"),
+        ("c:\\users\\SOMEONE\\Videos", "%USERPROFILE%\\Videos"),
+        ("C:/Users/someone/Videos", "%USERPROFILE%/Videos"),
+        ("C:\\Users\\someone/Videos/test1", "%USERPROFILE%/Videos/test1"),
+        ("'C:\\\\Users\\\\someone\\\\Videos'", "'%USERPROFILE%\\\\Videos'"),
+        ("folder C:\\Users\\someone", "folder %USERPROFILE%"),
+        ("C:\\Users\\someone2\\Videos", "C:\\Users\\someone2\\Videos"),
+        ("C:\\Users\\someone\\x, C:\\Users\\someone\\y", "%USERPROFILE%\\x, %USERPROFILE%\\y"),
+        ("D:\\Videos\\a.mp4", "D:\\Videos\\a.mp4"),
+    ],
+)
+def test_hide_home(text: str, expected: str) -> None:
+    assert hide_home(text, HOME) == expected
+
+
+def test_hide_home_reads_the_environment() -> None:
+    # conftest sets USERPROFILE for every test.
+    assert hide_home(f"{TEST_HOME}\\Videos") == f"{HOME_VARIABLE}\\Videos"
+
+
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        ({"USERPROFILE": "C:\\Users\\a\\"}, "C:\\Users\\a"),
+        ({"HOME": "/home/a"}, "/home/a"),
+        ({"USERPROFILE": "C:\\"}, None),
+        ({"HOME": "/"}, None),
+        ({}, None),
+    ],
+)
+def test_home_dir(environ: dict[str, str], expected: str | None) -> None:
+    assert home_dir(environ) == expected
+
+
+@pytest.mark.skipif(os.name != "nt", reason="%VAR% is expanded on Windows only")
+def test_config_watch_dir_expands_userprofile() -> None:
+    config = parse_config({"watch_dir": "%USERPROFILE%\\Videos"})
+    assert config.watch_dir == Path(TEST_HOME) / "Videos"
+
+
+def test_logger_hides_home_in_console_and_file(tmp_path: Path) -> None:
+    out = io.StringIO()
+    log_file = tmp_path / "recslot.log"
+    EventLogger(FakeClock(), out, log_file).event("WATCH", f"recording folder {TEST_HOME}\\Videos")
+    for text in (out.getvalue(), log_file.read_text(encoding="utf-8")):
+        assert "WATCH recording folder %USERPROFILE%\\Videos" in text
+        assert TEST_HOME not in text
+
+
+def test_notification_hides_home() -> None:
+    notification = Notification(
+        "warn", "t", (("出力", f"{TEST_HOME}\\a.mp4"),), f"{TEST_HOME}\\b.mp4: failed"
+    )
+    payload = build_payload(DiscordSettings("https://discord.com/api/webhooks/1/x"), notification)
+    text = str(payload)
+    assert TEST_HOME.split("\\")[-1] not in text
+    assert "%USERPROFILE%" in text

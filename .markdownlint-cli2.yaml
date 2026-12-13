@@ -1,0 +1,10 @@
+# markdownlint (pre-commit hook and the VS Code extension both read this file)
+config:
+  # The Japanese README is written one sentence per line, and table cells hold
+  # whole sentences, so a line-length limit does not fit either README.
+  MD013: false
+
+ignores:
+  - ".venv/**"
+  - "test/sst/**"
+  - "test-report.md"

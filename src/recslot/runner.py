@@ -1,0 +1,593 @@
+"""The ``run`` workflow: wait, check, send the start hotkey, record, send the stop hotkey."""
+
+import contextlib
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import Enum
+from pathlib import Path
+
+from recslot.clock import Clock
+from recslot.crop import CropPlan, CropQueue, CropResult
+from recslot.detect import Detection
+from recslot.hotkey import Hotkey
+from recslot.log import EventLogger
+from recslot.mover import find_new_recordings, list_videos, move_new_recordings
+from recslot.notify import Notification, Notifier
+from recslot.prompt import Answer, Prompter
+from recslot.schedule import Schedule, format_timedelta
+from recslot.sender import KeySender
+from recslot.state import ProcessChecker, RunState, StateStore, Status
+
+Detector = Callable[[Path | None], Detection]
+
+DEFAULT_POLL_INTERVAL = 1.0
+DEFAULT_CONFIRM_TIMEOUT = 60.0
+# The pre-start check samples file sizes 3 s apart and scans the folder twice,
+# which took about 3.5 s on a folder with ~1200 videos. It begins this much
+# before the start key so that the key still goes out on time.
+DEFAULT_DETECT_LEAD = 5.0
+# After the stop hotkey, wait this long before checking that recording really
+# stopped, so that the recorder can finish writing its file.
+DEFAULT_POST_STOP_DELAY = 2.0
+# How long to wait for notifications still being sent when the run ends.
+NOTIFY_FLUSH_TIMEOUT = 10.0
+# Extra time allowed on top of a measured check duration.
+DETECT_LEAD_SLACK = timedelta(seconds=1)
+
+ALREADY_RECORDING_WARNING = (
+    "A recording may already be in progress. "
+    "Sending the start hotkey now would STOP that recording."
+)
+
+
+class Outcome(Enum):
+    COMPLETED = "completed"  # recorded until the scheduled stop time
+    STOPPED = "stopped"  # recording stopped early by `recslot stop`
+    CANCELLED = "cancelled"  # nothing was sent (stop request or declined confirmation)
+    INTERRUPTED = "interrupted"  # Ctrl+C
+
+    @property
+    def exit_code(self) -> int:
+        return {
+            Outcome.COMPLETED: 0,
+            Outcome.STOPPED: 0,
+            Outcome.CANCELLED: 3,
+            Outcome.INTERRUPTED: 130,
+        }[self]
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    schedule: Schedule
+    hotkey: Hotkey
+    stop_hotkey: Hotkey
+    watch_dir: Path | None = None
+    assume_yes: bool = False
+    dry_run: bool = False
+    lead: int = 10
+    # Where watch_dir came from, for the log (e.g. "NVIDIA App gallery location").
+    watch_dir_source: str = ""
+    output_dir: Path | None = None
+    # Masked description of the notification target, for the log.
+    notify_target: str = ""
+    # Crop each finished recording with this preset (in the background, after the run).
+    crop: CropPlan | None = None
+    # Why cropping was asked for but will not happen (e.g. no presets registered).
+    crop_skipped: str = ""
+
+
+class Runner:
+    def __init__(
+        self,
+        options: RunOptions,
+        *,
+        sender: KeySender,
+        clock: Clock,
+        store: StateStore,
+        logger: EventLogger,
+        prompter: Prompter,
+        detector: Detector,
+        is_alive: ProcessChecker,
+        pid: int,
+        keep_awake: Callable[[], AbstractContextManager[None]] = contextlib.nullcontext,
+        poll_interval: float = DEFAULT_POLL_INTERVAL,
+        confirm_timeout: float = DEFAULT_CONFIRM_TIMEOUT,
+        detect_lead: float = DEFAULT_DETECT_LEAD,
+        post_stop_delay: float = DEFAULT_POST_STOP_DELAY,
+        notifier: Notifier | None = None,
+        notify_flush_timeout: float = NOTIFY_FLUSH_TIMEOUT,
+        crop_queue: CropQueue | None = None,
+    ) -> None:
+        self.options = options
+        self._sender = sender
+        self._clock = clock
+        self._store = store
+        self._log = logger
+        self._prompter = prompter
+        self._detector = detector
+        self._is_alive = is_alive
+        self._pid = pid
+        self._keep_awake = keep_awake
+        self._poll_interval = poll_interval
+        self._confirm_timeout = confirm_timeout
+        self._detect_lead = timedelta(seconds=detect_lead)
+        self._post_stop_delay = post_stop_delay
+        self._videos_before: set[Path] = set()
+        self._notifier = notifier
+        self._notify_flush_timeout = notify_flush_timeout
+        self._started_at: datetime | None = None
+        self._stopped_at: datetime | None = None
+        self._moved: list[Path] = []
+        self.crop_queue = crop_queue
+        self._crop_sources: list[Path] = []
+
+        self._state: RunState | None = None
+        self._last_detect_duration: timedelta | None = None
+        self._recording = False
+        self._stop_sent = False
+        self._unknown_reported = False
+
+    # ----------------------------------------------------------------- public
+
+    def run(self) -> Outcome:
+        """Execute the reservation. Raises AlreadyRunningError if another run is active."""
+        schedule = self.options.schedule
+        now = self._clock.now()
+        self._state = RunState(
+            pid=self._pid,
+            status=Status.WAITING,
+            start_at=max(schedule.start_key_at, now),
+            stop_at=schedule.stop_at_for(max(schedule.start_key_at, now)),
+            recording_started_at=None,
+            hotkey=self.options.hotkey.text,
+            stop_hotkey=self.options.stop_hotkey.text,
+            updated_at=now,
+        )
+        warning = self._store.acquire(self._state, self._is_alive)
+        try:
+            # Clear only after acquiring: a leftover request may belong to a live run.
+            self._store.clear_stop_request()
+            if warning:
+                self._log.event("WARN", warning)
+            with self._keep_awake():
+                return self._run_locked()
+        except KeyboardInterrupt:
+            self._log.clear_status()
+            if self._recording and not self._stop_sent:
+                self._log.event("INTERRUPT", "Ctrl+C received while recording")
+                self._send_stop()
+                self._notify_complete(Outcome.INTERRUPTED)
+            else:
+                self._log.event("CANCEL", "Ctrl+C received before recording; no hotkey sent")
+            return Outcome.INTERRUPTED
+        except Exception as exc:
+            self._log.clear_status()
+            self._log.event("ERROR", f"{type(exc).__name__}: {exc}")
+            if self._recording and not self._stop_sent:
+                # Leaving the recorder running unattended is worse than a
+                # possibly redundant stop attempt.
+                with contextlib.suppress(Exception):
+                    self._send_stop()
+            self._notify(
+                "error",
+                "recslot でエラーが発生しました",
+                (("エラー", f"{type(exc).__name__}: {exc}"),),
+            )
+            raise
+        finally:
+            self._log.clear_status()
+            if self._notifier is not None:
+                self._notifier.close(self._notify_flush_timeout)
+            self._store.remove()
+            self._store.clear_stop_request()
+
+    # ---------------------------------------------------------------- phases
+
+    def _run_locked(self) -> Outcome:
+        opts = self.options
+        schedule = opts.schedule
+        stop_text = (
+            f"stop at {_fmt(schedule.end_at)}"
+            if schedule.end_at is not None
+            else f"stop after {format_timedelta(schedule.duration or timedelta())} "
+            f"(planned {_fmt(schedule.start_at + (schedule.duration or timedelta()))})"
+        )
+        if schedule.margin:
+            stop_text += (
+                f", margin {format_timedelta(schedule.margin)} "
+                f"(start key at {_fmt(max(schedule.start_key_at, self._clock.now()))}, "
+                f"stop key at {_fmt(schedule.planned_stop_at)})"
+            )
+        self._log.event(
+            "SCHEDULED",
+            f"start at {_fmt(schedule.start_at)}, {stop_text}, hotkey {opts.hotkey.text}, "
+            f"stop hotkey {opts.stop_hotkey.text}" + (" [dry-run]" if opts.dry_run else ""),
+        )
+
+        if opts.watch_dir is not None:
+            source = f" ({opts.watch_dir_source})" if opts.watch_dir_source else ""
+            self._log.event("WATCH", f"recording folder {opts.watch_dir}{source}")
+        if opts.output_dir is not None:
+            self._log.event("OUTPUT", f"finished recordings will be moved to {opts.output_dir}")
+        if opts.notify_target:
+            self._log.event("NOTIFY", opts.notify_target)
+        if opts.crop is not None:
+            self._log.event(
+                "CROP", f"finished recordings will be processed: {opts.crop.describe()}"
+            )
+        elif opts.crop_skipped:
+            self._log.event("CROP", opts.crop_skipped)
+
+        self._initial_check()
+
+        detect_at = schedule.start_key_at - self._effective_detect_lead()
+        if opts.watch_dir is not None and not self._wait_until(detect_at, self._countdown):
+            return self._cancel_waiting()
+
+        if not self._pre_start_check():
+            return Outcome.CANCELLED
+
+        if not self._wait_until(schedule.start_key_at, self._countdown):
+            return self._cancel_waiting()
+
+        if (opts.output_dir is not None or opts.crop is not None) and opts.watch_dir is not None:
+            # Remember what already exists so that only this recording is moved later.
+            self._videos_before = list_videos(opts.watch_dir)
+        started_at = self._clock.now()
+        self._send(self.options.hotkey, "START")
+        self._recording = True
+        self._started_at = started_at
+        stop_at = schedule.stop_at_for(started_at)
+        self._update_state(
+            status=Status.RECORDING, recording_started_at=started_at, stop_at=stop_at
+        )
+        self._notify_start(started_at, stop_at)
+
+        reached = self._wait_until(stop_at, lambda remaining: self._recording_status(stop_at))
+        if not reached:
+            self._log.event("STOP_REQUEST", "stop requested while recording")
+        self._update_state(status=Status.STOPPING)
+        self._send_stop()
+        self._after_stop()
+        outcome = Outcome.COMPLETED if reached else Outcome.STOPPED
+        self._notify_complete(outcome)
+        # Queued only now so that the crop report always comes after the complete notice.
+        self._queue_crops()
+        return outcome
+
+    def _after_stop(self) -> None:
+        opts = self.options
+        if opts.watch_dir is None:
+            return
+        if opts.dry_run:
+            if opts.output_dir is not None:
+                self._log.event(
+                    "MOVE", f"dry-run: new recordings would be moved to {opts.output_dir}"
+                )
+            if opts.crop is not None:
+                self._log.event(
+                    "CROP", f"dry-run: new recordings would be processed ({opts.crop.describe()})"
+                )
+            return
+        self._clock.sleep(self._post_stop_delay)
+        if self._detector(opts.watch_dir) is Detection.RECORDING_LIKELY:
+            # The hotkey only toggles, so a recording that was already running
+            # (or a missed key) leaves the recorder in the opposite state.
+            self._warn(
+                "a recording still seems to be in progress after the stop hotkey; "
+                "the recorder may be out of sync. Check it and stop it manually if needed "
+                "(recslot stop --force sends the stop hotkey once).",
+                "停止キーのあとも録画が続いているようです",
+                "録画ソフトの状態と食い違っている可能性があります。確認して、必要なら手動で止めてください。",
+            )
+        if opts.output_dir is not None:
+            self._move_recordings(opts.watch_dir, opts.output_dir)
+            if opts.crop is not None:
+                self._crop_sources = list(self._moved)
+        elif opts.crop is not None:
+            self._crop_sources = self._find_recordings(opts.watch_dir)
+
+    def _find_recordings(self, watch_dir: Path) -> list[Path]:
+        result = find_new_recordings(watch_dir, self._videos_before, self._clock)
+        plan = self.options.crop
+        action = plan.action if plan is not None else "処理"
+        for path in result.pending:
+            self._warn(
+                f"not processed (still being written or locked): {path}",
+                f"録画ファイルを{action}できませんでした",
+                f"書き込み中かロックされています: {path.name}",
+            )
+        if not result.moved and not result.pending:
+            self._warn(
+                f"no new recording found in {watch_dir}; nothing processed",
+                f"{action}する録画ファイルが見つかりませんでした",
+                "録画が始まっていなかった可能性があります。",
+            )
+        return [path for path, _ in result.moved]
+
+    def _queue_crops(self) -> None:
+        plan = self.options.crop
+        if plan is None or self.crop_queue is None:
+            return
+        for source in self._crop_sources:
+            job = plan.job_for(source)
+            self._log.event("CROP", f"queued {source.name} -> {job.output.name}")
+            self.crop_queue.submit(
+                job, lambda line: self._log.event("CROP", line), self._report_crop
+            )
+
+    def _report_crop(self, result: CropResult) -> None:
+        """Called on the crop thread when one job ends (possibly after run() returned)."""
+        job = result.job
+        plan = self.options.crop
+        action = plan.action if plan is not None else "処理"
+        if result.ok:
+            self._log.event(
+                "CROP", f"done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)"
+            )
+            self._notify(
+                "complete",
+                f"{action}が完了しました",
+                (
+                    ("元のファイル", job.source.name),
+                    ("出力", f"{job.output.name} ({format_size(job.output)})"),
+                    *((("プリセット", plan.preset),) if plan is not None and plan.rect else ()),
+                    ("処理時間", f"{result.seconds:.1f} 秒"),
+                ),
+            )
+        else:
+            self._warn(
+                f"{job.describe()} failed for {job.source}: {result.error}",
+                f"{action}できませんでした",
+                f"{job.source.name}: {result.error}",
+            )
+
+    def close_notifications(self) -> None:
+        """Send what is still queued (for notifications sent after run() returned)."""
+        if self._notifier is not None:
+            self._notifier.close(self._notify_flush_timeout)
+
+    def _move_recordings(self, watch_dir: Path, output_dir: Path) -> None:
+        result = move_new_recordings(watch_dir, self._videos_before, output_dir, self._clock)
+        for source, destination in result.moved:
+            self._log.event("MOVE", f"{source} -> {destination}")
+            self._moved.append(destination)
+        for path in result.pending:
+            self._warn(
+                f"not moved (still being written or locked): {path}",
+                "録画ファイルを移動できませんでした",
+                f"書き込み中かロックされています: {path.name}",
+            )
+        if not result.moved and not result.pending:
+            self._warn(
+                f"no new recording found in {watch_dir}; nothing moved",
+                "移動する録画ファイルが見つかりませんでした",
+                "録画が始まっていなかった可能性があります。",
+            )
+
+    def _initial_check(self) -> None:
+        if self.options.watch_dir is None:
+            self._log.event(
+                "DETECT",
+                "recording folder unknown (not found in NVIDIA App settings, --watch-dir or "
+                "config.toml); recordings started manually cannot be detected",
+            )
+            self._unknown_reported = True
+            return
+        # Skip when the pre-start check would follow almost immediately anyway.
+        time_left = self.options.schedule.start_key_at - self._clock.now()
+        if time_left <= self._detect_lead * 2:
+            return
+        result = self._detect()
+        if result is Detection.RECORDING_LIKELY:
+            self._log.event(
+                "WARN",
+                "a recording may already be in progress; it will be checked again "
+                "right before the start time",
+            )
+
+    def _pre_start_check(self) -> bool:
+        """Return False if the reservation was cancelled."""
+        result = self._detect()
+        if result is not Detection.RECORDING_LIKELY:
+            return True
+        self._log.event("WARN", ALREADY_RECORDING_WARNING)
+        if self.options.assume_yes:
+            self._log.event("CONFIRM", "continuing without confirmation (--yes)")
+            return True
+        if not self._prompter.interactive:
+            self._log.event("CANCEL", "stdin is not interactive and --yes was not given")
+            self._notify_already_recording("確認できないため予約を取り消しました")
+            return False
+        answer = self._prompter.confirm(
+            "Continue? [y/N] ", self._confirm_timeout, self._store.stop_requested
+        )
+        if answer is Answer.YES:
+            self._log.event("CONFIRM", "continuing at user's request")
+            return True
+        if answer is Answer.ABORTED:
+            self._store.consume_stop_request()
+            self._log.event("STOP_REQUEST", "stop requested while waiting for confirmation")
+        reason = {
+            Answer.NO: "declined by user",
+            Answer.TIMEOUT: f"no answer within {int(self._confirm_timeout)} seconds",
+            Answer.ABORTED: "stop requested",
+        }[answer]
+        self._log.event("CANCEL", f"reservation cancelled ({reason}); no hotkey sent")
+        if answer is not Answer.ABORTED:
+            self._notify_already_recording("予約を取り消しました")
+        return False
+
+    def _cancel_waiting(self) -> Outcome:
+        self._log.event("STOP_REQUEST", "stop requested while waiting")
+        self._log.event("CANCEL", "reservation cancelled; no hotkey sent")
+        return Outcome.CANCELLED
+
+    # --------------------------------------------------------------- helpers
+
+    def _effective_detect_lead(self) -> timedelta:
+        # A large watch folder can make the check slower than the default lead;
+        # the startup check tells how long it really takes on this folder.
+        if self._last_detect_duration is None:
+            return self._detect_lead
+        return max(self._detect_lead, self._last_detect_duration + DETECT_LEAD_SLACK)
+
+    def _detect(self) -> Detection:
+        began = self._clock.now()
+        result = self._detector(self.options.watch_dir)
+        self._last_detect_duration = self._clock.now() - began
+        if result is Detection.UNKNOWN:
+            if not self._unknown_reported:
+                self._log.event(
+                    "DETECT", f"unknown (cannot access watch_dir {self.options.watch_dir})"
+                )
+                self._unknown_reported = True
+        else:
+            self._log.event("DETECT", str(result))
+        return result
+
+    def _wait_until(self, target: datetime, on_tick: Callable[[float], None]) -> bool:
+        """Wait until ``target``; return False if a stop was requested first.
+
+        Polls the wall clock instead of sleeping once, so that resuming from
+        sleep or a clock adjustment cannot make the wait overshoot.
+        """
+        while True:
+            if self._store.consume_stop_request():
+                return False
+            remaining = (target - self._clock.now()).total_seconds()
+            if remaining <= 0:
+                return True
+            on_tick(remaining)
+            self._clock.sleep(min(self._poll_interval, remaining))
+
+    def _countdown(self, remaining: float) -> None:
+        if remaining <= self.options.lead:
+            self._log.status(f"Starting in {int(remaining + 0.999)}s ...")
+        else:
+            delta = timedelta(seconds=remaining)
+            self._log.status(
+                f"Waiting: start key at {_fmt(self.options.schedule.start_key_at)} "
+                f"(in {format_timedelta(delta)})"
+            )
+
+    def _recording_status(self, stop_at: datetime) -> None:
+        remaining = stop_at - self._clock.now()
+        self._log.status(
+            f"Recording: {format_timedelta(remaining)} remaining (stops at {_fmt(stop_at)})"
+        )
+
+    def _send(self, hotkey: Hotkey, kind: str) -> None:
+        self._log.clear_status()
+        self._sender.send(hotkey)
+        if self.options.dry_run:
+            self._log.event(kind, f"hotkey not sent (dry-run: {hotkey.text})")
+        else:
+            self._log.event(kind, f"hotkey sent ({hotkey.text})")
+
+    def _send_stop(self) -> None:
+        # Mark first: a second Ctrl+C during sending must not toggle recording again.
+        self._stop_sent = True
+        # Taken before sending, like the start time, so both measure the same point.
+        self._stopped_at = self._clock.now()
+        self._send(self.options.stop_hotkey, "STOP")
+        self._recording = False
+
+    # ---------------------------------------------------------- notifications
+
+    def _notify(
+        self,
+        kind: str,
+        title: str,
+        fields: tuple[tuple[str, str], ...] = (),
+        description: str = "",
+    ) -> None:
+        if self._notifier is None:
+            return
+        try:
+            self._notifier.send(
+                Notification(kind, title, fields, description, timestamp=self._clock.now())
+            )
+        except Exception as exc:  # a notification must never break the recording
+            self._log.event("WARN", f"notification not sent: {type(exc).__name__}: {exc}")
+
+    def _warn(self, message: str, title: str, description: str = "") -> None:
+        self._log.event("WARN", message)
+        self._notify("warn", title, description=description)
+
+    def _notify_start(self, started_at: datetime, stop_at: datetime) -> None:
+        schedule = self.options.schedule
+        if schedule.end_at is not None:
+            length = f"{_hms(schedule.end_at)} まで"
+        else:
+            length = format_timedelta(schedule.duration or timedelta())
+        fields = [("開始", _hms(started_at)), ("停止予定", _hms(stop_at)), ("録画時間", length)]
+        if schedule.margin:
+            fields.append(("マージン", format_timedelta(schedule.margin)))
+        self._notify("start", "録画を開始しました", tuple(fields))
+
+    def _notify_complete(self, outcome: "Outcome") -> None:
+        if self._started_at is None:
+            return
+        stopped = self._stopped_at or self._clock.now()
+        fields = [
+            ("開始", _hms(self._started_at)),
+            ("停止", _hms(stopped)),
+            ("録画時間", format_length(stopped - self._started_at)),
+            ("結果", OUTCOME_TEXT.get(outcome, outcome.value)),
+        ]
+        for path in self._moved:
+            fields.append(("移動したファイル", f"{path.name} ({format_size(path)})"))
+        if self._crop_sources and self.options.crop is not None:
+            count = len(self._crop_sources)
+            action = self.options.crop.action
+            fields.append((action, f"{count} 本を処理中"))
+        title = "録画が完了しました" if outcome is Outcome.COMPLETED else "録画を停止しました"
+        self._notify("complete", title, tuple(fields))
+
+    def _notify_already_recording(self, title: str) -> None:
+        self._notify(
+            "warn",
+            title,
+            description="すでに録画中の可能性があり、開始キーを送ると今の録画が止まるため、"
+            "キーを送りませんでした。",
+        )
+
+    def _update_state(self, **changes: object) -> None:
+        assert self._state is not None
+        self._state = self._state.with_changes(updated_at=self._clock.now(), **changes)
+        self._store.write(self._state)
+
+
+OUTCOME_TEXT = {
+    Outcome.COMPLETED: "予定どおり終了",
+    Outcome.STOPPED: "途中で停止（recslot stop）",
+    Outcome.INTERRUPTED: "中断（Ctrl+C）",
+}
+
+
+def format_length(delta: timedelta) -> str:
+    """Format an elapsed time rounded to the nearest second (format_timedelta rounds up)."""
+    return format_timedelta(timedelta(seconds=round(max(0.0, delta.total_seconds()))))
+
+
+def _hms(value: datetime) -> str:
+    return value.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def format_size(path: Path) -> str:
+    try:
+        size = float(path.stat().st_size)
+    except OSError:
+        return "?"
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return "?"
+
+
+def _fmt(value: datetime | None) -> str:
+    return value.strftime("%Y-%m-%d %H:%M:%S") if value else "-"

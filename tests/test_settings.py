@@ -1,0 +1,144 @@
+import tomllib
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from recslot.config import ConfigError, load_config
+from recslot.notify import ENV_WEBHOOK_URL, DiscordConfig
+from recslot.settings import (
+    SettingsForm,
+    apply_form,
+    dump_toml,
+    form_from_raw,
+    read_raw,
+    save,
+    update_webhook_env,
+)
+
+# Made-up webhooks: not real.
+URL = "https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz"
+OTHER = "https://discord.com/api/webhooks/987654321098765432/ZyXwVuTsRqPoNmLkJiHg"
+
+
+class FakeEnvironment:
+    def __init__(self, **values: str) -> None:
+        self.values = dict(values)
+
+    def read(self, name: str) -> str | None:
+        return self.values.get(name)
+
+    def write(self, name: str, value: str | None) -> None:
+        if value is None:
+            self.values.pop(name, None)
+        else:
+            self.values[name] = value
+
+
+class TestForm:
+    def test_missing_file_shows_defaults(self, tmp_path: Path) -> None:
+        assert form_from_raw(read_raw(tmp_path / "none.toml")) == SettingsForm()
+
+    def test_existing_values_are_shown(self) -> None:
+        raw = {
+            "hotkey": "alt+f9",
+            "lead": 5,
+            "margin": "2s",
+            "notify": {"discord": {"events": ["warn"], "mention": "<@1>"}},
+        }
+        form = form_from_raw(raw)
+        assert (form.hotkey, form.lead, form.margin) == ("alt+f9", "5", "2s")
+        assert form.discord_events == {"warn"} and form.discord_mention == "<@1>"
+
+    def test_empty_fields_remove_keys(self) -> None:
+        data = apply_form({"hotkey": "alt+f9", "lead": 5}, SettingsForm())
+        assert data == {}
+
+    def test_values_are_written_with_types(self) -> None:
+        form = SettingsForm(hotkey=" ctrl+f9 ", lead="3", margin="1.5", watch_dir=r"D:\rec")
+        assert apply_form({}, form) == {
+            "hotkey": "ctrl+f9",
+            "watch_dir": r"D:\rec",
+            "lead": 3,
+            "margin": "1.5",
+        }
+
+    def test_bad_lead(self) -> None:
+        with pytest.raises(ConfigError, match="整数"):
+            apply_form({}, SettingsForm(lead="ten"))
+
+    def test_webhook_url_in_the_file_is_kept(self) -> None:
+        raw = {"notify": {"discord": {"webhook_url": URL, "username": "old"}}}
+        data = apply_form(raw, SettingsForm(discord_events={"start", "error"}))
+        assert data == {"notify": {"discord": {"webhook_url": URL, "events": ["start", "error"]}}}
+
+    def test_default_discord_options_add_no_table(self) -> None:
+        assert apply_form({}, SettingsForm()) == {}
+
+    def test_changed_events_add_the_table(self) -> None:
+        data = apply_form({}, SettingsForm(discord_events={"start", "complete", "warn", "error"}))
+        assert data == {"notify": {"discord": {"events": ["start", "complete", "warn", "error"]}}}
+
+
+class TestSave:
+    def test_round_trip(self, tmp_path: Path) -> None:
+        path = tmp_path / "recslot" / "config.toml"
+        form = SettingsForm(
+            hotkey="alt+f9",
+            watch_dir=r"C:\Users\me\Videos",
+            lead="5",
+            margin="2",
+            discord_username='bot "quoted"',
+            discord_events={"start", "warn"},
+        )
+        save(path, apply_form({}, form))
+        config = load_config(path)
+        assert config.watch_dir == Path(r"C:\Users\me\Videos")
+        assert config.lead == 5 and config.margin == timedelta(seconds=2)
+        assert config.discord == DiscordConfig(
+            username='bot "quoted"', events=frozenset({"start", "warn"})
+        )
+        assert form_from_raw(read_raw(path)) == form
+
+    def test_invalid_values_write_nothing(self, tmp_path: Path) -> None:
+        path = tmp_path / "config.toml"
+        path.write_text('hotkey = "alt+f9"\n', encoding="utf-8")
+        with pytest.raises(ConfigError):
+            save(path, apply_form({}, SettingsForm(margin="soon")))
+        assert path.read_text(encoding="utf-8") == 'hotkey = "alt+f9"\n'
+
+    def test_old_file_is_kept_as_backup(self, tmp_path: Path) -> None:
+        path = tmp_path / "config.toml"
+        path.write_text('# mine\nhotkey = "alt+f9"\n', encoding="utf-8")
+        save(path, apply_form({}, SettingsForm(hotkey="alt+f10")))
+        assert (tmp_path / "config.toml.bak").read_text(encoding="utf-8").startswith("# mine")
+        assert load_config(path).hotkey == "alt+f10"
+
+    def test_dump_is_valid_toml(self) -> None:
+        data = {"a": "x\\y", "n": 1, "notify": {"discord": {"events": ["start"]}}}
+        assert tomllib.loads(dump_toml(data)) == data
+
+
+class TestWebhookEnvironment:
+    def test_leave_unchanged(self) -> None:
+        env = FakeEnvironment(**{ENV_WEBHOOK_URL: URL})
+        assert update_webhook_env("", False, env, {}) is None  # type: ignore[arg-type]
+        assert env.values[ENV_WEBHOOK_URL] == URL
+
+    def test_set_and_apply_to_this_process(self) -> None:
+        env, process = FakeEnvironment(), {}
+        message = update_webhook_env(f" {OTHER} ", False, env, process)  # type: ignore[arg-type]
+        assert env.values[ENV_WEBHOOK_URL] == OTHER and process[ENV_WEBHOOK_URL] == OTHER
+        assert message is not None and "****/****" in message
+        assert "9876" not in message and OTHER not in message
+
+    def test_remove(self) -> None:
+        env, process = FakeEnvironment(**{ENV_WEBHOOK_URL: URL}), {ENV_WEBHOOK_URL: URL}
+        update_webhook_env("", True, env, process)  # type: ignore[arg-type]
+        assert ENV_WEBHOOK_URL not in env.values and ENV_WEBHOOK_URL not in process
+
+    def test_invalid_url_is_not_saved_or_shown(self) -> None:
+        env = FakeEnvironment()
+        with pytest.raises(ConfigError) as info:
+            update_webhook_env("https://example.com/hook/SECRET", False, env, {})  # type: ignore[arg-type]
+        assert env.values == {} and "SECRET" not in str(info.value)

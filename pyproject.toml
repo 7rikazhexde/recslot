@@ -1,0 +1,52 @@
+[project]
+name = "recslot"
+version = "0.1.0"
+description = "Schedule screen recordings on Windows by sending start/stop hotkeys at given times."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "7rikazhexde", email = "33836132+7rikazhexde@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+recslot = "recslot.cli:main"
+
+[project.gui-scripts]
+recslot-gui = "recslot.gui:main"
+
+[project.optional-dependencies]
+gui = [
+    "flet[desktop]>=1.1.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.2.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# Japanese GUI strings use full-width punctuation on purpose.
+allowed-confusables = ["（", "）", "？"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["e2e: runs recslot in subprocesses (slower)"]

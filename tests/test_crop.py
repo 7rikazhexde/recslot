@@ -1,0 +1,415 @@
+from pathlib import Path
+
+import pytest
+
+from recslot import cli
+from recslot.config import ConfigError, parse_config
+from recslot.crop import (
+    CropError,
+    CropJob,
+    Cropper,
+    CropRect,
+    OutsideVideoError,
+    VideoInfo,
+    align_crop_for_nvdec,
+    gpu_command,
+    legacy_command,
+    parse_crop,
+    plan_outputs,
+    resized_size,
+    resolve_crop,
+)
+from recslot.settings import dump_toml, read_raw
+
+FHD = VideoInfo("av1", 1920, 1080)
+
+
+def value_after(command: list[str], flag: str) -> str:
+    return command[command.index(flag) + 1]
+
+
+# ------------------------------------------------------------------- parsing
+
+
+@pytest.mark.parametrize("text", ["912:509:44:314", "crop=912:509:44:314", " 912:509:44:314 "])
+def test_parse_crop(text: str) -> None:
+    assert parse_crop(text) == CropRect(912, 509, 44, 314)
+
+
+@pytest.mark.parametrize("text", ["912:509:44", "a:b:c:d", "0:509:44:314", "912:509:-1:0"])
+def test_parse_crop_rejects(text: str) -> None:
+    with pytest.raises(CropError):
+        parse_crop(text)
+
+
+def test_resolve_crop_prefers_presets() -> None:
+    presets = {"ip": CropRect(826, 462, 0, 665)}
+    assert resolve_crop("ip", presets) == CropRect(826, 462, 0, 665)
+    assert resolve_crop("10:10:0:0", presets) == CropRect(10, 10, 0, 0)
+    with pytest.raises(CropError, match=r"unknown crop preset 'pd'.*ip"):
+        resolve_crop("pd", presets)
+
+
+# ----------------------------------------------------------------- alignment
+
+
+def test_align_moves_left_and_top_to_multiples_of_four() -> None:
+    # Measured: NVDEC would otherwise crop from y=312 instead of 314.
+    aligned = align_crop_for_nvdec(CropRect(912, 509, 44, 314), FHD)
+    assert aligned == CropRect(912, 506, 44, 316)
+
+
+def test_align_stays_inside_the_chosen_rectangle() -> None:
+    rect = CropRect(1255, 708, 3, 671)
+    aligned = align_crop_for_nvdec(rect, VideoInfo("h264", 2560, 1440))
+    assert aligned.x >= rect.x and aligned.y >= rect.y
+    assert aligned.x + aligned.width <= rect.x + rect.width
+    assert aligned.y + aligned.height <= rect.y + rect.height
+    assert aligned.x % 4 == 0 and aligned.y % 4 == 0
+    assert aligned.width % 2 == 0 and aligned.height % 2 == 0
+
+
+def test_align_rejects_rectangles_outside_the_video() -> None:
+    with pytest.raises(CropError, match="outside the 1920x1080 video"):
+        align_crop_for_nvdec(CropRect(826, 462, 0, 665), FHD)
+
+
+def test_align_rejects_tiny_rectangles() -> None:
+    with pytest.raises(CropError, match="too small"):
+        align_crop_for_nvdec(CropRect(2, 2, 1, 1), FHD)
+
+
+def test_resized_size_keeps_aspect_and_even() -> None:
+    assert resized_size(912, 506, 640) == (640, 356)
+    assert resized_size(912, 506, 641) == (640, 356)
+
+
+# ------------------------------------------------------------------ commands
+
+
+def make_job(**changes: object) -> CropJob:
+    values: dict[str, object] = {
+        "source": Path("in.mp4"),
+        "output": Path("out.mp4"),
+        "rect": CropRect(912, 509, 44, 314),
+        "resize_width": 640,
+    }
+    values.update(changes)
+    return CropJob(**values)  # type: ignore[arg-type]
+
+
+def test_gpu_command_crops_and_resizes_in_the_decoder() -> None:
+    command = gpu_command(make_job(), FHD, "ffmpeg")
+    assert value_after(command, "-c:v") == "av1_cuvid"
+    assert value_after(command, "-hwaccel_output_format") == "cuda"
+    # top x bottom x left x right for the aligned 912x506 at (44, 316)
+    assert value_after(command, "-crop") == "316x258x44x964"
+    assert value_after(command, "-resize") == "640x356"
+    assert command.index("-crop") < command.index("-i")  # decoder options go first
+    assert command[-3:] == ["-c:a", "copy", "out.mp4"]
+    assert "h264_nvenc" in command
+
+
+def test_gpu_command_skips_resize_when_size_matches() -> None:
+    command = gpu_command(make_job(rect=CropRect(640, 360, 0, 0)), FHD)
+    assert "-resize" not in command
+    assert "-resize" not in gpu_command(make_job(resize_width=None), FHD)
+
+
+def test_gpu_command_needs_a_cuvid_decoder() -> None:
+    with pytest.raises(CropError, match="no GPU decoder"):
+        gpu_command(make_job(), VideoInfo("mpeg4", 1920, 1080))
+
+
+def test_legacy_command_matches_video_tools() -> None:
+    command = legacy_command(make_job())
+    assert value_after(command, "-vf") == (
+        "crop=912:509:44:314,scale=640:-2,format=nv12,hwupload_cuda"
+    )
+    assert command[-5:] == ["-c:a", "aac", "-b:a", "128k", "out.mp4"]
+
+
+def test_resize_only_commands() -> None:
+    job = make_job(rect=None)
+    command = gpu_command(job, FHD)
+    assert "-crop" not in command
+    assert value_after(command, "-resize") == "640x360"
+    assert value_after(legacy_command(job), "-vf") == "scale=640:-2,format=nv12,hwupload_cuda"
+    assert job.describe() == "width 640"
+
+
+# -------------------------------------------------------------------- runner
+
+
+class FakeRun:
+    def __init__(self, *codes: int) -> None:
+        self.codes = list(codes)
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command: list[str]) -> int:
+        self.commands.append(list(command))
+        return self.codes.pop(0)
+
+
+def make_cropper(run: FakeRun, info: VideoInfo | None = FHD) -> tuple[Cropper, list[str]]:
+    lines: list[str] = []
+    ticks = iter(range(100))
+    cropper = Cropper(
+        ffmpeg="ffmpeg",
+        prober=lambda path: info,
+        runner=run,
+        echo=lines.append,
+        clock=lambda: float(next(ticks)),
+    )
+    return cropper, lines
+
+
+def test_cropper_uses_gpu_first(tmp_path: Path) -> None:
+    run = FakeRun(0)
+    cropper, lines = make_cropper(run)
+    assert cropper.run(make_job(output=tmp_path / "o.mp4"))
+    assert len(run.commands) == 1 and "-crop" in run.commands[0]
+    assert lines[-1] == "[gpu] done in 1.0 s"
+
+
+def test_cropper_falls_back_to_legacy(tmp_path: Path) -> None:
+    run = FakeRun(1, 0)
+    cropper, lines = make_cropper(run)
+    assert cropper.run(make_job(output=tmp_path / "o.mp4"))
+    assert "-crop" in run.commands[0] and "-vf" in run.commands[1]
+    assert "falling back to the legacy method" in lines
+
+
+def test_cropper_gpu_only_does_not_fall_back(tmp_path: Path) -> None:
+    run = FakeRun(1)
+    cropper, _ = make_cropper(run)
+    assert not cropper.run(make_job(output=tmp_path / "o.mp4"), "gpu")
+    assert len(run.commands) == 1
+
+
+def test_cropper_without_probe_goes_legacy(tmp_path: Path) -> None:
+    run = FakeRun(0)
+    cropper, lines = make_cropper(run, info=None)
+    assert cropper.run(make_job(output=tmp_path / "o.mp4"))
+    assert "-vf" in run.commands[0]
+    assert lines[0] == "gpu: cannot read the video stream with ffprobe"
+
+
+def test_cropper_stops_when_the_crop_is_outside_the_video(tmp_path: Path) -> None:
+    # e.g. the preset of the original video applied to an already cropped one
+    run = FakeRun()
+    cropper, _ = make_cropper(run, VideoInfo("h264", 912, 506))
+    for method in ("auto", "legacy"):
+        with pytest.raises(OutsideVideoError, match="already cropped"):
+            cropper.run(make_job(output=tmp_path / "o.mp4"), method)
+    assert run.commands == []  # no legacy run that would fail with an ffmpeg error
+    # A resize alone does not care about the rectangle.
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run, VideoInfo("h264", 912, 506))
+    assert cropper.run(make_job(rect=None, output=tmp_path / "r.mp4"))
+
+
+def test_cropper_legacy_method(tmp_path: Path) -> None:
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run)
+    assert cropper.run(make_job(output=tmp_path / "o.mp4"), "legacy")
+    assert "-vf" in run.commands[0]
+
+
+def test_cropper_needs_ffmpeg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("recslot.crop.shutil.which", lambda name: None)
+    with pytest.raises(CropError, match="ffmpeg not found"):
+        Cropper().run(make_job(output=tmp_path / "o.mp4"))
+
+
+def test_cropper_rejects_unknown_method(tmp_path: Path) -> None:
+    cropper, _ = make_cropper(FakeRun())
+    with pytest.raises(CropError, match="method must be one of"):
+        cropper.run(make_job(output=tmp_path / "o.mp4"), "fast")
+
+
+# ------------------------------------------------------------------- outputs
+
+
+def touch(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    return path
+
+
+def test_plan_file_next_to_itself(tmp_path: Path) -> None:
+    video = touch(tmp_path / "a.mp4")
+    touch(tmp_path / "a_crop.mp4")
+    assert plan_outputs(video, None, False) == [(video, tmp_path / "a_crop_2.mp4")]
+
+
+def test_plan_file_refuses_to_overwrite(tmp_path: Path) -> None:
+    video = touch(tmp_path / "a.mp4")
+    target = touch(tmp_path / "out.mp4")
+    with pytest.raises(CropError, match="pass -y"):
+        plan_outputs(video, target, False)
+    assert plan_outputs(video, target, True) == [(video, target)]
+
+
+def test_plan_folder_goes_to_cropped(tmp_path: Path) -> None:
+    a = touch(tmp_path / "a.mp4")
+    b = touch(tmp_path / "b.MOV")
+    touch(tmp_path / "notes.txt")
+    touch(tmp_path / "cropped" / "old.mp4")  # subfolders are not scanned
+    assert plan_outputs(tmp_path, None, False) == [
+        (a, tmp_path / "cropped" / "a_crop.mp4"),
+        (b, tmp_path / "cropped" / "b_crop.MOV"),
+    ]
+
+
+def test_plan_empty_folder_and_missing_input(tmp_path: Path) -> None:
+    with pytest.raises(CropError, match="no mp4/mov"):
+        plan_outputs(tmp_path, None, False)
+    with pytest.raises(CropError, match="input not found"):
+        plan_outputs(tmp_path / "missing.mp4", None, False)
+
+
+# -------------------------------------------------------------------- config
+
+
+def test_config_crop_and_resize_sections() -> None:
+    config = parse_config({"crop": {"presets": {"ip": "826:462:0:665"}}, "resize": {"width": 640}})
+    assert config.resize.width == 640
+    assert config.crop.presets == {"ip": CropRect(826, 462, 0, 665)}
+    assert parse_config({}).crop.presets == {}
+    assert parse_config({}).resize.width is None
+    # width under [crop] (where it used to be) is still read; [resize] wins.
+    assert parse_config({"crop": {"width": 480}}).resize.width == 480
+    assert parse_config({"crop": {"width": 480}, "resize": {"width": 640}}).resize.width == 640
+
+
+@pytest.mark.parametrize(
+    ("resize", "message"),
+    [
+        ({"size": 1}, r"unknown key\(s\) in \[resize\]"),
+        ({"width": 1}, r"\[resize\] width must be"),
+        ({"width": "640"}, r"\[resize\] width must be"),
+    ],
+)
+def test_config_resize_errors(resize: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"resize": resize})
+
+
+@pytest.mark.parametrize(
+    ("crop", "message"),
+    [
+        ({"size": 1}, "unknown key"),
+        ({"width": 1}, "width must be"),
+        ({"width": True}, "width must be"),
+        ({"presets": {"ip": "1:2:3"}}, "ip: crop must be"),
+        ({"presets": {"ip": 5}}, "must be a string"),
+        ({"presets": {"i p": "1:1:0:0"}}, "letters, digits"),
+    ],
+)
+def test_config_crop_errors(crop: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"crop": crop})
+
+
+def test_settings_writer_keeps_crop_presets(tmp_path: Path) -> None:
+    data = {"lead": 5, "crop": {"presets": {"ip": "826:462:0:665"}}, "resize": {"width": 640}}
+    path = tmp_path / "config.toml"
+    path.write_text(dump_toml(data), encoding="utf-8")
+    assert read_raw(path) == data
+
+
+# ----------------------------------------------------------------------- CLI
+
+
+def test_cli_crop_with_preset_and_config_width(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = touch(tmp_path / "a.mp4")
+    config = parse_config({"crop": {"presets": {"ip": "912:509:44:314"}}})
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run)
+    args = cli.build_parser().parse_args(["crop", str(video), "-c", "ip", "-w", "640"])
+    assert cli.cmd_crop(args, config, cropper=cropper) == 0
+    assert value_after(run.commands[0], "-resize") == "640x356"
+    assert run.commands[0][-1] == str(tmp_path / "a_crop_resize.mp4")
+    assert "Crop:   crop=912:509:44:314, resize to width 640" in capsys.readouterr().out
+
+
+def test_cli_crop_folder_reports_failures(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    touch(tmp_path / "a.mp4")
+    touch(tmp_path / "b.mp4")
+    run = FakeRun(0, 1)
+    cropper, _ = make_cropper(run)
+    args = cli.build_parser().parse_args(
+        ["crop", str(tmp_path), "-c", "912:509:44:314", "--method", "gpu", "-w", "640"]
+    )
+    assert cli.cmd_crop(args, parse_config({}), cropper=cropper) == cli.EXIT_ERROR
+    captured = capsys.readouterr()
+    assert "Finished: 1 done, 1 failed" in captured.out
+    assert "could not process" in captured.err
+
+
+def test_cli_crop_folder_skips_a_video_the_crop_does_not_fit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    touch(tmp_path / "a.mp4")
+    touch(tmp_path / "a_crop.mp4")  # already cropped: smaller than the rectangle
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run)
+    small = VideoInfo("h264", 912, 506)
+    cropper.prober = lambda path: small if path.stem.endswith("_crop") else FHD
+    args = cli.build_parser().parse_args(["crop", str(tmp_path), "-c", "912:509:44:314"])
+    assert cli.cmd_crop(args, parse_config({}), cropper=cropper) == cli.EXIT_ERROR
+    captured = capsys.readouterr()
+    assert len(run.commands) == 1  # a.mp4 was still cropped
+    assert "Finished: 1 done, 1 failed" in captured.out
+    assert "goes outside the 912x506 video" in captured.err
+
+
+def test_cli_crop_unknown_preset_is_a_user_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = touch(tmp_path / "a.mp4")
+    assert cli.main(
+        ["--config", str(touch(tmp_path / "c.toml")), "crop", str(video), "-c", "ip"]
+    ) == (cli.EXIT_ERROR)
+    assert "unknown crop preset 'ip'" in capsys.readouterr().err
+
+
+def test_cli_crop_alone_does_not_resize(tmp_path: Path) -> None:
+    video = touch(tmp_path / "a.mp4")
+    config = parse_config({"crop": {"presets": {"ip": "912:509:44:314"}}, "resize": {"width": 640}})
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run)
+    args = cli.build_parser().parse_args(["crop", str(video), "-c", "ip"])
+    assert cli.cmd_crop(args, config, cropper=cropper) == 0
+    assert "-resize" not in run.commands[0]
+    assert run.commands[0][-1] == str(tmp_path / "a_crop.mp4")
+
+
+def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    video = touch(tmp_path / "a.mp4")
+    run = FakeRun(0, 0)
+    cropper, _ = make_cropper(run)
+    args = cli.build_parser().parse_args(["resize", str(video), "-w", "640"])
+    assert cli.cmd_resize(args, parse_config({}), cropper=cropper) == 0
+    assert "-crop" not in run.commands[0]
+    assert value_after(run.commands[0], "-resize") == "640x360"
+    assert run.commands[0][-1] == str(tmp_path / "resized" / "a_resize.mp4")
+    assert "Resize: to width 640" in capsys.readouterr().out
+    # A folder goes to <folder>/resized; the width comes from [crop] when -w is left out.
+    args = cli.build_parser().parse_args(["resize", str(tmp_path)])
+    assert cli.cmd_resize(args, parse_config({"resize": {"width": 480}}), cropper=cropper) == 0
+    assert value_after(run.commands[1], "-resize") == "480x270"
+    assert run.commands[1][-1] == str(tmp_path / "resized" / "a_resize.mp4")
+
+
+def test_cli_resize_needs_a_width(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    video = touch(tmp_path / "a.mp4")
+    assert cli.main(["--config", str(touch(tmp_path / "c.toml")), "resize", str(video)]) == (
+        cli.EXIT_ERROR
+    )
+    assert "give the width with -w" in capsys.readouterr().err

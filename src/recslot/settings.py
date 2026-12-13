@@ -1,0 +1,302 @@
+"""Editing ``config.toml`` from the GUI.
+
+The settings screen works on the raw TOML data so that values it does not show (the Discord
+webhook URL above all) are kept exactly as they are. Every change is checked with
+``parse_config`` before anything is written, and the previous file is kept as ``.bak``.
+"""
+
+import contextlib
+import json
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from recslot.config import Config, ConfigError, parse_config
+from recslot.notify import (
+    DEFAULT_EVENTS,
+    ENV_WEBHOOK_URL,
+    EVENT_KINDS,
+    mask_webhook_url,
+    validate_webhook_url,
+)
+
+HEADER = "# recslot settings (written by the recslot GUI; comments are not kept)\n"
+
+
+@dataclass
+class SettingsForm:
+    """What the settings screen shows. Empty text means "not set" (the default applies)."""
+
+    hotkey: str = ""
+    stop_hotkey: str = ""
+    watch_dir: str = ""
+    lead: str = ""
+    margin: str = ""
+    discord_username: str = ""
+    discord_events: set[str] = field(default_factory=lambda: set(DEFAULT_EVENTS))
+    discord_mention: str = ""
+    resize_width: str = ""
+    # (name, "W:H:X:Y") pairs in the order shown; rows with both fields empty are ignored.
+    crop_presets: list[tuple[str, str]] = field(default_factory=list)
+
+
+def read_raw(path: Path) -> dict[str, object]:
+    """The file's data, or an empty dict if it does not exist. Raises ConfigError."""
+    if not path.is_file():
+        return {}
+    try:
+        with path.open("rb") as file:
+            return tomllib.load(file)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigError(f"cannot read config file {path}: {exc}") from exc
+
+
+def _discord_table(raw: dict[str, object]) -> dict[str, object]:
+    notify = raw.get("notify")
+    table = notify.get("discord") if isinstance(notify, dict) else None
+    return table if isinstance(table, dict) else {}
+
+
+def _crop_table(raw: dict[str, object]) -> dict[str, object]:
+    crop = raw.get("crop")
+    return crop if isinstance(crop, dict) else {}
+
+
+def _resize_table(raw: dict[str, object]) -> dict[str, object]:
+    resize = raw.get("resize")
+    return resize if isinstance(resize, dict) else {}
+
+
+def _apply_resize(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+    """The new ``[resize]`` table (empty if nothing is set). Raises ConfigError."""
+    resize = dict(_resize_table(raw))
+    width = form.resize_width.strip()
+    if width:
+        try:
+            resize["width"] = int(width)
+        except ValueError:
+            raise ConfigError("resize処理の幅は整数（px）で入力してください") from None
+    else:
+        resize.pop("width", None)
+    return resize
+
+
+def _apply_crop(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+    """The new ``[crop]`` table (empty if nothing is set). Raises ConfigError."""
+    crop = dict(_crop_table(raw))
+    crop.pop("width", None)  # moved to [resize]
+    presets: dict[str, str] = {}
+    for name, rect in form.crop_presets:
+        name, rect = name.strip(), rect.strip()
+        if not name and not rect:
+            continue
+        if not name or not rect:
+            raise ConfigError("プリセットは名前と範囲（W:H:X:Y）の両方を入力してください")
+        if name in presets:
+            raise ConfigError(f"プリセット名「{name}」が重複しています")
+        presets[name] = rect
+    if presets:
+        crop["presets"] = presets
+    else:
+        crop.pop("presets", None)
+    return crop
+
+
+def form_from_raw(raw: dict[str, object]) -> SettingsForm:
+    def text(value: object) -> str:
+        return "" if value is None else str(value)
+
+    discord = _discord_table(raw)
+    events = discord.get("events")
+    crop = _crop_table(raw)
+    presets = crop.get("presets")
+    width = _resize_table(raw).get("width", crop.get("width"))
+    return SettingsForm(
+        resize_width=text(width),
+        crop_presets=[(str(k), text(v)) for k, v in presets.items()]
+        if isinstance(presets, dict)
+        else [],
+        hotkey=text(raw.get("hotkey")),
+        stop_hotkey=text(raw.get("stop_hotkey")),
+        watch_dir=text(raw.get("watch_dir")),
+        lead=text(raw.get("lead")),
+        margin=text(raw.get("margin")),
+        discord_username=text(discord.get("username")),
+        discord_events=set(events) if isinstance(events, list) else set(DEFAULT_EVENTS),
+        discord_mention=text(discord.get("mention")),
+    )
+
+
+def apply_form(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+    """Return new data: ``raw`` with the form's values; empty fields remove their key."""
+    data = {key: value for key, value in raw.items() if key != "notify"}
+
+    def put(key: str, value: object) -> None:
+        if value in ("", None):
+            data.pop(key, None)
+        else:
+            data[key] = value
+
+    put("hotkey", form.hotkey.strip())
+    put("stop_hotkey", form.stop_hotkey.strip())
+    put("watch_dir", form.watch_dir.strip())
+    lead = form.lead.strip()
+    if lead:
+        try:
+            put("lead", int(lead))
+        except ValueError:
+            raise ConfigError("事前チェックは 0 以上の整数（秒）で入力してください") from None
+    else:
+        put("lead", None)
+    put("margin", form.margin.strip())
+
+    discord = dict(_discord_table(raw))  # keeps webhook_url and anything else as it was
+    for key, value in (
+        ("username", form.discord_username.strip()),
+        ("mention", form.discord_mention.strip()),
+    ):
+        if value:
+            discord[key] = value
+        else:
+            discord.pop(key, None)
+    events = [kind for kind in EVENT_KINDS if kind in form.discord_events]
+    if discord or set(events) != DEFAULT_EVENTS:
+        discord["events"] = events
+    notify = dict(raw["notify"]) if isinstance(raw.get("notify"), dict) else {}  # type: ignore[arg-type]
+    notify.pop("discord", None)
+    if discord:
+        notify["discord"] = discord
+    if notify:
+        data["notify"] = notify
+    for key, table in (("crop", _apply_crop(raw, form)), ("resize", _apply_resize(raw, form))):
+        data.pop(key, None)
+        if table:
+            data[key] = table
+    return data
+
+
+def dump_toml(data: dict[str, object]) -> str:
+    """Write the small subset of TOML that config.toml uses."""
+    lines = [HEADER.rstrip("\n")]
+    tables: list[tuple[str, dict[str, object]]] = []
+
+    def walk(prefix: str, table: dict[str, object], out: list[str]) -> None:
+        for key, value in table.items():
+            if isinstance(value, dict):
+                tables.append((f"{prefix}{key}", value))
+            else:
+                out.append(f"{key} = {_value(value)}")
+
+    walk("", data, lines)
+    while tables:
+        name, table = tables.pop(0)
+        body: list[str] = []
+        before = len(tables)
+        walk(f"{name}.", table, body)
+        if body or len(tables) == before:
+            lines += ["", f"[{name}]", *body]
+    return "\n".join(lines) + "\n"
+
+
+def _value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return repr(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)  # a valid TOML basic string
+    if isinstance(value, list):
+        return "[" + ", ".join(_value(item) for item in value) + "]"
+    raise ConfigError(f"cannot write {type(value).__name__} to config.toml")
+
+
+def save(path: Path, data: dict[str, object]) -> Config:
+    """Check ``data``, then write it to ``path`` (keeping the old file as .bak)."""
+    config = parse_config(data, source="設定")
+    text = dump_toml(data)
+    parse_config(tomllib.loads(text), source="設定")  # what we wrote must read back the same
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file():
+        backup = path.with_name(path.name + ".bak")
+        backup.write_bytes(path.read_bytes())
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+    return config
+
+
+# ------------------------------------------------- environment variable (Windows)
+
+
+@dataclass
+class UserEnvironment:
+    """The user's persistent environment variables (HKCU\\Environment), like setx."""
+
+    def read(self, name: str) -> str | None:
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                value, _ = winreg.QueryValueEx(key, name)
+        except OSError:
+            return None
+        return str(value) if value else None
+
+    def write(self, name: str, value: str | None) -> None:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
+        ) as key:
+            if value is None:
+                with contextlib.suppress(FileNotFoundError):
+                    winreg.DeleteValue(key, name)
+            else:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+        _broadcast_environment_change()
+
+
+def _broadcast_environment_change() -> None:
+    """Tell Explorer (and so programs started later) that the environment changed."""
+    import ctypes
+
+    hwnd_broadcast, wm_settingchange, smto_abortifhung = 0xFFFF, 0x001A, 0x0002
+    result = ctypes.c_size_t()
+    ctypes.windll.user32.SendMessageTimeoutW(
+        hwnd_broadcast,
+        wm_settingchange,
+        0,
+        "Environment",
+        smto_abortifhung,
+        2000,
+        ctypes.byref(result),
+    )
+
+
+def update_webhook_env(
+    new_url: str,
+    remove: bool,
+    store: UserEnvironment,
+    environ: dict[str, str] | None = None,
+) -> str | None:
+    """Save or remove RECSLOT_DISCORD_WEBHOOK_URL. Returns a message for the log, or None.
+
+    ``new_url`` empty and ``remove`` false means "leave it as it is". The URL is checked
+    first, and never appears in messages or errors.
+    """
+    environ = os.environ if environ is None else environ  # type: ignore[assignment]
+    url = new_url.strip()
+    if url:
+        try:
+            validate_webhook_url(url)
+        except ValueError as exc:
+            raise ConfigError(f"Webhook URL: {exc}") from None
+        store.write(ENV_WEBHOOK_URL, url)
+        environ[ENV_WEBHOOK_URL] = url
+        return f"環境変数 {ENV_WEBHOOK_URL} を設定しました（{mask_webhook_url(url)}）"
+    if remove:
+        store.write(ENV_WEBHOOK_URL, None)
+        environ.pop(ENV_WEBHOOK_URL, None)
+        return f"環境変数 {ENV_WEBHOOK_URL} を削除しました"
+    return None

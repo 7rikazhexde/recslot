@@ -1,0 +1,70 @@
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from recslot.gui import taskbar
+from recslot.gui.taskbar import (
+    PID_APP_ID,
+    PID_RELAUNCH_COMMAND,
+    PID_RELAUNCH_ICON,
+    PID_RELAUNCH_NAME,
+    TaskbarIdentity,
+    relaunch_command,
+)
+
+
+def test_all_properties_with_app_id_last() -> None:
+    identity = TaskbarIdentity("recslot.gui", '"C:/bin/recslot-gui.exe"', "C:/x/recslot.ico,0")
+    assert identity.properties() == [
+        (PID_RELAUNCH_COMMAND, '"C:/bin/recslot-gui.exe"'),
+        (PID_RELAUNCH_NAME, "recslot"),
+        (PID_RELAUNCH_ICON, "C:/x/recslot.ico,0"),
+        (PID_APP_ID, "recslot.gui"),
+    ]
+
+
+@pytest.mark.parametrize(("command", "icon"), [(None, "i.ico,0"), ('"x.exe"', None)])
+def test_relaunch_properties_are_all_or_nothing(command: str | None, icon: str | None) -> None:
+    assert TaskbarIdentity("recslot.gui", command, icon).properties() == [
+        (PID_APP_ID, "recslot.gui")
+    ]
+
+
+def test_relaunch_command_prefers_installed_launcher() -> None:
+    assert relaunch_command(lambda name: f"C:/bin/{name}.exe") == '"C:/bin/recslot-gui.exe"'
+
+
+def test_relaunch_command_falls_back_to_running_exe(tmp_path: Path) -> None:
+    exe = tmp_path / "recslot-gui.exe"
+    exe.write_bytes(b"")
+    assert relaunch_command(lambda name: None, str(exe)) == f'"{exe.resolve()}"'
+
+
+def test_relaunch_command_unknown() -> None:
+    assert relaunch_command(lambda name: None, "python -m recslot") is None
+
+
+def test_default_identity_without_icon(tmp_path: Path) -> None:
+    assert taskbar.default_identity(tmp_path / "missing.ico").icon is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_descendants_include_a_child_process() -> None:
+    import subprocess
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+    try:
+        assert child.pid in taskbar.descendant_pids(os.getpid())
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_tag_window_gives_up_when_there_is_no_window() -> None:
+    messages: list[str] = []
+    identity = TaskbarIdentity("recslot.test", None, None)
+    assert not taskbar.tag_window(identity, root_pid=0, wait=0.3, log=messages.append)
+    assert messages == ["taskbar identity not set: the window was not found"]

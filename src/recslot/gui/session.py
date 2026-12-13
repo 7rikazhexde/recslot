@@ -1,0 +1,574 @@
+"""GUI-independent logic of the GUI: form values, the run thread and confirmation.
+
+Nothing here imports Flet, so it can be tested without the GUI package.
+"""
+
+import argparse
+import os
+import queue
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from recslot.cli import (
+    USER_ERRORS,
+    GalleryReader,
+    build_parser,
+    build_runner,
+    resolve_crop_plan,
+    resolve_watch_dir,
+)
+from recslot.clock import Clock, SystemClock
+from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, Config
+from recslot.crop import (
+    BATCH_FOLDER,
+    RESIZE_FOLDER,
+    CropError,
+    CropJob,
+    CropPlan,
+    CropQueue,
+    CropResult,
+    plan_outputs,
+)
+from recslot.notify import Notification, Notifier
+from recslot.prompt import Answer
+from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, format_size
+from recslot.state import AlreadyRunningError, RunState, StateStore, Status, is_process_alive
+
+
+class FormError(ValueError):
+    pass
+
+
+@dataclass
+class FormValues:
+    start_now: bool = True
+    start_time: str = ""
+    use_duration: bool = True
+    duration: str = ""
+    end_time: str = ""
+    margin: str = ""
+    hotkey: str = ""
+    stop_hotkey: str = ""
+    watch_dir: str = ""
+    output_dir: str = ""
+    assume_yes: bool = False
+    dry_run: bool = False
+    notify: bool = True
+    # Crop preset to apply after recording; "" means do not crop.
+    crop_preset: str = ""
+    # Width to resize recordings to after recording; "" means do not resize.
+    resize_width: str = ""
+
+    def to_argv(self) -> list[str]:
+        """Translate the form into ``recslot run`` arguments (empty fields are omitted)."""
+        argv = ["run"]
+        if self.start_now:
+            argv.append("--now")
+        else:
+            argv += ["--start", _required(self.start_time, "開始時刻")]
+        if self.use_duration:
+            argv += ["--duration", _required(self.duration, "録画時間")]
+        else:
+            argv += ["--end", _required(self.end_time, "終了時刻")]
+        for flag, value in (
+            ("--margin", self.margin),
+            ("--hotkey", self.hotkey),
+            ("--stop-hotkey", self.stop_hotkey),
+            ("--watch-dir", self.watch_dir),
+            ("--output", self.output_dir),
+        ):
+            if value.strip():
+                argv += [flag, value.strip()]
+        if self.assume_yes:
+            argv.append("--yes")
+        if self.dry_run:
+            argv.append("--dry-run")
+        if not self.notify:
+            argv.append("--no-notify")
+        if self.crop_preset.strip():
+            argv += ["--crop", self.crop_preset.strip()]
+        if self.resize_width.strip():
+            argv += ["--resize-width", self.resize_width.strip()]
+        return argv
+
+    def to_args(self) -> argparse.Namespace:
+        return build_parser().parse_args(self.to_argv())
+
+
+def plan_video_jobs(
+    target: str, crop_preset: str, resize_width: str, config: Config
+) -> list[CropJob]:
+    """Jobs for the "動画処理を開始" button: crop and/or resize existing videos.
+
+    A file is written next to itself (``name_crop.ext`` / ``name_resize.ext``); a
+    folder's videos go to ``<folder>/cropped`` or ``<folder>/resized``. Existing
+    files are never overwritten. Raises FormError on bad input.
+    """
+    if not target.strip():
+        raise FormError("処理する動画ファイルかフォルダを選んでください")
+    width = None
+    if resize_width.strip():
+        try:
+            width = int(resize_width.strip())
+        except ValueError:
+            raise FormError("resize処理の幅は整数（px）で入力してください") from None
+    if not crop_preset.strip() and width is None:
+        raise FormError("crop処理か resize処理を選んでください")
+    try:
+        plan, skipped = resolve_crop_plan(crop_preset.strip() or None, config, width)
+        if skipped or plan is None:
+            raise FormError("crop処理のプリセットが登録されていません")
+        folder = BATCH_FOLDER if plan.rect is not None else RESIZE_FOLDER
+        pairs = plan_outputs(
+            Path(target.strip()),
+            None,
+            False,
+            plan.suffix,
+            folder,
+            file_in_folder=plan.rect is None,
+        )
+    except USER_ERRORS as exc:
+        raise FormError(str(exc)) from exc
+    except CropError as exc:
+        raise FormError(str(exc)) from exc
+    return [
+        CropJob(source, output, plan.rect, plan.width, plan.crf, plan.nvenc_preset)
+        for source, output in pairs
+    ]
+
+
+def checked_crop_preset(checked: bool, preset: str) -> str:
+    """The preset for a checked "crop処理" box; "" when unchecked. Raises FormError."""
+    if not checked:
+        return ""
+    if not preset.strip():
+        raise FormError("crop処理のプリセットを選んでください")
+    return preset.strip()
+
+
+def checked_resize_width(checked: bool, width: str, config: Config) -> str:
+    """The width for a checked "resize処理" box; "" when unchecked.
+
+    An empty field falls back to [resize] width, so a checked box never resizes
+    nothing without saying so. Raises FormError if there is no width at all.
+    """
+    if not checked:
+        return ""
+    if width.strip():
+        return width.strip()
+    if config.resize.width:
+        return str(config.resize.width)
+    raise FormError("resize処理の幅（px）を入力してください")
+
+
+def _required(value: str, name: str) -> str:
+    if not value.strip():
+        raise FormError(f"{name}を入力してください")
+    return value.strip()
+
+
+def defaults_from_config(config: Config) -> FormValues:
+    return FormValues(
+        margin=_duration_text(config.margin),
+        hotkey=config.hotkey or "",
+        stop_hotkey=config.stop_hotkey or "",
+    )
+
+
+def _duration_text(value: object) -> str:
+    if value is None:
+        return ""
+    seconds = int(value.total_seconds())  # type: ignore[attr-defined]
+    return f"{seconds}s" if seconds else ""
+
+
+def describe_watch_dir(
+    watch_dir_text: str, config: Config, gallery_reader: GalleryReader
+) -> tuple[str, str]:
+    """Return (folder, where it came from) for display; ("", "") if unknown."""
+    cli = Path(watch_dir_text.strip()) if watch_dir_text.strip() else None
+    path, source = resolve_watch_dir(cli, config, gallery_reader)
+    if cli is not None:
+        source = "manual"
+    return (str(path), source) if path is not None else ("", "")
+
+
+# ----------------------------------------------------------------- output
+
+# Log filter levels, from the fewest lines to the most.
+LOG_LEVELS = ("warn", "info", "debug")
+LOG_LEVEL_LABELS = {
+    "warn": "警告とエラーだけ",
+    "info": "通常",
+    "debug": "詳細（GUI の操作も）",
+}
+DEFAULT_LOG_LEVEL = "info"
+_WARN_LINE = re.compile(r"^(?:\[[^\]]*\] )?(?:WARN|ERROR|VIDEO failed|VIDEO notification)\b")
+
+
+def line_level(line: str) -> str:
+    """The level of a run/queue log line: "warn" for warnings and errors, else "info"."""
+    return "warn" if _WARN_LINE.match(line) else "info"
+
+
+# Lines whose path is a result the user may want to open: a processed video and a moved
+# recording. Groups: text before the path, the path, text after it.
+_LINK_LINES = (
+    re.compile(r"^(.*\b(?:CROP|VIDEO) done: )(.+?)( \([^()]*\))$"),
+    re.compile(r"^(.*\bMOVE .+ -> )(.+)()$"),
+)
+
+
+def split_link(line: str) -> tuple[str, str, str] | None:
+    """(before, path, after) for a line that names an output file, else None."""
+    for pattern in _LINK_LINES:
+        match = pattern.match(line)
+        if match:
+            before, path, after = match.groups()
+            return before, path, after
+    return None
+
+
+def reveal_command(shown_path: str) -> str | None:
+    """The Explorer command for a path from the log, or None if there is nothing to show.
+
+    A file that exists is selected in its folder (``explorer /select,``), so it is
+    never opened or run; otherwise its folder is opened if that still exists.
+    ``%USERPROFILE%`` in the shown path is expanded back.
+    """
+    path = Path(os.path.expandvars(shown_path))
+    if path.is_file():
+        # Windows paths cannot contain '"', so quoting the path is enough.
+        return f'explorer /select,"{path}"'
+    if path.parent.is_dir():
+        return f'explorer "{path.parent}"'
+    return None
+
+
+def shows(level: str, filter_level: str) -> bool:
+    """Whether a line of ``level`` is shown when the log filter is ``filter_level``."""
+    return LOG_LEVELS.index(level) <= LOG_LEVELS.index(filter_level)
+
+
+def describe_config(config: Config, path: Path, notify: str) -> list[str]:
+    """The settings in effect, one line each, for the log ("CONFIG ...").
+
+    ``notify`` describes the Discord target (already masked).
+    """
+    presets = ", ".join(f"{name} ({rect})" for name, rect in sorted(config.crop.presets.items()))
+    margin = f"{config.margin.total_seconds():g} s" if config.margin else "0 s (default)"
+    lead = f"{config.lead} s" if config.lead is not None else f"{DEFAULT_LEAD} s (default)"
+    return [
+        f"file {path}" + ("" if path.is_file() else " (not found: defaults are used)"),
+        f"hotkey {config.hotkey or DEFAULT_HOTKEY + ' (default)'}, "
+        f"stop hotkey {config.stop_hotkey or 'same as hotkey'}",
+        f"margin {margin}, lead {lead}",
+        f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}",
+        f"crop presets {presets or 'none'}",
+        f"resize width {config.resize.width or 'not set'}",
+        f"notify {notify}",
+    ]
+
+
+class LineSink:
+    """A text stream that hands complete lines to a callback (the logger writes here)."""
+
+    def __init__(self, on_line: Callable[[str], None]) -> None:
+        self._on_line = on_line
+        self._buffer = ""
+
+    def write(self, text: str) -> int:
+        self._buffer += text
+        while "\n" in self._buffer:
+            line, self._buffer = self._buffer.split("\n", 1)
+            line = line.replace("\r", "").strip()
+            if line:
+                self._on_line(line)
+        return len(text)
+
+    def flush(self) -> None:
+        pass
+
+    def isatty(self) -> bool:
+        return False
+
+
+# ------------------------------------------------------------ confirmation
+
+
+@dataclass
+class ConfirmRequest:
+    message: str
+    timeout: float
+    _answer: "queue.Queue[Answer]"
+
+    def answer(self, yes: bool) -> None:
+        self._answer.put(Answer.YES if yes else Answer.NO)
+
+
+class GuiPrompter:
+    """Asks the user through a dialog; the run thread waits for the answer.
+
+    ``ask`` is called on the run thread and must only schedule showing the
+    dialog; ``dismiss`` is called if the question ends without an answer.
+    """
+
+    POLL_INTERVAL = 0.1
+
+    def __init__(
+        self,
+        ask: Callable[[ConfirmRequest], None],
+        dismiss: Callable[[ConfirmRequest], None],
+        monotonic: Callable[[], float] | None = None,
+    ) -> None:
+        import time
+
+        self._ask = ask
+        self._dismiss = dismiss
+        self._monotonic = monotonic or time.monotonic
+
+    @property
+    def interactive(self) -> bool:
+        return True
+
+    def confirm(self, message: str, timeout: float, should_abort: Callable[[], bool]) -> Answer:
+        answers: queue.Queue[Answer] = queue.Queue()
+        request = ConfirmRequest(message, timeout, answers)
+        self._ask(request)
+        deadline = self._monotonic() + timeout
+        while True:
+            try:
+                return answers.get(timeout=self.POLL_INTERVAL)
+            except queue.Empty:
+                pass
+            if should_abort():
+                self._dismiss(request)
+                return Answer.ABORTED
+            if self._monotonic() >= deadline:
+                self._dismiss(request)
+                return Answer.TIMEOUT
+
+
+# ------------------------------------------------------------------ session
+
+
+@dataclass(frozen=True)
+class Progress:
+    """What the GUI shows in the countdown panel."""
+
+    status: Status | None
+    remaining_seconds: int | None
+    start_at: datetime | None
+    stop_at: datetime | None
+
+
+class RunSession:
+    """Runs one reservation at a time on a background thread."""
+
+    def update_config(self, config: Config) -> None:
+        """Use new settings from the next reservation on."""
+        self._config = config
+
+    def __init__(
+        self,
+        config: Config,
+        *,
+        on_line: Callable[[str], None],
+        on_finish: Callable[[Outcome | None, str | None], None],
+        prompter: GuiPrompter,
+        store: StateStore | None = None,
+        clock: Clock | None = None,
+        gallery_reader: GalleryReader | None = None,
+        crop_queue: CropQueue | None = None,
+    ) -> None:
+        self._config = config
+        self._on_line = on_line
+        self._on_finish = on_finish
+        self._prompter = prompter
+        self._store = store or StateStore()
+        self._clock = clock or SystemClock()
+        self._gallery_reader = gallery_reader
+        self._thread: threading.Thread | None = None
+        # One queue for the whole session: crops continue while the next run waits or records.
+        self.crop_queue = crop_queue or CropQueue()
+
+    @property
+    def running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self, form: FormValues) -> None:
+        """Validate the form and start the run thread. Raises FormError on bad input."""
+        if self.running:
+            raise FormError("予約はすでに動いています")
+        active = self._store.active_state(is_process_alive)
+        if active is not None:
+            raise FormError(f"別の recslot が動いています（pid {active.pid}、{active.status}）")
+        try:
+            args = form.to_args()
+            runner = build_runner(
+                args,
+                self._config,
+                clock=self._clock,
+                store=self._store,
+                stdout=LineSink(self._on_line),  # type: ignore[arg-type]
+                prompter=self._prompter,
+                gallery_reader=self._gallery_reader,
+                crop_queue=self.crop_queue,
+            )
+        except SystemExit as exc:  # argparse rejected a value
+            raise FormError("入力値が正しくありません") from exc
+        except USER_ERRORS as exc:
+            raise FormError(str(exc)) from exc
+
+        def work() -> None:
+            try:
+                outcome = runner.run()
+            except AlreadyRunningError as exc:
+                self._on_finish(None, str(exc))
+            except Exception as exc:
+                self._on_finish(None, f"{type(exc).__name__}: {exc}")
+            else:
+                self._on_finish(outcome, None)
+
+        self._thread = threading.Thread(target=work, name="recslot-run", daemon=True)
+        self._thread.start()
+
+    def stop(self, acquire_timeout: float = 5.0) -> None:
+        """Ask the running reservation to stop (same mechanism as ``recslot stop``).
+
+        The runner clears leftover stop requests right after it takes the state
+        file, so a request made before that would be lost: wait for this
+        process's state to appear first.
+        """
+        import os
+        import time
+
+        deadline = time.monotonic() + acquire_timeout
+        while self.running and time.monotonic() < deadline:
+            state = self._store.active_state(is_process_alive)
+            if state is not None and state.pid == os.getpid():
+                break
+            time.sleep(0.05)
+        if self.running:
+            self._store.request_stop()
+
+    def process_videos(
+        self,
+        target: str,
+        crop_preset: str,
+        resize_width: str,
+        notifier: Notifier | None = None,
+    ) -> int:
+        """Queue crop/resize jobs for existing videos; return how many were queued.
+
+        They share the queue with after-recording jobs, so they run one at a time
+        at low priority and can run while a reservation waits or records.
+        ``notifier`` gets a start notification now and one per finished video; it
+        is closed after the last one.
+        """
+        jobs = plan_video_jobs(target, crop_preset, resize_width, self._config)
+        batch = _VideoBatch(self._on_line, notifier, self._clock, len(jobs), crop_preset.strip())
+        batch.notify_start(jobs, Path(target.strip()).name)
+        for job in jobs:
+            self._on_line(f"VIDEO queued {job.source.name} -> {job.output} ({job.describe()})")
+            self.crop_queue.submit(job, lambda line: self._on_line(f"VIDEO {line}"), batch.report)
+        return len(jobs)
+
+    def wait(self, timeout: float | None = None) -> None:
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+    def progress(self) -> Progress:
+        state: RunState | None = self._store.active_state(is_process_alive)
+        if state is None:
+            return Progress(None, None, None, None)
+        now = self._clock.now()
+        target = state.start_at if state.status is Status.WAITING else state.stop_at
+        remaining = max(0, int((target - now).total_seconds() + 0.999))
+        # Once recording, show when the start key was actually sent.
+        started = state.recording_started_at or state.start_at
+        return Progress(state.status, remaining, started, state.stop_at)
+
+
+class _VideoBatch:
+    """Logs and notifies the videos of one "動画処理を開始" press.
+
+    ``report`` runs on the crop thread; the notifier is closed after the last video.
+    """
+
+    def __init__(
+        self,
+        on_line: Callable[[str], None],
+        notifier: Notifier | None,
+        clock: Clock,
+        count: int,
+        preset: str,
+    ) -> None:
+        self._on_line = on_line
+        self._notifier = notifier
+        self._clock = clock
+        self._remaining = count
+        self._preset = preset
+        self._lock = threading.Lock()
+
+    def notify_start(self, jobs: list[CropJob], target_name: str) -> None:
+        if not jobs:
+            return
+        fields = [("対象", target_name), ("本数", f"{len(jobs)} 本")]
+        if jobs[0].rect is not None:
+            fields.append(("プリセット", self._preset))
+        self._notify("start", f"{_action(jobs[0])}を開始しました", tuple(fields))
+
+    def report(self, result: CropResult) -> None:
+        job = result.job
+        action = _action(job)
+        if result.ok:
+            self._on_line(
+                f"VIDEO done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)"
+            )
+            self._notify(
+                "complete",
+                f"{action}が完了しました",
+                (
+                    ("元のファイル", job.source.name),
+                    ("出力", f"{job.output.name} ({format_size(job.output)})"),
+                    *((("プリセット", self._preset),) if job.rect is not None else ()),
+                    ("処理時間", f"{result.seconds:.1f} 秒"),
+                ),
+            )
+        else:
+            self._on_line(f"VIDEO failed: {job.source}: {result.error}")
+            self._notify(
+                "warn",
+                f"{action}できませんでした",
+                description=f"{job.source.name}: {result.error}",
+            )
+        with self._lock:
+            self._remaining -= 1
+            last = self._remaining <= 0
+        if last and self._notifier is not None:
+            self._notifier.close(NOTIFY_FLUSH_TIMEOUT)
+
+    def _notify(
+        self,
+        kind: str,
+        title: str,
+        fields: tuple[tuple[str, str], ...] = (),
+        description: str = "",
+    ) -> None:
+        if self._notifier is None:
+            return
+        try:
+            self._notifier.send(
+                Notification(kind, title, fields, description, timestamp=self._clock.now())
+            )
+        except Exception as exc:  # a notification must never stop the processing
+            self._on_line(f"VIDEO notification not sent: {type(exc).__name__}: {exc}")
+
+
+def _action(job: CropJob) -> str:
+    return CropPlan(rect=job.rect, width=job.resize_width).action

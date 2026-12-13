@@ -1,0 +1,367 @@
+import io
+import os
+import subprocess
+import sys
+import time
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from recslot.cli import UsageError, build_parser, cmd_run, cmd_status, cmd_stop, main
+from recslot.config import Config
+from recslot.detect import Detection
+from recslot.hotkey import Hotkey
+from recslot.prompt import Answer, ConsolePrompter, interpret
+from recslot.state import RunState, StateStore, Status
+from tests.conftest import T0, FakeClock
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def parse(*argv: str):
+    return build_parser().parse_args(argv)
+
+
+def make_state(status: Status = Status.WAITING, pid: int = 4242) -> RunState:
+    return RunState(
+        pid=pid,
+        status=status,
+        start_at=T0 + timedelta(minutes=1),
+        stop_at=T0 + timedelta(minutes=31),
+        recording_started_at=None,
+        hotkey="alt+f9",
+        stop_hotkey="alt+f9",
+        updated_at=T0,
+    )
+
+
+class TestParser:
+    def test_start_and_now_are_exclusive(self) -> None:
+        with pytest.raises(SystemExit):
+            parse("run", "--start", "21:00", "--now", "--duration", "1m")
+
+    def test_end_and_duration_are_exclusive(self) -> None:
+        with pytest.raises(SystemExit):
+            parse("run", "--now", "--end", "21:00", "--duration", "1m")
+
+    def test_start_is_required(self) -> None:
+        with pytest.raises(SystemExit):
+            parse("run", "--duration", "1m")
+
+
+class TestRunCommand:
+    def test_dry_run_now(self, tmp_path: Path) -> None:
+        out = io.StringIO()
+        clock = FakeClock()
+        args = parse("run", "--now", "--duration", "10s", "--dry-run")
+        code = cmd_run(args, Config(), clock=clock, store=StateStore(tmp_path), stdout=out)
+
+        assert code == 0
+        log = out.getvalue()
+        assert "START hotkey not sent (dry-run: alt+f9)" in log
+        assert "[2026-12-11 20:59:10] STOP hotkey not sent (dry-run: alt+f9)" in log
+
+    def test_margin_from_cli_and_config(self, tmp_path: Path) -> None:
+        for argv, config, expected in [
+            (("--margin", "3s"), Config(margin=timedelta(seconds=9)), "20:59:13"),
+            (("--margin", "2"), Config(), "20:59:12"),  # plain number = seconds
+            ((), Config(margin=timedelta(seconds=2)), "20:59:12"),
+            ((), Config(), "20:59:10"),
+        ]:
+            out = io.StringIO()
+            args = parse("run", "--now", "--duration", "10s", "--dry-run", *argv)
+            cmd_run(args, config, clock=FakeClock(), store=StateStore(tmp_path), stdout=out)
+            assert f"[2026-12-11 {expected}] STOP" in out.getvalue()
+
+    def test_output_requires_a_recording_folder(self, tmp_path: Path) -> None:
+        args = parse("run", "--now", "--duration", "1s", "--dry-run", "--output", str(tmp_path))
+        with pytest.raises(UsageError, match="watch_dir"):
+            cmd_run(args, Config(), clock=FakeClock(), store=StateStore(tmp_path))
+
+    def test_watch_dir_source_is_logged(self, tmp_path: Path) -> None:
+        out = io.StringIO()
+        args = parse("run", "--now", "--duration", "1s", "--dry-run")
+        cmd_run(
+            args,
+            Config(),
+            clock=FakeClock(),
+            store=StateStore(tmp_path),
+            stdout=out,
+            gallery_reader=lambda: tmp_path / "missing",
+        )
+        assert "(NVIDIA App gallery location)" in out.getvalue()
+
+    def test_log_file(self, tmp_path: Path) -> None:
+        log_file = tmp_path / "logs" / "recslot.log"
+        args = parse("run", "--now", "--duration", "1s", "--dry-run", "--log-file", str(log_file))
+        cmd_run(args, Config(), clock=FakeClock(), store=StateStore(tmp_path), stdout=io.StringIO())
+        text = log_file.read_text(encoding="utf-8")
+        assert "SCHEDULED" in text and "START" in text and "STOP" in text
+
+    def test_rejects_second_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        store = StateStore(tmp_path)
+        # The parent process is alive and differs from ours, so it acts as the other run.
+        store.write(make_state(pid=os.getppid()))
+        args = parse("run", "--now", "--duration", "1s", "--dry-run")
+        code = cmd_run(args, Config(), clock=FakeClock(), store=store, stdout=io.StringIO())
+
+        assert code == 1
+        err = capsys.readouterr().err
+        assert "another recslot run is active" in err
+        assert "Status:     waiting" in err
+
+    def test_main_reports_errors(self, capsys: pytest.CaptureFixture[str]) -> None:
+        assert main(["run", "--now", "--duration", "0s", "--dry-run"]) == 1
+        assert "greater than zero" in capsys.readouterr().err
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="checks the non-Windows error")
+    def test_non_windows_requires_dry_run(self, capsys: pytest.CaptureFixture[str]) -> None:
+        assert main(["run", "--now", "--duration", "1s"]) == 1
+        assert "only supported on Windows" in capsys.readouterr().err
+
+
+class RecordingKeySender:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def send(self, hotkey: Hotkey) -> None:
+        self.sent.append(hotkey.text)
+
+
+class TestStopCommand:
+    def test_no_active_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        sender = RecordingKeySender()
+        code = cmd_stop(
+            parse("stop"), Config(), store=StateStore(tmp_path), sender_factory=lambda: sender
+        )
+        assert code == 1
+        assert "No recslot run is active" in capsys.readouterr().out
+        assert sender.sent == []
+
+    def test_force_sends_stop_hotkey(self, tmp_path: Path) -> None:
+        sender = RecordingKeySender()
+        code = cmd_stop(
+            parse("stop", "--force"),
+            Config(stop_hotkey="ctrl+f10"),
+            store=StateStore(tmp_path),
+            sender_factory=lambda: sender,
+        )
+        assert code == 0
+        assert sender.sent == ["ctrl+f10"]
+
+    @pytest.mark.parametrize(
+        ("status", "message"),
+        [(Status.WAITING, "no hotkey was sent"), (Status.RECORDING, "stop hotkey sent")],
+    )
+    def test_requests_stop_and_waits(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], status: Status, message: str
+    ) -> None:
+        store = StateStore(tmp_path)
+        store.write(make_state(status))
+        sender = RecordingKeySender()
+
+        def fake_run_finishes(seconds: float) -> None:
+            assert store.consume_stop_request()
+            store.remove()
+
+        code = cmd_stop(
+            parse("stop", "--force"),
+            Config(),
+            store=store,
+            is_alive=lambda pid: True,
+            sender_factory=lambda: sender,
+            sleep=fake_run_finishes,
+        )
+        assert code == 0
+        assert message in capsys.readouterr().out
+        assert sender.sent == []  # --force does not send when a run is active
+
+    def test_timeout(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        store = StateStore(tmp_path)
+        store.write(make_state())
+        ticks = iter(range(100))
+        code = cmd_stop(
+            parse("stop"),
+            Config(),
+            store=store,
+            is_alive=lambda pid: True,
+            sleep=lambda s: None,
+            monotonic=lambda: float(next(ticks)),
+            timeout=5,
+        )
+        assert code == 1
+        assert "did not finish within 5 seconds" in capsys.readouterr().err
+
+
+class TestStatusCommand:
+    def test_no_active_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        cmd_status(parse("status"), Config(), store=StateStore(tmp_path))
+        assert "No recslot run is active." in capsys.readouterr().out
+
+    def test_stale_state(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        store = StateStore(tmp_path)
+        store.write(make_state())
+        cmd_status(parse("status"), Config(), store=store, is_alive=lambda pid: False)
+        out = capsys.readouterr().out
+        assert "No recslot run is active." in out
+        assert "stale state file from PID 4242" in out
+
+    def test_waiting(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        store = StateStore(tmp_path)
+        store.write(make_state())
+        cmd_status(
+            parse("status"), Config(), clock=FakeClock(), store=store, is_alive=lambda pid: True
+        )
+        out = capsys.readouterr().out
+        assert "Status:     waiting" in out
+        assert "PID:        4242" in out
+        assert "Start at:   2026-12-11 21:00:00" in out
+        assert "Stop at:    2026-12-11 21:30:00" in out
+        assert "Remaining:  starts in 0:01:00" in out
+
+    def test_recording_with_watch_dir(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        store = StateStore(tmp_path)
+        store.write(
+            make_state(Status.RECORDING).with_changes(
+                recording_started_at=T0 + timedelta(minutes=1)
+            )
+        )
+        clock = FakeClock(T0 + timedelta(minutes=11))
+        cmd_status(
+            parse("status", "--watch-dir", str(tmp_path)),
+            Config(),
+            clock=clock,
+            store=store,
+            is_alive=lambda pid: True,
+            detector=lambda path: Detection.RECORDING_LIKELY,
+        )
+        out = capsys.readouterr().out
+        assert "Status:     recording" in out
+        assert "Remaining:  stops in 0:20:00" in out
+        assert "recording_likely" in out
+
+
+class TestPrompt:
+    @pytest.mark.parametrize(("text", "answer"), [("y", Answer.YES), ("YES\n", Answer.YES),
+                                                  ("n", Answer.NO), ("", Answer.NO),
+                                                  ("maybe", Answer.NO)])  # fmt: skip
+    def test_interpret(self, text: str, answer: Answer) -> None:
+        assert interpret(text) is answer
+
+    def test_non_tty_is_not_interactive(self) -> None:
+        assert not ConsolePrompter(stdin=io.StringIO()).interactive
+
+    def test_null_device_is_not_interactive(self) -> None:
+        # On Windows, isatty() is true for NUL; it must still count as non-interactive.
+        with open(os.devnull) as null:
+            assert not ConsolePrompter(stdin=null).interactive
+
+
+# --------------------------------------------------------------- end to end
+
+
+def _env(tmp_path: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    env["LOCALAPPDATA"] = str(tmp_path / "local")
+    env["APPDATA"] = str(tmp_path / "roaming")
+    env["PYTHONUNBUFFERED"] = "1"
+    # Subprocesses must not pick up a real webhook URL or config file.
+    env.pop("RECSLOT_DISCORD_WEBHOOK_URL", None)
+    env["APPDATA"] = str(tmp_path / "appdata")
+    # An explicit folder keeps the subprocesses away from the real NVIDIA App folder.
+    # It does not exist, so detection returns "unknown" at once instead of sampling.
+    env["RECSLOT_TEST_WATCH"] = str(tmp_path / "no-videos")
+    return env
+
+
+def _recslot(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "recslot", *args],
+        capture_output=True, text=True, env=env, cwd=PROJECT_ROOT, timeout=30,
+    )  # fmt: skip
+
+
+def _start_run(env: dict[str, str], *args: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        [sys.executable, "-m", "recslot", "run", "--dry-run",
+         "--watch-dir", env["RECSLOT_TEST_WATCH"], *args],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+        text=True, env=env, cwd=PROJECT_ROOT,
+    )  # fmt: skip
+
+
+def _wait_for_status(tmp_path: Path, status: str, timeout: float = 15) -> None:
+    state_path = tmp_path / "local" / "recslot" / "state.json"
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if f'"status": "{status}"' in state_path.read_text(encoding="utf-8"):
+                return
+        except OSError:
+            pass
+        time.sleep(0.05)
+    raise AssertionError(f"run did not reach status {status!r}")
+
+
+@pytest.mark.e2e
+class TestEndToEnd:
+    def test_stop_while_waiting_cancels(self, tmp_path: Path) -> None:
+        env = _env(tmp_path)
+        start = time.localtime(time.time() + 20)
+        if start.tm_mday != time.localtime().tm_mday:
+            pytest.skip("start time would cross midnight")
+        process = _start_run(env, "--start", time.strftime("%H:%M:%S", start), "--duration", "1m")
+        try:
+            _wait_for_status(tmp_path, "waiting")
+            status = _recslot("status", "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env)
+            assert "Status:     waiting" in status.stdout
+            stop = _recslot("stop", env=env)
+            output, _ = process.communicate(timeout=10)
+        finally:
+            process.kill()
+        assert stop.returncode == 0, stop.stdout + stop.stderr
+        assert "no hotkey was sent" in stop.stdout
+        assert process.returncode == 3
+        assert "CANCEL reservation cancelled; no hotkey sent" in output
+        assert "START" not in output
+        assert (
+            "No recslot run is active."
+            in _recslot("status", "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env).stdout
+        )
+
+    def test_stop_while_recording_sends_stop(self, tmp_path: Path) -> None:
+        env = _env(tmp_path)
+        process = _start_run(env, "--now", "--duration", "1m")
+        try:
+            _wait_for_status(tmp_path, "recording")
+            status = _recslot("status", "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env)
+            assert "Status:     recording" in status.stdout
+            stop = _recslot("stop", env=env)
+            output, _ = process.communicate(timeout=10)
+        finally:
+            process.kill()
+        assert stop.returncode == 0, stop.stdout + stop.stderr
+        assert "Recording stopped" in stop.stdout
+        assert process.returncode == 0
+        assert "START hotkey not sent (dry-run: alt+f9)" in output
+        assert "STOP_REQUEST stop requested while recording" in output
+        assert "STOP hotkey not sent (dry-run: alt+f9)" in output
+
+    def test_second_run_is_rejected(self, tmp_path: Path) -> None:
+        env = _env(tmp_path)
+        process = _start_run(env, "--now", "--duration", "1m")
+        try:
+            _wait_for_status(tmp_path, "recording")
+            second = _recslot(
+                "run", "--now", "--duration", "1m", "--dry-run",
+                "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env,
+            )  # fmt: skip
+            _recslot("stop", env=env)
+            process.communicate(timeout=10)
+        finally:
+            process.kill()
+        assert second.returncode == 1
+        assert "another recslot run is active" in second.stderr

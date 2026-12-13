@@ -1,0 +1,542 @@
+"""Crop and/or resize recordings with ffmpeg on an NVIDIA GPU.
+
+The default ("auto") method keeps every frame on the GPU: NVDEC decodes and
+crops/resizes (the cuvid decoder's ``-crop`` / ``-resize`` options), NVENC
+encodes, and the audio is copied. If the input cannot be probed, its codec has
+no cuvid decoder, or that ffmpeg run fails, the legacy method is used instead:
+GPU decode, CPU ``crop``/``scale``, upload, NVENC, AAC audio.
+"""
+
+import json
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from recslot.home import show
+
+VIDEO_EXTENSIONS = (".mp4", ".mov")
+METHODS = ("auto", "gpu", "legacy")
+DEFAULT_CRF = 23
+DEFAULT_NVENC_PRESET = "p4"
+CROP_SUFFIX = "_crop"
+BATCH_FOLDER = "cropped"
+RESIZE_SUFFIX = "_resize"
+CROP_RESIZE_SUFFIX = "_crop_resize"
+RESIZE_FOLDER = "resized"
+
+
+def output_suffix(cropping: bool, resize_width: int | None) -> str:
+    """What the output name says was done: _crop, _resize or _crop_resize."""
+    if cropping:
+        return CROP_RESIZE_SUFFIX if resize_width else CROP_SUFFIX
+    return RESIZE_SUFFIX
+
+# ffprobe codec_name -> NVDEC (cuvid) decoder
+CUVID_DECODERS = {
+    "h264": "h264_cuvid",
+    "hevc": "hevc_cuvid",
+    "av1": "av1_cuvid",
+    "vp9": "vp9_cuvid",
+}
+
+# NVDEC floors the left/top of -crop to a multiple of 4 (measured with ffmpeg
+# 7.0.2: top 314 -> 312, left 46 -> 44); right/bottom must be even for 4:2:0.
+NVDEC_ORIGIN_ALIGN = 4
+NVDEC_EDGE_ALIGN = 2
+
+PRESET_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
+
+Runner = Callable[[Sequence[str]], int]
+Printer = Callable[[str], None]
+
+
+class CropError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class CropRect:
+    width: int
+    height: int
+    x: int
+    y: int
+
+    def __str__(self) -> str:
+        return f"crop={self.width}:{self.height}:{self.x}:{self.y}"
+
+
+@dataclass(frozen=True)
+class VideoInfo:
+    codec: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class CropJob:
+    source: Path
+    output: Path
+    # None: resize only.
+    rect: CropRect | None
+    resize_width: int | None = None
+    crf: int = DEFAULT_CRF
+    nvenc_preset: str = DEFAULT_NVENC_PRESET
+
+    def describe(self) -> str:
+        parts = [str(self.rect)] if self.rect is not None else []
+        if self.resize_width:
+            parts.append(f"width {self.resize_width}")
+        return ", ".join(parts) or "no change"
+
+
+def parse_crop(text: str) -> CropRect:
+    """Parse ``W:H:X:Y`` or ``crop=W:H:X:Y`` (the form ffmpeg's crop filter uses)."""
+    parts = text.strip().removeprefix("crop=").split(":")
+    if len(parts) != 4:
+        raise CropError(f"crop must be W:H:X:Y such as 912:509:44:314, got {text!r}")
+    try:
+        width, height, x, y = (int(part) for part in parts)
+    except ValueError as exc:
+        raise CropError(f"crop values must be integers, got {text!r}") from exc
+    if width <= 0 or height <= 0 or x < 0 or y < 0:
+        raise CropError(f"crop size must be positive and its position not negative: {text!r}")
+    return CropRect(width, height, x, y)
+
+
+def resolve_crop(text: str, presets: dict[str, CropRect]) -> CropRect:
+    """Accept a preset name from config.toml or a literal ``W:H:X:Y``."""
+    if text in presets:
+        return presets[text]
+    if PRESET_NAME.match(text) and ":" not in text:
+        known = ", ".join(sorted(presets)) or "none configured"
+        raise CropError(f"unknown crop preset {text!r} (presets: {known})")
+    return parse_crop(text)
+
+
+class OutsideVideoError(CropError):
+    """The crop rectangle does not fit the video: no method can crop it."""
+
+
+def check_inside(rect: CropRect, info: VideoInfo) -> None:
+    if rect.x + rect.width > info.width or rect.y + rect.height > info.height:
+        raise OutsideVideoError(
+            f"{rect} goes outside the {info.width}x{info.height} video "
+            "(is it already cropped, or is the preset for another video?)"
+        )
+
+
+def align_crop_for_nvdec(rect: CropRect, info: VideoInfo) -> CropRect:
+    """Move the edges inward so that NVDEC crops exactly the returned rectangle.
+
+    Left/top are rounded up to a multiple of 4 (at most 3 px), right/bottom down
+    to even (at most 1 px); the result never leaves the chosen rectangle.
+    """
+    check_inside(rect, info)
+    right = rect.x + rect.width
+    bottom = rect.y + rect.height
+    left = -(-rect.x // NVDEC_ORIGIN_ALIGN) * NVDEC_ORIGIN_ALIGN
+    top = -(-rect.y // NVDEC_ORIGIN_ALIGN) * NVDEC_ORIGIN_ALIGN
+    right -= right % NVDEC_EDGE_ALIGN
+    bottom -= bottom % NVDEC_EDGE_ALIGN
+    if right <= left or bottom <= top:
+        raise CropError(f"{rect} is too small")
+    return CropRect(right - left, bottom - top, left, top)
+
+
+def resized_size(width: int, height: int, resize_width: int) -> tuple[int, int]:
+    """Size after resizing to ``resize_width``, keeping the aspect ratio; both even."""
+    out_width = max(2, resize_width - resize_width % 2)
+    out_height = max(2, round(height * out_width / width / 2) * 2)
+    return out_width, out_height
+
+
+def _encode_args(job: CropJob) -> list[str]:
+    return [
+        "-c:v",
+        "h264_nvenc",
+        "-preset",
+        job.nvenc_preset,
+        "-rc",
+        "vbr",
+        "-cq",
+        str(job.crf),
+        "-b:v",
+        "0",
+    ]
+
+
+def gpu_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[str]:
+    """Command that decodes, crops and/or resizes, and encodes without leaving the GPU."""
+    decoder = CUVID_DECODERS.get(info.codec)
+    if decoder is None:
+        raise CropError(f"no GPU decoder for codec {info.codec!r}")
+    command = [
+        ffmpeg,
+        "-y",  # overwriting was decided before this point
+        "-hide_banner",
+        "-hwaccel",
+        "cuda",
+        "-hwaccel_output_format",
+        "cuda",
+        "-c:v",
+        decoder,
+    ]
+    if job.rect is not None:
+        rect = align_crop_for_nvdec(job.rect, info)
+        bottom = info.height - rect.y - rect.height
+        right = info.width - rect.x - rect.width
+        # Pixels to cut from each side: top x bottom x left x right.
+        command += ["-crop", f"{rect.y}x{bottom}x{rect.x}x{right}"]
+    else:
+        rect = CropRect(info.width, info.height, 0, 0)
+    if job.resize_width:
+        size = resized_size(rect.width, rect.height, job.resize_width)
+        if size != (rect.width, rect.height):
+            command += ["-resize", f"{size[0]}x{size[1]}"]
+    return [
+        *command,
+        "-i",
+        str(job.source),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        *_encode_args(job),
+        "-c:a",
+        "copy",
+        str(job.output),
+    ]
+
+
+def legacy_command(job: CropJob, ffmpeg: str = "ffmpeg") -> list[str]:
+    """Command that crops and/or scales on the CPU between GPU decode and NVENC."""
+    rect = job.rect
+    filters = [f"crop={rect.width}:{rect.height}:{rect.x}:{rect.y}"] if rect is not None else []
+    if job.resize_width:
+        filters.append(f"scale={job.resize_width}:-2")
+    filters += ["format=nv12", "hwupload_cuda"]
+    return [
+        ffmpeg,
+        "-y",
+        "-hide_banner",
+        "-hwaccel",
+        "cuda",
+        "-i",
+        str(job.source),
+        "-vf",
+        ",".join(filters),
+        *_encode_args(job),
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        str(job.output),
+    ]
+
+
+def probe(path: Path, ffprobe: str | None = None) -> VideoInfo | None:
+    """Codec and size of the first video stream, or ``None`` if ffprobe cannot tell."""
+    ffprobe = ffprobe or shutil.which("ffprobe")
+    if ffprobe is None:
+        return None
+    command = [
+        ffprobe,
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=codec_name,width,height",
+        "-of",
+        "json",
+        str(path),
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", check=False
+        )
+        stream = json.loads(result.stdout)["streams"][0]
+        return VideoInfo(str(stream["codec_name"]), int(stream["width"]), int(stream["height"]))
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def run_process(command: Sequence[str]) -> int:
+    # A list, never a shell string: no cmd.exe and no quoting problems.
+    return subprocess.run(list(command), check=False).returncode
+
+
+# Background crops must not slow down a recording that may be running at the same
+# time, and must not open a console window from the GUI.
+BACKGROUND_FLAGS = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(
+    subprocess, "CREATE_NO_WINDOW", 0
+)
+ERROR_TAIL_LINES = 3
+
+
+def background_runner(echo: Printer) -> Runner:
+    """A runner for background jobs: low priority, no window, ffmpeg's output captured.
+
+    Only the last lines of ffmpeg's output are shown, and only when it fails.
+    """
+
+    def run(command: Sequence[str]) -> int:
+        result = subprocess.run(
+            [*command[:1], "-loglevel", "error", *command[1:]],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=BACKGROUND_FLAGS,
+            check=False,
+        )
+        if result.returncode != 0:
+            for line in result.stderr.strip().splitlines()[-ERROR_TAIL_LINES:]:
+                echo(f"ffmpeg: {line}")
+        return result.returncode
+
+    return run
+
+
+@dataclass
+class Cropper:
+    """Runs crop jobs; the collaborators are injectable for tests."""
+
+    ffmpeg: str | None = None
+    prober: Callable[[Path], VideoInfo | None] = probe
+    runner: Runner = run_process
+    echo: Printer = show
+    clock: Callable[[], float] = time.perf_counter
+    show_commands: bool = True
+    # How long the last run() took, for reports.
+    last_seconds: float = field(default=0.0, init=False)
+
+    def __post_init__(self) -> None:
+        if self.ffmpeg is None:
+            self.ffmpeg = shutil.which("ffmpeg")
+
+    def run(self, job: CropJob, method: str = "auto") -> bool:
+        if method not in METHODS:
+            raise CropError(f"method must be one of {', '.join(METHODS)}, got {method!r}")
+        if self.ffmpeg is None:
+            raise CropError("ffmpeg not found; add it to PATH")
+        job.output.parent.mkdir(parents=True, exist_ok=True)
+        started = self.clock()
+        try:
+            return self._run_methods(job, method)
+        finally:
+            self.last_seconds = self.clock() - started
+
+    def _run_methods(self, job: CropJob, method: str) -> bool:
+        info = self.prober(job.source)
+        if info is not None and job.rect is not None:
+            # Neither method can crop outside the video; stop with the reason instead
+            # of falling back to a legacy run that fails with an ffmpeg error.
+            check_inside(job.rect, info)
+        if method != "legacy":
+            command = self._gpu_command(job, info)
+            if command is not None and self._run(command, "gpu"):
+                return True
+            if method == "gpu":
+                return False
+            self.echo("falling back to the legacy method")
+        return self._run(legacy_command(job, self.ffmpeg), "legacy")
+
+    def _gpu_command(self, job: CropJob, info: VideoInfo | None) -> list[str] | None:
+        if info is None:
+            self.echo("gpu: cannot read the video stream with ffprobe")
+            return None
+        try:
+            return gpu_command(job, info, self.ffmpeg or "ffmpeg")
+        except CropError as exc:
+            self.echo(f"gpu: {exc}")
+            return None
+
+    def _run(self, command: list[str], label: str) -> bool:
+        if self.show_commands:
+            self.echo(f"[{label}] {subprocess.list2cmdline(command)}")
+        started = self.clock()
+        code = self.runner(command)
+        elapsed = self.clock() - started
+        result = "done" if code == 0 else f"failed (exit code {code})"
+        self.echo(f"[{label}] {result} in {elapsed:.1f} s")
+        return code == 0
+
+
+def find_videos(folder: Path) -> list[Path]:
+    """Videos directly inside ``folder`` (not in subfolders), by name."""
+    return sorted(
+        path
+        for path in folder.iterdir()
+        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+    )
+
+
+def unique_path(path: Path) -> Path:
+    """``path``, or the first free ``name_2``, ``name_3``, ... next to it."""
+    if not path.exists():
+        return path
+    counter = 2
+    while True:
+        candidate = path.with_stem(f"{path.stem}_{counter}")
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
+def plan_outputs(
+    source: Path,
+    output: Path | None,
+    overwrite: bool,
+    suffix: str = CROP_SUFFIX,
+    batch_folder: str = BATCH_FOLDER,
+    file_in_folder: bool = False,
+) -> list[tuple[Path, Path]]:
+    """Pair each input video with its output path.
+
+    A file goes next to itself as ``name<suffix>.ext`` (or into ``<its folder>/<batch_folder>``
+    with ``file_in_folder``) unless ``output`` is given.
+    A folder's videos go to ``output`` or ``<folder>/<batch_folder>``: keeping them
+    out of the folder means a second run does not process its own results again.
+    """
+    if not source.exists():
+        raise CropError(f"input not found: {source}")
+    if source.is_dir():
+        videos = find_videos(source)
+        if not videos:
+            raise CropError(f"no mp4/mov files in {source}")
+        folder = output or source / batch_folder
+        pairs = []
+        for video in videos:
+            target = folder / f"{video.stem}{suffix}{video.suffix}"
+            pairs.append((video, target if overwrite else unique_path(target)))
+        return pairs
+    if output is not None:
+        if output.exists() and not overwrite:
+            raise CropError(f"{output} already exists; pass -y to overwrite it")
+        return [(source, output)]
+    folder = source.parent / batch_folder if file_in_folder else source.parent
+    return [(source, unique_path(folder / f"{source.stem}{suffix}{source.suffix}"))]
+
+
+# ------------------------------------------------------------ after recording
+
+
+@dataclass(frozen=True)
+class CropPlan:
+    """How ``recslot run`` processes each finished recording.
+
+    ``rect`` comes from a crop preset in config.toml; without it the plan only resizes.
+    """
+
+    preset: str = ""
+    rect: CropRect | None = None
+    width: int | None = None
+    crf: int = DEFAULT_CRF
+    nvenc_preset: str = DEFAULT_NVENC_PRESET
+
+    @property
+    def suffix(self) -> str:
+        return output_suffix(self.rect is not None, self.width)
+
+    @property
+    def action(self) -> str:
+        """Japanese name of what is done, for notifications."""
+        if self.rect is not None and self.width:
+            return "クロップとリサイズ"
+        return "クロップ" if self.rect is not None else "リサイズ"
+
+    def describe(self) -> str:
+        parts = [f"crop preset {self.preset} ({self.rect})"] if self.rect is not None else []
+        if self.width:
+            parts.append(f"resize to width {self.width}")
+        return ", ".join(parts)
+
+    def job_for(self, source: Path) -> CropJob:
+        """A job writing ``name_crop.ext`` next to ``source``, or ``resized/name_resize.ext``."""
+        folder = source.parent if self.rect is not None else source.parent / RESIZE_FOLDER
+        output = unique_path(folder / f"{source.stem}{self.suffix}{source.suffix}")
+        return CropJob(source, output, self.rect, self.width, self.crf, self.nvenc_preset)
+
+
+@dataclass(frozen=True)
+class CropResult:
+    job: CropJob
+    ok: bool
+    seconds: float
+    error: str = ""
+
+
+ResultHandler = Callable[[CropResult], None]
+
+
+class CropQueue:
+    """Crops recordings one at a time on a background thread.
+
+    Jobs outlive the run that queued them: the next reservation can start
+    while earlier recordings are still being cropped.
+    """
+
+    def __init__(self, cropper_factory: Callable[[Printer], Cropper] | None = None) -> None:
+        self._factory = cropper_factory or _background_cropper
+        self._jobs: queue.Queue[tuple[CropJob, Printer, ResultHandler]] = queue.Queue()
+        self._worker: threading.Thread | None = None
+        self._lock = threading.Lock()
+
+    def submit(self, job: CropJob, log: Printer, on_result: ResultHandler) -> None:
+        with self._lock:
+            self._jobs.put((job, log, on_result))
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._work, name="recslot-crop", daemon=True)
+                self._worker.start()
+
+    @property
+    def pending(self) -> int:
+        """Jobs queued or running."""
+        return self._jobs.unfinished_tasks
+
+    def wait(self, timeout: float | None = None, poll: float = 0.2) -> bool:
+        """Wait until every job is done; return False if ``timeout`` ran out first."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while self.pending:
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
+            time.sleep(poll)
+        return True
+
+    def _work(self) -> None:
+        while True:
+            try:
+                job, log, on_result = self._jobs.get(timeout=1.0)
+            except queue.Empty:
+                with self._lock:
+                    if self._jobs.empty():
+                        self._worker = None
+                        return
+                continue
+            try:
+                on_result(self._run(job, log))
+            except Exception as exc:  # keep the worker alive for the next job
+                log(f"crop report failed: {type(exc).__name__}: {exc}")
+            finally:
+                self._jobs.task_done()
+
+    def _run(self, job: CropJob, log: Printer) -> CropResult:
+        cropper = self._factory(log)
+        log(f"processing {job.source.name} -> {job.output.name} ({job.describe()})")
+        try:
+            ok = cropper.run(job)
+        except Exception as exc:
+            return CropResult(job, False, cropper.last_seconds, f"{type(exc).__name__}: {exc}")
+        return CropResult(job, ok, cropper.last_seconds, "" if ok else "ffmpeg failed")
+
+
+def _background_cropper(log: Printer) -> Cropper:
+    return Cropper(runner=background_runner(log), echo=log, show_commands=False)

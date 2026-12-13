@@ -1,0 +1,372 @@
+import os
+import subprocess
+import sys
+import threading
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from recslot.config import Config, parse_config
+from recslot.gui.session import (
+    ConfirmRequest,
+    FormError,
+    FormValues,
+    GuiPrompter,
+    LineSink,
+    RunSession,
+    defaults_from_config,
+    describe_config,
+    describe_watch_dir,
+    line_level,
+    reveal_command,
+    shows,
+    split_link,
+)
+from recslot.prompt import Answer
+from recslot.runner import Outcome
+from recslot.state import RunState, StateStore, Status
+from tests.conftest import T0, FakeClock
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestLogLinks:
+    @pytest.mark.parametrize(
+        ("line", "parts"),
+        [
+            (
+                "[2026-12-13 21:56:28] CROP done: %USERPROFILE%\\s\\a_crop.mp4 (1.5 MB, 2.0 s)",
+                (
+                    "[2026-12-13 21:56:28] CROP done: ",
+                    "%USERPROFILE%\\s\\a_crop.mp4",
+                    " (1.5 MB, 2.0 s)",
+                ),
+            ),
+            (
+                "[2026-12-13 21:56:28] VIDEO done: D:\\v\\b (1)_crop.mp4 (38.5 MB, 5.1 s)",
+                (
+                    "[2026-12-13 21:56:28] VIDEO done: ",
+                    "D:\\v\\b (1)_crop.mp4",
+                    " (38.5 MB, 5.1 s)",
+                ),
+            ),
+            (
+                "[2026-12-13 21:56:26] MOVE C:\\in\\a.mp4 -> D:\\out\\a.mp4",
+                ("[2026-12-13 21:56:26] MOVE C:\\in\\a.mp4 -> ", "D:\\out\\a.mp4", ""),
+            ),
+        ],
+    )
+    def test_split_link(self, line: str, parts: tuple[str, str, str]) -> None:
+        assert split_link(line) == parts
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "[2026-12-13 21:56:28] CROP [gpu] done in 1.4 s",
+            "[2026-12-13 21:56:26] CROP queued a.mp4 -> a_crop.mp4 (crop=1:1:0:0)",
+            "VIDEO failed: a.mp4: ffmpeg failed",
+        ],
+    )
+    def test_no_link(self, line: str) -> None:
+        assert split_link(line) is None
+
+    def test_reveal_selects_an_existing_file(self, tmp_path: Path) -> None:
+        video = tmp_path / "a b_crop.mp4"
+        video.write_bytes(b"v")
+        assert reveal_command(str(video)) == f'explorer /select,"{video}"'
+
+    def test_reveal_opens_the_folder_of_a_missing_file(self, tmp_path: Path) -> None:
+        assert reveal_command(str(tmp_path / "gone.mp4")) == f'explorer "{tmp_path}"'
+        assert reveal_command(str(tmp_path / "no" / "gone.mp4")) is None
+
+    def test_reveal_expands_userprofile(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
+        (tmp_path / "a.mp4").write_bytes(b"v")
+        shown = "%USERPROFILE%\\a.mp4" if os.name == "nt" else "$USERPROFILE/a.mp4"
+        assert reveal_command(shown) == f'explorer /select,"{tmp_path / "a.mp4"}"'
+
+
+class TestLogLevels:
+    @pytest.mark.parametrize(
+        ("line", "level"),
+        [
+            ("[2026-12-13 21:25:22] START hotkey sent (alt+f9)", "info"),
+            ("[2026-12-13 21:25:22] WARN no new recording found", "warn"),
+            ("[2026-12-13 21:25:22] ERROR something broke", "warn"),
+            ("VIDEO failed: a.mp4: ffmpeg failed", "warn"),
+            ("VIDEO notification not sent: RuntimeError", "warn"),
+            ("VIDEO done: a_crop.mp4 (4.0 MB, 4.1 s)", "info"),
+            ("動画処理を 1 本受け付けました（順番に処理します）", "info"),
+            # Only the kind counts, not a word inside the message.
+            ("[2026-12-13 21:25:22] CROP processing WARN.mp4", "info"),
+        ],
+    )
+    def test_line_level(self, line: str, level: str) -> None:
+        assert line_level(line) == level
+
+    def test_filter(self) -> None:
+        assert shows("warn", "warn") and not shows("info", "warn")
+        assert shows("info", "info") and not shows("debug", "info")
+        assert shows("warn", "debug") and shows("debug", "debug")
+
+    def test_describe_config(self, tmp_path: Path) -> None:
+        config = parse_config(
+            {
+                "hotkey": "alt+f9",
+                "margin": "1s",
+                "crop": {"presets": {"sample": "912:509:44:314"}},
+                "resize": {"width": 640},
+            }
+        )
+        path = tmp_path / "config.toml"
+        path.write_text("", encoding="utf-8")
+        lines = describe_config(config, path, "Discord https://discord.com/api/webhooks/****/****")
+        assert lines[0] == f"file {path}"
+        assert "hotkey alt+f9, stop hotkey same as hotkey" in lines
+        assert "margin 1 s, lead 10 s (default)" in lines
+        assert "crop presets sample (crop=912:509:44:314)" in lines
+        assert "resize width 640" in lines
+        assert lines[-1].startswith("notify Discord")
+
+    def test_describe_default_config(self, tmp_path: Path) -> None:
+        lines = describe_config(Config(), tmp_path / "missing.toml", "off")
+        assert lines[0].endswith("(not found: defaults are used)")
+        assert "hotkey alt+f9 (default), stop hotkey same as hotkey" in lines
+        assert "crop presets none" in lines
+        assert "resize width not set" in lines
+
+
+class TestFormValues:
+    def test_minimal_now_and_duration(self) -> None:
+        assert FormValues(duration="90m").to_argv() == ["run", "--now", "--duration", "90m"]
+
+    def test_all_fields(self) -> None:
+        form = FormValues(
+            start_now=False,
+            start_time="21:00",
+            use_duration=False,
+            end_time="22:30",
+            margin=" 1s ",
+            hotkey="alt+f9",
+            stop_hotkey="alt+f10",
+            watch_dir="C:/rec",
+            output_dir="D:/out",
+            assume_yes=True,
+            dry_run=True,
+        )
+        assert form.to_argv() == [
+            "run", "--start", "21:00", "--end", "22:30",
+            "--margin", "1s", "--hotkey", "alt+f9", "--stop-hotkey", "alt+f10",
+            "--watch-dir", "C:/rec", "--output", "D:/out", "--yes", "--dry-run",
+        ]  # fmt: skip
+
+    def test_parses_with_the_cli_parser(self) -> None:
+        args = FormValues(duration="45s", output_dir="D:/out").to_args()
+        assert args.now and args.duration == "45s" and args.output == Path("D:/out")
+
+    @pytest.mark.parametrize(
+        ("form", "field"),
+        [
+            (FormValues(duration=""), "録画時間"),
+            (FormValues(start_now=False, duration="1m"), "開始時刻"),
+            (FormValues(use_duration=False), "終了時刻"),
+        ],
+    )
+    def test_required_fields(self, form: FormValues, field: str) -> None:
+        with pytest.raises(FormError, match=field):
+            form.to_argv()
+
+    def test_defaults_from_config(self) -> None:
+        config = Config(hotkey="ctrl+f9", margin=timedelta(seconds=2))
+        form = defaults_from_config(config)
+        assert (form.hotkey, form.margin, form.stop_hotkey) == ("ctrl+f9", "2s", "")
+
+
+class TestDescribeWatchDir:
+    def test_manual_entry_wins(self) -> None:
+        assert describe_watch_dir("E:/x", Config(), lambda: Path("C:/v")) == (
+            str(Path("E:/x")),
+            "manual",
+        )
+
+    def test_nvidia(self) -> None:
+        path, source = describe_watch_dir("", Config(), lambda: Path("C:/v"))
+        assert (path, source) == (str(Path("C:/v")), "NVIDIA App gallery location")
+
+    def test_unknown(self) -> None:
+        assert describe_watch_dir(" ", Config(), lambda: None) == ("", "")
+
+
+def test_line_sink_splits_lines() -> None:
+    lines: list[str] = []
+    sink = LineSink(lines.append)
+    sink.write("[t] A one\n[t] B ")
+    sink.write("two\n\r   \r\n")
+    assert lines == ["[t] A one", "[t] B two"]
+    assert sink.isatty() is False
+
+
+class TestGuiPrompter:
+    def make(self) -> tuple[GuiPrompter, list[ConfirmRequest], list[ConfirmRequest], list[float]]:
+        asked: list[ConfirmRequest] = []
+        dismissed: list[ConfirmRequest] = []
+        now = [0.0]
+        prompter = GuiPrompter(asked.append, dismissed.append, monotonic=lambda: now[0])
+        prompter.POLL_INTERVAL = 0.001
+        return prompter, asked, dismissed, now
+
+    def test_answer_from_dialog(self) -> None:
+        prompter, asked, dismissed, _ = self.make()
+
+        def answer_later() -> None:
+            while not asked:
+                pass
+            asked[0].answer(True)
+
+        thread = threading.Thread(target=answer_later)
+        thread.start()
+        assert prompter.confirm("msg", 60, lambda: False) is Answer.YES
+        thread.join()
+        assert asked[0].message == "msg" and dismissed == []
+        assert prompter.interactive
+
+    def test_timeout_dismisses_dialog(self) -> None:
+        prompter, asked, dismissed, now = self.make()
+
+        def later() -> bool:
+            now[0] += 30
+            return False
+
+        assert prompter.confirm("msg", 60, later) is Answer.TIMEOUT
+        assert dismissed == asked
+
+    def test_stop_request_aborts(self) -> None:
+        prompter, asked, dismissed, _ = self.make()
+        assert prompter.confirm("msg", 60, lambda: True) is Answer.ABORTED
+        assert dismissed == asked
+
+
+class TestRunSession:
+    def make(self, tmp_path: Path, clock: FakeClock | None = None) -> tuple[RunSession, list]:
+        lines: list[str] = []
+        finished: list = []
+        session = RunSession(
+            Config(),
+            on_line=lines.append,
+            on_finish=lambda outcome, error: finished.append((outcome, error)),
+            prompter=GuiPrompter(lambda r: None, lambda r: None),
+            store=StateStore(tmp_path / "state"),
+            clock=clock,
+            gallery_reader=lambda: None,
+        )
+        return session, finished
+
+    def test_dry_run_completes(self, tmp_path: Path) -> None:
+        session, finished = self.make(tmp_path)
+        session.start(FormValues(duration="1s", dry_run=True, watch_dir=str(tmp_path / "missing")))
+        session.wait(15)
+        assert finished == [(Outcome.COMPLETED, None)]
+        assert not session.running
+
+    def test_stop_button_cancels_waiting(self, tmp_path: Path) -> None:
+        session, finished = self.make(tmp_path)
+        session.start(FormValues(duration="1h", dry_run=True))
+        session.stop()
+        session.wait(15)
+        assert finished == [(Outcome.STOPPED, None)]
+
+    def test_reported_case_82m_with_margin_2(self, tmp_path: Path) -> None:
+        # Reported from the GUI: "82m" with margin "2" failed with "invalid duration '2'".
+        session, finished = self.make(tmp_path)
+        session.start(FormValues(duration="82m", margin="2", dry_run=True))
+        session.stop()
+        session.wait(15)
+        assert finished == [(Outcome.STOPPED, None)]
+
+    def test_bad_margin_names_the_field(self, tmp_path: Path) -> None:
+        session, _ = self.make(tmp_path)
+        with pytest.raises(FormError, match="invalid margin"):
+            session.start(FormValues(duration="82m", margin="2 sec", dry_run=True))
+
+    def test_invalid_input_is_a_form_error(self, tmp_path: Path) -> None:
+        session, _ = self.make(tmp_path)
+        with pytest.raises(FormError, match="duration"):
+            session.start(FormValues(duration="soon", dry_run=True))
+        with pytest.raises(FormError):
+            session.start(FormValues(duration="1m", hotkey="alt+nope", dry_run=True))
+        assert not session.running
+
+    def test_refuses_when_another_run_is_active(self, tmp_path: Path) -> None:
+        session, _ = self.make(tmp_path)
+        StateStore(tmp_path / "state").write(_state(pid=_alive_pid()))
+        with pytest.raises(FormError, match="別の recslot"):
+            session.start(FormValues(duration="1m", dry_run=True))
+
+    def test_progress_counts_down_to_start_then_stop(self, tmp_path: Path) -> None:
+        clock = FakeClock()
+        session, _ = self.make(tmp_path, clock)
+        store = StateStore(tmp_path / "state")
+        assert session.progress().status is None
+
+        store.write(_state(pid=_alive_pid()))
+        progress = session.progress()
+        assert progress.status is Status.WAITING
+        assert progress.remaining_seconds == 60  # start is T0 + 1 min
+
+        started = T0 + timedelta(minutes=1, seconds=4)
+        store.write(
+            _state(pid=_alive_pid()).with_changes(
+                status=Status.RECORDING, recording_started_at=started
+            )
+        )
+        progress = session.progress()
+        assert progress.status is Status.RECORDING
+        assert progress.remaining_seconds == 600
+        assert progress.start_at == started
+
+
+def _alive_pid() -> int:
+    import os
+
+    return os.getpid()
+
+
+def _state(pid: int) -> RunState:
+    return RunState(
+        pid=pid,
+        status=Status.WAITING,
+        start_at=T0 + timedelta(minutes=1),
+        stop_at=T0 + timedelta(minutes=10),
+        recording_started_at=None,
+        hotkey="alt+f9",
+        stop_hotkey="alt+f9",
+        updated_at=T0,
+    )
+
+
+def test_cli_does_not_import_the_gui_package() -> None:
+    code = "import sys, recslot.cli; print('flet' in sys.modules, 'recslot.gui' in sys.modules)"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=PROJECT_ROOT
+    )
+    assert result.stdout.strip() == "False False"
+
+
+def test_gui_command_reports_missing_dependency(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    import builtins
+
+    from recslot import gui
+
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if name == "recslot.gui.app":
+            raise ModuleNotFoundError("No module named 'flet'", name="flet")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    assert gui.main() == 1
+    assert "recslot[gui]" in capsys.readouterr().err
