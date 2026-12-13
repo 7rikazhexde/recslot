@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from recslot.crop import (
     CropJob,
     Cropper,
     CropRect,
+    NoCropFoundError,
     OutsideVideoError,
     VideoInfo,
     align_crop_for_nvdec,
@@ -19,7 +21,7 @@ from recslot.crop import (
     resized_size,
     resolve_crop,
 )
-from recslot.settings import dump_toml, read_raw
+from recslot.settings import dump_toml, read_raw, save_crop_preset
 
 FHD = VideoInfo("av1", 1920, 1080)
 
@@ -388,6 +390,78 @@ def test_cli_crop_alone_does_not_resize(tmp_path: Path) -> None:
     assert cli.cmd_crop(args, config, cropper=cropper) == 0
     assert "-resize" not in run.commands[0]
     assert run.commands[0][-1] == str(tmp_path / "a_crop.mp4")
+
+
+# ------------------------------------------------------------------ auto crop
+
+
+class FakeDetector:
+    """Returns the rectangles in order; None means nothing was found."""
+
+    def __init__(self, *found: CropRect | None) -> None:
+        self.found = list(found)
+
+    def __call__(self, source: Path, echo: Callable[[str], None]) -> CropRect:
+        rect = self.found.pop(0)
+        if rect is None:
+            raise NoCropFoundError("auto crop: no crop rectangle found")
+        return rect
+
+
+def test_cli_crop_auto_detects_each_video(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = touch(tmp_path / "a.mp4")
+    run = FakeRun(0)
+    cropper, lines = make_cropper(run)
+    cropper.detector = FakeDetector(CropRect(917, 516, 42, 311))
+    args = cli.build_parser().parse_args(["crop", str(video), "-c", "auto", "-w", "640"])
+    assert cli.cmd_crop(args, parse_config({}), cropper=cropper) == 0
+    # Aligned for NVDEC: 917:516:42:311 -> 914:514:44:312.
+    assert value_after(run.commands[0], "-crop") == "312x254x44x962"
+    assert run.commands[0][-1] == str(tmp_path / "a_crop_resize.mp4")
+    assert "auto crop: crop=917:516:42:311" in lines
+    assert "Crop:   auto (detected in each video), resize to width 640" in capsys.readouterr().out
+
+
+def test_cli_crop_auto_failure_skips_only_that_video(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    touch(tmp_path / "a.mp4")
+    touch(tmp_path / "b.mp4")
+    run = FakeRun(0)
+    cropper, _ = make_cropper(run)
+    cropper.detector = FakeDetector(None, CropRect(917, 516, 42, 311))
+    args = cli.build_parser().parse_args(["crop", str(tmp_path), "-c", "auto"])
+    assert cli.cmd_crop(args, parse_config({}), cropper=cropper) == cli.EXIT_ERROR
+    captured = capsys.readouterr()
+    assert len(run.commands) == 1  # b.mp4 was still cropped
+    assert run.commands[0][-1].endswith("b_crop.mp4")
+    assert "no crop rectangle found" in captured.err
+
+
+def test_auto_plan_for_after_recording(tmp_path: Path) -> None:
+    plan, skipped = cli.resolve_crop_plan("auto", parse_config({}), 640)
+    assert plan is not None and plan.auto and not skipped
+    assert plan.action == "クロップとリサイズ"
+    job = plan.job_for(tmp_path / "rec.mp4")
+    assert job.detect and job.rect is None
+    assert job.output == tmp_path / "rec_crop_resize.mp4"
+
+
+def test_auto_is_not_a_preset_name() -> None:
+    with pytest.raises(ConfigError, match="reserved"):
+        parse_config({"crop": {"presets": {"auto": "1:1:0:0"}}})
+
+
+def test_save_crop_preset_keeps_the_rest(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(dump_toml({"lead": 5, "crop": {"presets": {"ip": "1:1:0:0"}}}), "utf-8")
+    save_crop_preset(path, "found", "917:516:42:311")
+    assert read_raw(path) == {
+        "lead": 5,
+        "crop": {"presets": {"ip": "1:1:0:0", "found": "917:516:42:311"}},
+    }
 
 
 def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

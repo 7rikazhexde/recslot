@@ -9,7 +9,7 @@ from enum import Enum
 from pathlib import Path
 
 from recslot.clock import Clock
-from recslot.crop import CropPlan, CropQueue, CropResult
+from recslot.crop import CropPlan, CropQueue, CropResult, preset_label
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey
 from recslot.log import EventLogger
@@ -333,7 +333,11 @@ class Runner:
                 (
                     ("元のファイル", job.source.name),
                     ("出力", f"{job.output.name} ({format_size(job.output)})"),
-                    *((("プリセット", plan.preset),) if plan is not None and plan.rect else ()),
+                    *(
+                        (("プリセット", preset_label(plan.preset)),)
+                        if plan is not None and plan.cropping
+                        else ()
+                    ),
                     ("処理時間", f"{result.seconds:.1f} 秒"),
                 ),
             )

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 
-from recslot.crop import PRESET_NAME, CropError, CropRect, parse_crop
+from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
 
@@ -112,10 +112,10 @@ def _parse_crop(value: object, source: str) -> CropConfig:
         raise ConfigError(f"{source}: [crop.presets] must be a table")
     presets: dict[str, CropRect] = {}
     for name, text in table.items():
-        if not PRESET_NAME.match(name):
-            raise ConfigError(
-                f"{source}: [crop.presets] {name!r}: use letters, digits, '-' and '_' only"
-            )
+        try:
+            check_preset_name(name)
+        except CropError as exc:
+            raise ConfigError(f"{source}: [crop.presets] {exc}") from None
         if not isinstance(text, str):
             raise ConfigError(f'{source}: [crop.presets] {name} must be a string like "W:H:X:Y"')
         try:

@@ -109,7 +109,7 @@ recslot run --start 21:00 --duration 30m --dry-run
 | `--margin DURATION` | Send the start hotkey this much earlier and the stop hotkey this much later: seconds (`2`, `1.5`) or a duration (`2s`); default `0` |
 | `--log-file PATH` | Also append the log to a file |
 | `--no-notify` | Do not send Discord notifications for this run |
-| `--crop PRESET` | After recording, crop the new recordings with a preset from `[crop.presets]` (see `recslot crop`). With no presets registered, no crop is done |
+| `--crop PRESET` | After recording, crop the new recordings with a preset from `[crop.presets]` (see `recslot crop`), or `auto` to detect the rectangle in each recording (see `recslot detect-crop`). With no presets registered, a preset name is ignored |
 | `--resize-width PIXELS` | After recording, resize the new recordings to this width, keeping the aspect ratio. Works alone or together with `--crop` (one pass) |
 
 Time rules:
@@ -171,6 +171,7 @@ Only one `recslot run` can be active at a time.
 ```powershell
 recslot crop video.mp4 -c 912:509:44:314          # crop only
 recslot crop video.mp4 -c ip -w 640               # crop and resize in one pass
+recslot crop video.mp4 -c auto                    # detect the rectangle, then crop
 recslot resize "C:\Videos\today" -w 640           # resize only
 ```
 
@@ -180,7 +181,7 @@ must be on `PATH`.
 
 | Option | Meaning |
 | --- | --- |
-| `-c`, `--crop` | (`crop` only) `W:H:X:Y` (or `crop=W:H:X:Y`), or a preset name from `[crop.presets]` |
+| `-c`, `--crop` | (`crop` only) `W:H:X:Y` (or `crop=W:H:X:Y`), a preset name from `[crop.presets]`, or `auto` (detected in each video; see `recslot detect-crop`) |
 | `-w`, `--resize-width` | resize to this width, keeping the aspect ratio. With `crop`, optional (no resize without it); with `resize`, the default is `width` in `[resize]` |
 | `-o`, `--output` | output file, or output folder for a folder input |
 | `--crf` / `--nvenc-preset` | NVENC quality (default 23) / preset (default `p4`) |
@@ -219,6 +220,38 @@ Both can also be set in the GUI's settings screen (the "crop処理・resize処�
 `width` under `[crop]` (where it used to be) is still read; saving the settings screen moves it to
 `[resize]`.
 
+### `recslot detect-crop`: find the crop rectangle
+
+```powershell
+recslot detect-crop video.mp4                     # show the rectangle and write a preview
+recslot detect-crop video.mp4 --save-preset game  # also save it as a crop preset
+```
+
+It finds the part of the screen that changes, assuming **one video window on an otherwise still
+screen**. The methods are tried in order, and the first result that looks like one video window
+is used:
+
+| Method | What it looks at |
+| --- | --- |
+| `frames` | Three frames at 25 %, 50 % and 75 % of the video: the pixels that differ in all three pairs. Fast |
+| `interval` | Frames 0.5 s apart at eight points across the video (or `--start`/`--end`): the pixels that changed in any of them |
+| `motion` | ffmpeg's `cropdetect=mode=mvedges` (motion vectors; codecs whose decoder exports them) |
+
+A result is rejected when almost nothing changed, when it covers nearly the whole frame (something
+else moves too), when it is very small, or when less than half of it changed (only part of the
+video moved). The output lists each method with the reason, and the result as `crop=W:H:X:Y`.
+
+| Option | Meaning |
+| --- | --- |
+| `--method` | use only this method (repeat for several) |
+| `--start` / `--end` | the interval, in seconds, for `interval` and `motion` |
+| `--preview PNG` / `--no-preview` | where to write a frame with the rectangle drawn in red (default `name_detect.png` next to the video) / do not write it |
+| `--save-masks` | also write what each method saw as changed (white) as `name_mask_METHOD.png` |
+| `--save-preset NAME` | save the result in `[crop.presets]` of `config.toml` |
+
+The analysis runs in ffmpeg, in the background at below-normal priority. `auto` cannot be used as
+a preset name.
+
 #### Processing right after a recording
 
 `recslot run --crop ip`, `--resize-width 640`, or both, process each new recording once the run
@@ -234,9 +267,11 @@ has finished:
   processing in the background and asks before closing the window while a job is running.
 - When a job finishes, the log shows it and a "クロップが完了しました" / "リサイズが完了しました" /
   "クロップとリサイズが完了しました" notification is sent (a warning if it fails).
-- With no presets registered, `--crop` is ignored with a log line; the recording (and a resize,
-  if asked for) still runs. An unknown preset name, when presets exist, is an error before
+- With no presets registered, `--crop PRESET` is ignored with a log line; the recording (and a
+  resize, if asked for) still runs. An unknown preset name, when presets exist, is an error before
   anything starts.
+- `--crop auto` detects the rectangle in each recording first. If none is found, that recording is
+  not processed and a warning is logged and notified.
 - It needs the recording folder (`watch_dir`), like `--output`.
 
 #### In the GUI
@@ -244,7 +279,8 @@ has finished:
 The "crop処理・resize処理" group sets what is done:
 
 - "crop処理" with a preset, and/or "resize処理" with a width (it starts from `width` in
-  `[resize]`). "crop処理" is disabled while no presets are registered.
+  `[resize]`). The preset list ends with "自動解析" (`auto`), which detects the rectangle in each
+  video and needs no registered preset.
 - These apply to the recordings of a reservation, after it ends.
 - They also apply to "動画処理を開始": choose a video file or a folder below the checkboxes and
   press it to process existing videos right away, independent of the reservation. Jobs go to the
@@ -397,6 +433,10 @@ not sent, only file names. In the GUI, use the "Discord に通知" checkbox; rig
 
 recslot is an unofficial tool. It is not affiliated with, endorsed by, or supported by any GPU
 vendor or recording software vendor. Product names and trademarks belong to their owners.
+
+Automatic crop detection (`detect-crop`, `auto`) assumes one video window on an otherwise still
+screen. It may not find the area you want, or may find a different one; check the preview, and use
+a crop preset when it does not fit.
 
 ## 🔨 Development
 

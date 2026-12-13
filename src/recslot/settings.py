@@ -103,6 +103,17 @@ def _apply_crop(raw: dict[str, object], form: SettingsForm) -> dict[str, object]
     return crop
 
 
+def save_crop_preset(path: Path, name: str, rect: str) -> Config:
+    """Add or replace one crop preset in ``path``, keeping everything else."""
+    raw = read_raw(path)
+    crop = dict(_crop_table(raw))
+    presets = crop.get("presets")
+    presets = dict(presets) if isinstance(presets, dict) else {}
+    presets[name] = rect
+    crop["presets"] = presets
+    return save(path, {**raw, "crop": crop})
+
+
 def form_from_raw(raw: dict[str, object]) -> SettingsForm:
     def text(value: object) -> str:
         return "" if value is None else str(value)

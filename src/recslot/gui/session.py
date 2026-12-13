@@ -32,6 +32,7 @@ from recslot.crop import (
     CropQueue,
     CropResult,
     plan_outputs,
+    preset_label,
 )
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
@@ -122,21 +123,21 @@ def plan_video_jobs(
         plan, skipped = resolve_crop_plan(crop_preset.strip() or None, config, width)
         if skipped or plan is None:
             raise FormError("crop処理のプリセットが登録されていません")
-        folder = BATCH_FOLDER if plan.rect is not None else RESIZE_FOLDER
+        folder = BATCH_FOLDER if plan.cropping else RESIZE_FOLDER
         pairs = plan_outputs(
             Path(target.strip()),
             None,
             False,
             plan.suffix,
             folder,
-            file_in_folder=plan.rect is None,
+            file_in_folder=not plan.cropping,
         )
     except USER_ERRORS as exc:
         raise FormError(str(exc)) from exc
     except CropError as exc:
         raise FormError(str(exc)) from exc
     return [
-        CropJob(source, output, plan.rect, plan.width, plan.crf, plan.nvenc_preset)
+        CropJob(source, output, plan.rect, plan.width, plan.crf, plan.nvenc_preset, plan.auto)
         for source, output in pairs
     ]
 
@@ -519,8 +520,8 @@ class _VideoBatch:
         if not jobs:
             return
         fields = [("対象", target_name), ("本数", f"{len(jobs)} 本")]
-        if jobs[0].rect is not None:
-            fields.append(("プリセット", self._preset))
+        if jobs[0].cropping:
+            fields.append(("プリセット", preset_label(self._preset)))
         self._notify("start", f"{_action(jobs[0])}を開始しました", tuple(fields))
 
     def report(self, result: CropResult) -> None:
@@ -536,7 +537,7 @@ class _VideoBatch:
                 (
                     ("元のファイル", job.source.name),
                     ("出力", f"{job.output.name} ({format_size(job.output)})"),
-                    *((("プリセット", self._preset),) if job.rect is not None else ()),
+                    *((("プリセット", preset_label(self._preset)),) if job.cropping else ()),
                     ("処理時間", f"{result.seconds:.1f} 秒"),
                 ),
             )
@@ -571,4 +572,4 @@ class _VideoBatch:
 
 
 def _action(job: CropJob) -> str:
-    return CropPlan(rect=job.rect, width=job.resize_width).action
+    return CropPlan(rect=job.rect, width=job.resize_width, auto=job.detect).action

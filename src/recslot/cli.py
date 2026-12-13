@@ -11,8 +11,16 @@ from typing import TextIO
 
 from recslot import __version__, nvidia
 from recslot.clock import Clock, SystemClock
-from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, Config, ConfigError, load_config
+from recslot.config import (
+    DEFAULT_HOTKEY,
+    DEFAULT_LEAD,
+    Config,
+    ConfigError,
+    default_config_path,
+    load_config,
+)
 from recslot.crop import (
+    AUTO_CROP,
     BATCH_FOLDER,
     DEFAULT_CRF,
     DEFAULT_NVENC_PRESET,
@@ -25,11 +33,15 @@ from recslot.crop import (
     CropPlan,
     CropQueue,
     CropRect,
+    NoCropFoundError,
     OutsideVideoError,
+    check_preset_name,
     output_suffix,
     plan_outputs,
     resolve_crop,
 )
+from recslot.cropdetect import METHODS as DETECT_METHODS
+from recslot.cropdetect import CropDetector, DetectError
 from recslot.detect import Detection, detect_recording
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
@@ -56,6 +68,7 @@ from recslot.schedule import (
     resolve_schedule,
 )
 from recslot.sender import KeySender, UnsupportedPlatformError, create_sender
+from recslot.settings import save_crop_preset
 from recslot.state import (
     AlreadyRunningError,
     ProcessChecker,
@@ -129,9 +142,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument(
         "--crop",
-        metavar="PRESET",
+        metavar="PRESET|auto",
         help="after recording, crop the new recordings with this preset from [crop.presets] "
-        "in config.toml (in the background; with no presets registered, no crop is done)",
+        "in config.toml (in the background; with no presets registered, no crop is done), "
+        "or 'auto' to detect the rectangle in each recording (see detect-crop)",
     )
     run.add_argument(
         "--resize-width",
@@ -168,9 +182,10 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--crop",
         required=True,
-        metavar="W:H:X:Y|PRESET",
-        help="crop rectangle such as 912:509:44:314 (or crop=W:H:X:Y), or a preset name "
-        "from [crop.presets] in config.toml",
+        metavar="W:H:X:Y|PRESET|auto",
+        help="crop rectangle such as 912:509:44:314 (or crop=W:H:X:Y), a preset name "
+        "from [crop.presets] in config.toml, or 'auto' to detect it in each video "
+        "(see detect-crop)",
     )
     crop.add_argument(
         "-w",
@@ -198,6 +213,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="width to resize to (default: width in [resize] in config.toml)",
     )
     _add_encode_arguments(resize, RESIZE_FOLDER)
+
+    detect = sub.add_parser(
+        "detect-crop",
+        help="find the crop rectangle of a recording (the area that changes)",
+        description="Find the area of the screen that changes, assuming one video window on "
+        "an otherwise still screen. Methods are tried in order: 'frames' (three frames far "
+        "apart), 'interval' (nearby frames across an interval) and 'motion' (motion vectors). "
+        "The result may not be the area you want; check the preview image.",
+    )
+    detect.add_argument("input", type=Path, help="a video")
+    detect.add_argument(
+        "--method",
+        action="append",
+        choices=DETECT_METHODS,
+        help="use only this method (repeat for several; default: all, in order)",
+    )
+    detect.add_argument("--start", type=float, metavar="SECONDS", help="interval start")
+    detect.add_argument("--end", type=float, metavar="SECONDS", help="interval end")
+    detect.add_argument(
+        "--preview",
+        type=Path,
+        metavar="PNG",
+        help="write a frame with the rectangle drawn on it (default: NAME_detect.png "
+        "next to the video)",
+    )
+    detect.add_argument("--no-preview", action="store_true", help="do not write the preview")
+    detect.add_argument(
+        "--save-masks",
+        action="store_true",
+        help="also write what each method saw as changed (white), as NAME_mask_METHOD.png",
+    )
+    detect.add_argument(
+        "--save-preset",
+        metavar="NAME",
+        help="save the result as a crop preset in config.toml",
+    )
+
     status = sub.add_parser("status", help="show the running reservation")
     status.add_argument(
         "--watch-dir", type=Path, metavar="PATH", help="recording output folder to inspect"
@@ -277,6 +329,7 @@ def _fmt(value: object) -> str:
 
 USER_ERRORS = (
     CropError,
+    DetectError,
     NotifyError,
     ConfigError,
     HotkeyError,
@@ -401,6 +454,8 @@ def resolve_crop_plan(
         raise UsageError("--resize-width must be 2 or more")
     rect = None
     skipped = ""
+    if preset == AUTO_CROP:
+        return CropPlan(AUTO_CROP, None, width, auto=True), skipped
     if preset:
         presets = config.crop.presets
         if not presets:
@@ -576,14 +631,16 @@ def cmd_notify(
 
 def cmd_crop(args: argparse.Namespace, config: Config, *, cropper: Cropper | None = None) -> int:
     """Crop only, unless -w asks for a resize in the same pass."""
-    rect = resolve_crop(args.crop, config.crop.presets)
+    detect = args.crop == AUTO_CROP
+    rect = None if detect else resolve_crop(args.crop, config.crop.presets)
     width = args.resize_width
     if width is not None and width < 2:
         raise UsageError("--resize-width must be 2 or more")
     suffix = output_suffix(True, width)
     pairs = plan_outputs(args.input, args.output, args.overwrite, suffix, BATCH_FOLDER)
-    _echo(f"Crop:   {rect}" + (f", resize to width {width}" if width else ""))
-    return _process(args, pairs, rect, width, cropper or Cropper())
+    shown = "auto (detected in each video)" if detect else str(rect)
+    _echo(f"Crop:   {shown}" + (f", resize to width {width}" if width else ""))
+    return _process(args, pairs, rect, width, cropper or Cropper(), detect)
 
 
 def cmd_resize(args: argparse.Namespace, config: Config, *, cropper: Cropper | None = None) -> int:
@@ -599,21 +656,65 @@ def cmd_resize(args: argparse.Namespace, config: Config, *, cropper: Cropper | N
     return _process(args, pairs, None, width, cropper or Cropper())
 
 
+DETECT_PREVIEW_SUFFIX = "_detect"
+
+
+def cmd_detect_crop(
+    args: argparse.Namespace, config: Config, *, detector: CropDetector | None = None
+) -> int:
+    """Print the detected rectangle, how it was found, and write a preview image."""
+    if not args.input.is_file():
+        raise UsageError(f"not a file: {args.input}")
+    if args.save_preset is not None:
+        check_preset_name(args.save_preset)
+    detector = detector or CropDetector()
+    _echo(f"Detect: {args.input}")
+    found = detector.detect(args.input, args.method or DETECT_METHODS, args.start, args.end)
+    _echo(f"Video:  {found.size.width}x{found.size.height}, {found.size.duration:.1f} s")
+    for attempt in found.attempts:
+        mark = "ok" if attempt.accepted else "--"
+        rect = str(attempt.rect) if attempt.rect else "none"
+        _echo(f"  [{mark}] {attempt.method:<8} {rect}: {attempt.reason}")
+        if args.save_masks and attempt.mask is not None:
+            mask_path = args.input.with_name(f"{args.input.stem}_mask_{attempt.method}.png")
+            mask_path.write_bytes(attempt.mask.png())
+            _echo(f"           mask: {mask_path}")
+    rect = found.rect
+    if rect is None:
+        _print_err("error: no crop rectangle found; use a preset or choose it by hand")
+        return EXIT_ERROR
+    _echo(f"Result: {rect} (method: {found.method})")
+    if not args.no_preview:
+        preview = args.preview or args.input.with_name(
+            args.input.stem + DETECT_PREVIEW_SUFFIX + ".png"
+        )
+        if detector.preview(args.input, rect, preview, found.size):
+            _echo(f"Preview: {preview}")
+        else:
+            _print_err(f"warning: could not write the preview {preview}")
+    if args.save_preset is not None:
+        path = args.config or default_config_path()
+        save_crop_preset(path, args.save_preset, f"{rect.width}:{rect.height}:{rect.x}:{rect.y}")
+        _echo(f"Saved preset {args.save_preset!r} to {path}")
+    return 0
+
+
 def _process(
     args: argparse.Namespace,
     pairs: list[tuple[Path, Path]],
     rect: CropRect | None,
     width: int | None,
     cropper: Cropper,
+    detect: bool = False,
 ) -> int:
     failed = 0
     for index, (source, output) in enumerate(pairs, start=1):
         prefix = f"[{index}/{len(pairs)}] " if len(pairs) > 1 else ""
         _echo(f"{prefix}{source} -> {output}")
-        job = CropJob(source, output, rect, width, args.crf, args.nvenc_preset)
+        job = CropJob(source, output, rect, width, args.crf, args.nvenc_preset, detect)
         try:
             ok = cropper.run(job, args.method)
-        except OutsideVideoError as exc:  # this file only; the others may still fit
+        except (OutsideVideoError, NoCropFoundError) as exc:  # this file only
             _print_err(f"error: {exc}")
             ok = False
         if not ok:
@@ -669,6 +770,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_crop(args, config)
         if args.command == "resize":
             return cmd_resize(args, config)
+        if args.command == "detect-crop":
+            return cmd_detect_crop(args, config)
         if args.command == "gui":
             from recslot.gui import main as gui_main
 

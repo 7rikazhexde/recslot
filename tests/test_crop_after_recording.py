@@ -433,6 +433,12 @@ class TestProcessVideos:
         with pytest.raises(FormError, match="幅（px）を入力してください"):
             checked_resize_width(True, " ", parse_config({}))
 
+    def test_auto_crop_needs_no_presets(self, tmp_path: Path) -> None:
+        (tmp_path / "a.mp4").write_bytes(b"v")
+        [job] = plan_video_jobs(str(tmp_path / "a.mp4"), "auto", "", parse_config({}))
+        assert job.detect and job.rect is None
+        assert job.output == tmp_path / "a_crop.mp4"
+
     def test_crop_without_presets_is_an_error(self, tmp_path: Path) -> None:
         (tmp_path / "a.mp4").write_bytes(b"v")
         with pytest.raises(FormError, match="プリセットが登録されていません"):

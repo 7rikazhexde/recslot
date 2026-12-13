@@ -21,6 +21,7 @@ from recslot.config import (
     load_config,
     parse_config,
 )
+from recslot.crop import AUTO_CROP, AUTO_CROP_LABEL
 from recslot.gui import taskbar
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
@@ -71,13 +72,18 @@ NOTIFY_TEST_HINT = "右クリックでテスト送信できます"
 NOTIFY_HINT = "環境変数 RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します"
 CROP_HINT = (
     "選んだプリセットの範囲を裏でクロップします"
-    "（name_crop.mp4、resize処理と一緒なら name_crop_resize.mp4）"
+    "（name_crop.mp4、resize処理と一緒なら name_crop_resize.mp4）。"
+    "プリセットは設定の「crop処理・resize処理」で登録します"
+)
+AUTO_CROP_HINT = (
+    "動画ごとに、映像が動いている範囲を解析してクロップします。"
+    "画面に動画のウィンドウが 1 つだけの録画が前提です。"
+    "思った範囲にならないときは、プリセットを使ってください"
 )
 RESIZE_HINT = (
     "縦横比を保ってこの幅に縮小します"
     "（crop処理と一緒なら 1 回で処理、単独なら resized\\name_resize.mp4）"
 )
-CROP_NO_PRESET_HINT = "設定の「crop処理・resize処理」でプリセットを登録すると使えます"
 ICON = Path(__file__).parent / "assets" / "recslot.ico"
 CLOSE_WAIT_SECONDS = 15.0
 SOURCE_LABELS = {
@@ -506,24 +512,15 @@ class RecslotApp:
         )
 
     def _refresh_crop(self) -> None:
-        """Offer the registered presets; with none, crop is off (resize still works)."""
+        """Offer the registered presets, then 自動解析 (always available)."""
         names = sorted(self.config.crop.presets)
         self.crop_preset.options = [
             ft.DropdownOption(key=name, text=name, tooltip=str(self.config.crop.presets[name]))
             for name in names
-        ]
-        if self.crop_preset.value not in names:
-            self.crop_preset.value = names[0] if names else None
-        if names:
-            self.crop.label = "crop処理"
-            self.crop.disabled = False
-            self.crop.tooltip = CROP_HINT
-        else:
-            self.crop.label = "crop処理（プリセット未登録）"
-            self.crop.value = False
-            self.crop.disabled = True
-            self.crop.tooltip = CROP_NO_PRESET_HINT
-        self.crop_preset.visible = bool(names)
+        ] + [ft.DropdownOption(key=AUTO_CROP, text=AUTO_CROP_LABEL, tooltip=AUTO_CROP_HINT)]
+        if self.crop_preset.value not in [*names, AUTO_CROP]:
+            self.crop_preset.value = names[0] if names else AUTO_CROP
+        self.crop.tooltip = CROP_HINT
         self.crop_preset.disabled = not self.crop.value
 
     def _on_crop_toggle(self, e: ft.Event[ft.Checkbox]) -> None:
@@ -989,9 +986,7 @@ class RecslotApp:
         spans.append(
             ft.TextSpan(
                 path,
-                style=ft.TextStyle(
-                    color=ft.Colors.PRIMARY, decoration=ft.TextDecoration.UNDERLINE
-                ),
+                style=ft.TextStyle(color=ft.Colors.PRIMARY, decoration=ft.TextDecoration.UNDERLINE),
                 on_click=lambda e, shown=path: self._reveal(shown),
             )
         )

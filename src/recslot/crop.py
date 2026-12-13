@@ -15,7 +15,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from recslot.home import show
@@ -37,6 +37,7 @@ def output_suffix(cropping: bool, resize_width: int | None) -> str:
         return CROP_RESIZE_SUFFIX if resize_width else CROP_SUFFIX
     return RESIZE_SUFFIX
 
+
 # ffprobe codec_name -> NVDEC (cuvid) decoder
 CUVID_DECODERS = {
     "h264": "h264_cuvid",
@@ -51,6 +52,8 @@ NVDEC_ORIGIN_ALIGN = 4
 NVDEC_EDGE_ALIGN = 2
 
 PRESET_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
+# The crop "preset" that detects the rectangle from the video itself.
+AUTO_CROP = "auto"
 
 Runner = Callable[[Sequence[str]], int]
 Printer = Callable[[str], None]
@@ -82,14 +85,22 @@ class VideoInfo:
 class CropJob:
     source: Path
     output: Path
-    # None: resize only.
+    # None: resize only, or detect the rectangle when ``detect`` is set.
     rect: CropRect | None
     resize_width: int | None = None
     crf: int = DEFAULT_CRF
     nvenc_preset: str = DEFAULT_NVENC_PRESET
+    # Find the crop rectangle in the video itself before cropping.
+    detect: bool = False
+
+    @property
+    def cropping(self) -> bool:
+        return self.rect is not None or self.detect
 
     def describe(self) -> str:
         parts = [str(self.rect)] if self.rect is not None else []
+        if self.rect is None and self.detect:
+            parts.append("crop auto")
         if self.resize_width:
             parts.append(f"width {self.resize_width}")
         return ", ".join(parts) or "no change"
@@ -109,6 +120,22 @@ def parse_crop(text: str) -> CropRect:
     return CropRect(width, height, x, y)
 
 
+AUTO_CROP_LABEL = "自動解析"
+
+
+def preset_label(name: str) -> str:
+    """How a preset is shown to the user: ``auto`` is 自動解析."""
+    return AUTO_CROP_LABEL if name == AUTO_CROP else name
+
+
+def check_preset_name(name: str) -> None:
+    """Raise CropError unless ``name`` can be a preset name."""
+    if not PRESET_NAME.match(name):
+        raise CropError(f"preset name {name!r}: use letters, digits, '-' and '_' only")
+    if name == AUTO_CROP:
+        raise CropError(f"{AUTO_CROP!r} is reserved for automatic detection")
+
+
 def resolve_crop(text: str, presets: dict[str, CropRect]) -> CropRect:
     """Accept a preset name from config.toml or a literal ``W:H:X:Y``."""
     if text in presets:
@@ -121,6 +148,32 @@ def resolve_crop(text: str, presets: dict[str, CropRect]) -> CropRect:
 
 class OutsideVideoError(CropError):
     """The crop rectangle does not fit the video: no method can crop it."""
+
+
+class NoCropFoundError(CropError):
+    """Automatic detection found no crop rectangle in this video."""
+
+
+# (video, log) -> the detected rectangle; raises NoCropFoundError.
+Detector = Callable[[Path, Printer], CropRect]
+
+
+def detect_rect(source: Path, echo: Printer) -> CropRect:
+    """Find the crop rectangle with recslot.cropdetect (all methods, in order)."""
+    from recslot.cropdetect import CropDetector, DetectError  # cropdetect imports this module
+
+    try:
+        found = CropDetector().detect(source)
+    except DetectError as exc:
+        raise NoCropFoundError(f"auto crop: {exc}") from None
+    for attempt in found.attempts:
+        mark = "ok" if attempt.accepted else "--"
+        echo(f"auto crop [{mark}] {attempt.method}: {attempt.rect or 'none'}: {attempt.reason}")
+    if found.rect is None:
+        raise NoCropFoundError(
+            "auto crop: no crop rectangle found; use a preset or choose it by hand"
+        )
+    return found.rect
 
 
 def check_inside(rect: CropRect, info: VideoInfo) -> None:
@@ -315,6 +368,7 @@ class Cropper:
     echo: Printer = show
     clock: Callable[[], float] = time.perf_counter
     show_commands: bool = True
+    detector: Detector = detect_rect
     # How long the last run() took, for reports.
     last_seconds: float = field(default=0.0, init=False)
 
@@ -327,9 +381,13 @@ class Cropper:
             raise CropError(f"method must be one of {', '.join(METHODS)}, got {method!r}")
         if self.ffmpeg is None:
             raise CropError("ffmpeg not found; add it to PATH")
-        job.output.parent.mkdir(parents=True, exist_ok=True)
         started = self.clock()
         try:
+            if job.detect and job.rect is None:
+                rect = self.detector(job.source, self.echo)
+                self.echo(f"auto crop: {rect}")
+                job = replace(job, rect=rect)
+            job.output.parent.mkdir(parents=True, exist_ok=True)
             return self._run_methods(job, method)
         finally:
             self.last_seconds = self.clock() - started
@@ -433,7 +491,8 @@ def plan_outputs(
 class CropPlan:
     """How ``recslot run`` processes each finished recording.
 
-    ``rect`` comes from a crop preset in config.toml; without it the plan only resizes.
+    ``rect`` comes from a crop preset in config.toml, or is detected in each
+    recording when ``auto`` is set; without either the plan only resizes.
     """
 
     preset: str = ""
@@ -441,29 +500,39 @@ class CropPlan:
     width: int | None = None
     crf: int = DEFAULT_CRF
     nvenc_preset: str = DEFAULT_NVENC_PRESET
+    auto: bool = False
+
+    @property
+    def cropping(self) -> bool:
+        return self.rect is not None or self.auto
 
     @property
     def suffix(self) -> str:
-        return output_suffix(self.rect is not None, self.width)
+        return output_suffix(self.cropping, self.width)
 
     @property
     def action(self) -> str:
         """Japanese name of what is done, for notifications."""
-        if self.rect is not None and self.width:
+        if self.cropping and self.width:
             return "クロップとリサイズ"
-        return "クロップ" if self.rect is not None else "リサイズ"
+        return "クロップ" if self.cropping else "リサイズ"
 
     def describe(self) -> str:
-        parts = [f"crop preset {self.preset} ({self.rect})"] if self.rect is not None else []
+        if self.rect is not None:
+            parts = [f"crop preset {self.preset} ({self.rect})"]
+        else:
+            parts = ["crop auto (detected in each recording)"] if self.auto else []
         if self.width:
             parts.append(f"resize to width {self.width}")
         return ", ".join(parts)
 
     def job_for(self, source: Path) -> CropJob:
         """A job writing ``name_crop.ext`` next to ``source``, or ``resized/name_resize.ext``."""
-        folder = source.parent if self.rect is not None else source.parent / RESIZE_FOLDER
+        folder = source.parent if self.cropping else source.parent / RESIZE_FOLDER
         output = unique_path(folder / f"{source.stem}{self.suffix}{source.suffix}")
-        return CropJob(source, output, self.rect, self.width, self.crf, self.nvenc_preset)
+        return CropJob(
+            source, output, self.rect, self.width, self.crf, self.nvenc_preset, self.auto
+        )
 
 
 @dataclass(frozen=True)
