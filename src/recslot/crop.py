@@ -154,11 +154,22 @@ class NoCropFoundError(CropError):
     """Automatic detection found no crop rectangle in this video."""
 
 
+@dataclass(frozen=True)
+class DetectedCrop:
+    """A rectangle found by automatic detection, and the method that found it."""
+
+    rect: CropRect
+    method: str
+
+    def __str__(self) -> str:
+        return f"{self.rect} ({self.method})"
+
+
 # (video, log) -> the detected rectangle; raises NoCropFoundError.
-Detector = Callable[[Path, Printer], CropRect]
+Detector = Callable[[Path, Printer], DetectedCrop]
 
 
-def detect_rect(source: Path, echo: Printer) -> CropRect:
+def detect_rect(source: Path, echo: Printer) -> DetectedCrop:
     """Find the crop rectangle with recslot.cropdetect (all methods, in order)."""
     from recslot.cropdetect import CropDetector, DetectError  # cropdetect imports this module
 
@@ -169,11 +180,11 @@ def detect_rect(source: Path, echo: Printer) -> CropRect:
     for attempt in found.attempts:
         mark = "ok" if attempt.accepted else "--"
         echo(f"auto crop [{mark}] {attempt.method}: {attempt.rect or 'none'}: {attempt.reason}")
-    if found.rect is None:
+    if found.rect is None or found.method is None:
         raise NoCropFoundError(
             "auto crop: no crop rectangle found; use a preset or choose it by hand"
         )
-    return found.rect
+    return DetectedCrop(found.rect, found.method)
 
 
 def check_inside(rect: CropRect, info: VideoInfo) -> None:
@@ -369,8 +380,9 @@ class Cropper:
     clock: Callable[[], float] = time.perf_counter
     show_commands: bool = True
     detector: Detector = detect_rect
-    # How long the last run() took, for reports.
+    # How long the last run() took, and what it detected (auto crop only), for reports.
     last_seconds: float = field(default=0.0, init=False)
+    last_detected: DetectedCrop | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
         if self.ffmpeg is None:
@@ -382,11 +394,13 @@ class Cropper:
         if self.ffmpeg is None:
             raise CropError("ffmpeg not found; add it to PATH")
         started = self.clock()
+        self.last_detected = None
         try:
             if job.detect and job.rect is None:
-                rect = self.detector(job.source, self.echo)
-                self.echo(f"auto crop: {rect}")
-                job = replace(job, rect=rect)
+                detected = self.detector(job.source, self.echo)
+                self.last_detected = detected
+                self.echo(f"auto crop: {detected.rect}")
+                job = replace(job, rect=detected.rect)
             job.output.parent.mkdir(parents=True, exist_ok=True)
             return self._run_methods(job, method)
         finally:
@@ -541,6 +555,12 @@ class CropResult:
     ok: bool
     seconds: float
     error: str = ""
+    # The rectangle automatic detection chose, for `auto` jobs that got that far.
+    detected: DetectedCrop | None = None
+
+    def detected_fields(self) -> tuple[tuple[str, str], ...]:
+        """The notification field naming the detected rectangle, if there is one."""
+        return (("範囲", str(self.detected)),) if self.detected is not None else ()
 
 
 ResultHandler = Callable[[CropResult], None]
@@ -603,8 +623,10 @@ class CropQueue:
         try:
             ok = cropper.run(job)
         except Exception as exc:
-            return CropResult(job, False, cropper.last_seconds, f"{type(exc).__name__}: {exc}")
-        return CropResult(job, ok, cropper.last_seconds, "" if ok else "ffmpeg failed")
+            error = f"{type(exc).__name__}: {exc}"
+            return CropResult(job, False, cropper.last_seconds, error, cropper.last_detected)
+        error = "" if ok else "ffmpeg failed"
+        return CropResult(job, ok, cropper.last_seconds, error, cropper.last_detected)
 
 
 def _background_cropper(log: Printer) -> Cropper:

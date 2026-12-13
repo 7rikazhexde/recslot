@@ -10,6 +10,7 @@ from recslot.crop import (
     CropJob,
     Cropper,
     CropRect,
+    DetectedCrop,
     NoCropFoundError,
     OutsideVideoError,
     VideoInfo,
@@ -401,11 +402,11 @@ class FakeDetector:
     def __init__(self, *found: CropRect | None) -> None:
         self.found = list(found)
 
-    def __call__(self, source: Path, echo: Callable[[str], None]) -> CropRect:
+    def __call__(self, source: Path, echo: Callable[[str], None]) -> DetectedCrop:
         rect = self.found.pop(0)
         if rect is None:
             raise NoCropFoundError("auto crop: no crop rectangle found")
-        return rect
+        return DetectedCrop(rect, "interval")
 
 
 def test_cli_crop_auto_detects_each_video(
@@ -422,6 +423,7 @@ def test_cli_crop_auto_detects_each_video(
     assert run.commands[0][-1] == str(tmp_path / "a_crop_resize.mp4")
     assert "auto crop: crop=917:516:42:311" in lines
     assert "Crop:   auto (detected in each video), resize to width 640" in capsys.readouterr().out
+    assert str(cropper.last_detected) == "crop=917:516:42:311 (interval)"
 
 
 def test_cli_crop_auto_failure_skips_only_that_video(

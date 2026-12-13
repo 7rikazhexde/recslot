@@ -8,7 +8,15 @@ import pytest
 
 from recslot.cli import build_parser, build_runner, cmd_run, resolve_crop_plan
 from recslot.config import ConfigError, parse_config
-from recslot.crop import CropJob, Cropper, CropPlan, CropQueue, CropRect, CropResult
+from recslot.crop import (
+    CropJob,
+    Cropper,
+    CropPlan,
+    CropQueue,
+    CropRect,
+    CropResult,
+    DetectedCrop,
+)
 from recslot.gui.session import (
     FormError,
     FormValues,
@@ -48,8 +56,9 @@ class RecordingNotifier:
 class FakeQueue:
     """Runs each job at once with a fixed outcome instead of calling ffmpeg."""
 
-    def __init__(self, ok: bool = True) -> None:
+    def __init__(self, ok: bool = True, detected: DetectedCrop | None = None) -> None:
         self.ok = ok
+        self.detected = detected
         self.jobs: list[CropJob] = []
 
     @property
@@ -62,7 +71,8 @@ class FakeQueue:
             # Like Cropper.run, which creates the output folder (e.g. resized/) first.
             job.output.parent.mkdir(parents=True, exist_ok=True)
             job.output.write_bytes(b"cropped")
-        on_result(CropResult(job, self.ok, 4.6, "" if self.ok else "ffmpeg failed"))
+        error = "" if self.ok else "ffmpeg failed"
+        on_result(CropResult(job, self.ok, 4.6, error, self.detected))
 
 
 def record_on_start(harness: Harness, recording: Path) -> None:
@@ -114,6 +124,20 @@ class TestRunnerCrop:
         assert complete["クロップとリサイズ"] == "1 本を処理中"
         done = dict(notifier.sent[2].fields)
         assert done["出力"].startswith("rec_crop_resize.mp4") and done["処理時間"] == "4.6 秒"
+        assert "範囲" not in done  # a preset: the rectangle is known already
+
+    def test_auto_crop_names_the_detected_rectangle(self, harness: Harness, watch: Path) -> None:
+        record_on_start(harness, watch / "Desktop" / "rec.mp4")
+        detected = DetectedCrop(CropRect(917, 516, 42, 311), "interval")
+        queue, notifier = FakeQueue(detected=detected), RecordingNotifier()
+        plan = CropPlan("auto", None, 640, auto=True)
+        harness.runner(
+            schedule(), watch_dir=watch, crop=plan, crop_queue=queue, notifier=notifier
+        ).run()
+        done = dict(notifier.sent[-1].fields)
+        assert done["プリセット"] == "自動解析"
+        assert done["範囲"] == "crop=917:516:42:311 (interval)"
+        assert list(done).index("範囲") == list(done).index("プリセット") + 1
 
     def test_crops_the_moved_recording(self, harness: Harness, watch: Path, tmp_path: Path) -> None:
         recording = watch / "Desktop" / "rec.mp4"
@@ -219,6 +243,26 @@ class TestCropQueue:
         queue.submit(job, lambda line: None, results.append)
         assert queue.wait(timeout=10)
         assert not results[0].ok and "ffmpeg could not start" in results[0].error
+
+    def test_auto_job_reports_the_detected_rectangle(self, tmp_path: Path) -> None:
+        detected = DetectedCrop(CropRect(917, 516, 42, 311), "frames")
+
+        def factory(log):  # type: ignore[no-untyped-def]
+            return Cropper(
+                ffmpeg="ffmpeg",
+                prober=lambda p: None,
+                runner=lambda command: 0,
+                echo=log,
+                detector=lambda source, echo: detected,
+            )
+
+        queue = CropQueue(factory)
+        results: list[CropResult] = []
+        job = CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", None, detect=True)
+        queue.submit(job, lambda line: None, results.append)
+        assert queue.wait(timeout=10)
+        assert results[0].ok and results[0].detected == detected
+        assert results[0].detected_fields() == (("範囲", "crop=917:516:42:311 (frames)"),)
 
     def test_plan_output_does_not_overwrite(self, tmp_path: Path) -> None:
         source = tmp_path / "rec.mp4"
@@ -463,6 +507,16 @@ class TestProcessVideos:
         assert queue.jobs[0].output == tmp_path / "resized" / "a_resize.mp4"
         assert any(line.startswith("VIDEO queued a.mp4") for line in lines)
         assert any(line.startswith("VIDEO done:") for line in lines)
+
+    def test_session_auto_crop_names_the_rectangle(self, tmp_path: Path) -> None:
+        (tmp_path / "a.mp4").write_bytes(b"v")
+        notifier = RecordingNotifier()
+        detected = DetectedCrop(CropRect(917, 516, 42, 311), "interval")
+        session = self.session(tmp_path, [], FakeQueue(detected=detected))
+        session.process_videos(str(tmp_path / "a.mp4"), "auto", "", notifier)
+        done = dict(notifier.sent[-1].fields)
+        assert done["プリセット"] == "自動解析"
+        assert done["範囲"] == "crop=917:516:42:311 (interval)"
 
     def test_session_notifies_start_and_each_video(self, tmp_path: Path) -> None:
         for name in ("a.mp4", "b.mp4"):

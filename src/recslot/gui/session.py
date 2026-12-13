@@ -538,6 +538,7 @@ class _VideoBatch:
                     ("元のファイル", job.source.name),
                     ("出力", f"{job.output.name} ({format_size(job.output)})"),
                     *((("プリセット", preset_label(self._preset)),) if job.cropping else ()),
+                    *result.detected_fields(),
                     ("処理時間", f"{result.seconds:.1f} 秒"),
                 ),
             )

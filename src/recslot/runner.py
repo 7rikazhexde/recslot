@@ -338,6 +338,7 @@ class Runner:
                         if plan is not None and plan.cropping
                         else ()
                     ),
+                    *result.detected_fields(),
                     ("処理時間", f"{result.seconds:.1f} 秒"),
                 ),
             )

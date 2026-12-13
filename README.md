@@ -271,7 +271,9 @@ has finished:
   resize, if asked for) still runs. An unknown preset name, when presets exist, is an error before
   anything starts.
 - `--crop auto` detects the rectangle in each recording first. If none is found, that recording is
-  not processed and a warning is logged and notified.
+  not processed and a warning is logged and notified. The completion notification names the
+  rectangle it used and the method that found it, as "範囲: crop=917:516:42:311 (interval)" (also
+  for "動画処理を開始" with "自動解析").
 - It needs the recording folder (`watch_dir`), like `--output`.
 
 #### In the GUI
