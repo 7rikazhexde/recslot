@@ -281,6 +281,13 @@ The "crop処理・resize処理" group sets what is done:
 - "crop処理" with a preset, and/or "resize処理" with a width (it starts from `width` in
   `[resize]`). The preset list ends with "自動解析" (`auto`), which detects the rectangle in each
   video and needs no registered preset.
+- "範囲を選ぶ" opens a frame of the video (the file in "処理する動画", or one you choose) to pick
+  the rectangle by hand. It starts from the preset selected in the drop-down (cut to the video if
+  it goes outside); with "自動解析" or no preset selected, it starts with no rectangle. Drag on the
+  frame, or type W/H/X/Y in the video's own pixels. A 4x
+  magnifier follows the cursor, the slider and buttons move through the video (5 s or one frame),
+  and "自動解析" fills in the detected rectangle to start from. "プリセットに保存" saves it under
+  `[crop.presets]` and selects it; saving over an existing name asks for a second press.
 - These apply to the recordings of a reservation, after it ends.
 - They also apply to "動画処理を開始": choose a video file or a folder below the checkboxes and
   press it to process existing videos right away, independent of the reservation. Jobs go to the

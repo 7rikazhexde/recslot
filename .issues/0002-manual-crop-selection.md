@@ -1,7 +1,7 @@
 ---
 id: 2
 title: Select the crop area by hand in the GUI
-status: open
+status: done
 labels: [feature]
 created: 2026-12-13
 ---
@@ -15,13 +15,15 @@ built in Flet so that it matches the rest of the GUI (option B).
 
 ## Tasks
 
-- [ ] Show a frame of the chosen video (extracted with ffmpeg)
-- [ ] Move through the video: slider, previous/next frame
-- [ ] Drag to select the rectangle; show `crop=W:H:X:Y`
-- [ ] Fine adjustment of the edges (a magnifier or numeric fields)
-- [ ] Save the result as a crop preset, or use it for the current job
-- [ ] Open it from the crop section of the main window
-- [ ] Tests for the non-Flet logic, README
+- [x] Show a frame of the chosen video (extracted with ffmpeg)
+- [x] Move through the video: slider, 5 s and one-frame steps
+- [x] Drag to select the rectangle; show `crop=W:H:X:Y`
+- [x] Fine adjustment: a 4x magnifier at the cursor and W/H/X/Y fields
+- [x] Start from the automatic detection (#1) with a button
+- [x] Save the result as a crop preset and select it
+- [x] Open it from the crop section of the main window ("範囲を選ぶ")
+- [x] Tests for the non-Flet logic, README
+- [x] Check it in the GUI
 
 ## Notes
 

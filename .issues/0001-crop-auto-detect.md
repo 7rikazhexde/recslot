@@ -1,7 +1,7 @@
 ---
 id: 1
 title: Detect the crop area automatically
-status: in-progress
+status: done
 labels: [feature]
 created: 2026-12-13
 ---
@@ -41,7 +41,7 @@ whole frame (something else moves too), or when it is too small.
 - [x] `--crop auto` for `recslot run` and `recslot crop`
 - [x] GUI: "自動解析" in the preset drop-down
 - [x] Tests, README (including the disclaimer below)
-- [ ] Check `--crop auto` and "自動解析" in the GUI on real recordings
+- [x] Check `--crop auto` and "自動解析" in the GUI on real recordings
 
 ## Notes
 

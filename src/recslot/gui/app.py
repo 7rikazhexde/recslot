@@ -23,6 +23,7 @@ from recslot.config import (
 )
 from recslot.crop import AUTO_CROP, AUTO_CROP_LABEL
 from recslot.gui import taskbar
+from recslot.gui.cropselect_view import CropSelectDialog
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
     LOG_LEVEL_LABELS,
@@ -79,6 +80,10 @@ AUTO_CROP_HINT = (
     "動画ごとに、映像が動いている範囲を解析してクロップします。"
     "画面に動画のウィンドウが 1 つだけの録画が前提です。"
     "思った範囲にならないときは、プリセットを使ってください"
+)
+CROP_SELECT_HINT = (
+    "動画のフレームを見ながら、ドラッグで範囲を選んでプリセットに保存します"
+    "（下の「処理する動画」のファイルを使います。空ならファイルを選びます）"
 )
 RESIZE_HINT = (
     "縦横比を保ってこの幅に縮小します"
@@ -312,7 +317,16 @@ class RecslotApp:
                     "crop処理・resize処理（録画後と「動画処理を開始」で使います）",
                     # One row each: a single wrapping row took four lines at this width.
                     ft.Row(
-                        [self.crop, self.crop_preset],
+                        [
+                            self.crop,
+                            self.crop_preset,
+                            ft.TextButton(
+                                "範囲を選ぶ",
+                                icon=ft.Icons.CROP,
+                                tooltip=CROP_SELECT_HINT,
+                                on_click=self._open_crop_select,
+                            ),
+                        ],
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
@@ -887,6 +901,38 @@ class RecslotApp:
         if files and files[0].path:
             self.video_target.value = files[0].path
             self._field_changed(self.video_target)
+
+    async def _open_crop_select(self, e: ft.Event[ft.TextButton]) -> None:
+        self._event("button: 範囲を選ぶ")
+        target = Path((self.video_target.value or "").strip())
+        if not (target.is_file() and target.suffix.lower() in (".mp4", ".mov")):
+            files = await self.picker.pick_files(
+                dialog_title="範囲を選ぶ動画",
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=["mp4", "mov"],
+            )
+            if not files or not files[0].path:
+                return
+            target = Path(files[0].path)
+        self._event(f"範囲を選ぶ動画: {target}")
+        CropSelectDialog(
+            self.page,
+            target,
+            self.config,
+            self.config_path,
+            on_saved=self._on_preset_saved,
+            log=self._event,
+            initial=self.config.crop.presets.get(self.crop_preset.value or ""),
+        ).open()
+
+    def _on_preset_saved(self, config: Config, name: str) -> None:
+        self._log(f"プリセット「{name}」を保存しました: {self.config_path}")
+        self._apply_config(config)
+        self.crop_preset.value = name
+        self.crop.value = True
+        self.crop_preset.disabled = False
+        self._log_config("preset saved")
+        self.page.update()
 
     async def _pick_video_folder(self, e: ft.Event[ft.IconButton]) -> None:
         path = await self.picker.get_directory_path(dialog_title="処理する動画のフォルダ")
