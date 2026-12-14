@@ -178,8 +178,10 @@ recslot resize "C:\Videos\today" -w 640           # resize only
 ```
 
 These work on any video, recorded by recslot or not: a single file, or every mp4/mov directly
-inside a folder. They use ffmpeg on an NVIDIA GPU; `ffmpeg` and `ffprobe` with NVENC/CUDA support
-must be on `PATH`.
+inside a folder. They use ffmpeg on an NVIDIA GPU; `ffmpeg` (5.1 or later) and `ffprobe` with
+NVENC/CUDA support must be on `PATH`.
+The output keeps each frame's timestamp (`-fps_mode passthrough`): recordings have a variable frame
+rate, and turning a long one into a constant rate could repeat frames up to 90000 times a second.
 
 | Option | Meaning |
 | --- | --- |
@@ -337,7 +339,9 @@ The NVIDIA App writes a recording into a subfolder of the gallery location (for 
 `--output DIR` moves the recording made by this run (a video file that appeared after the start
 hotkey) to `DIR` once the recorder has finished writing it. recslot cannot change where the
 recorder saves files; moving afterwards is how a different destination is achieved. Existing files
-in `DIR` are not overwritten (`name (1).mp4` and so on is used instead).
+in `DIR` are not overwritten (`name (1).mp4` and so on is used instead). `DIR` may be a folder
+inside the recording folder (for example `Videos\kept`): videos there are not taken for new
+recordings, and each recording is moved and processed once.
 
 After the stop hotkey, recslot checks the folder again. If a video file is still growing, it warns
 that the recorder may be out of sync (for example, a recording that was already running was
@@ -443,7 +447,9 @@ not sent, only file names. In the GUI, use the "Notify Discord" checkbox; right-
   looks at the newest video files (`.mp4`, `.mkv`, `.mov`, `.flv`, including subfolders) in that folder and checks whether
   their size grows over about 3 seconds. This is only an estimate: a recorder that writes to a
   different folder, or that buffers and writes rarely, is not detected, and other software writing
-  video files there can cause a false positive. The check runs right before the start time; if a
+  video files there can cause a false positive. recslot's own crop/resize outputs (names ending in
+  `_crop`, `_resize` or `_crop_resize`, and the `cropped` / `resized` folders) are ignored, so
+  processing a previous recording does not look like a recording. The check runs right before the start time; if a
   recording seems to be in progress you are asked whether to continue (`--yes` skips the question;
   without a console the reservation is cancelled).
 - **Enable the hotkey and the recording feature in your recorder.** recslot only presses keys.

@@ -173,6 +173,15 @@ def _required(value: str, name: str) -> str:
     return value.strip()
 
 
+def confirm_body(request: "ConfirmRequest") -> str:
+    """The text of the "already recording?" dialog.
+
+    ``request.message`` is the console prompt ("Continue? [y/N]"); the dialog asks the
+    same with its buttons, so the prompt is not shown.
+    """
+    return t("gui.confirm.body", seconds=int(request.timeout))
+
+
 def defaults_from_config(config: Config) -> FormValues:
     return FormValues(
         margin=_duration_text(config.margin),

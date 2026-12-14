@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from recslot.clock import Clock
-from recslot.detect import VIDEO_EXTENSIONS
+from recslot.detect import VIDEO_EXTENSIONS, is_recslot_output
 
 DEFAULT_TIMEOUT = timedelta(seconds=60)
 DEFAULT_POLL = 0.5
@@ -17,15 +17,36 @@ DEFAULT_SETTLE = timedelta(seconds=2)
 MOVING_SUFFIX = ".recslot-moving"
 
 
-def list_videos(directory: Path) -> set[Path]:
+def list_videos(directory: Path, skip: Path | None = None) -> set[Path]:
+    """Recordings in ``directory`` and its subfolders, except those inside ``skip``.
+
+    recslot's own crop/resize outputs are left out.
+    """
     try:
         return {
             path
             for path in directory.rglob("*")
-            if path.suffix.lower() in VIDEO_EXTENSIONS and path.is_file()
+            if path.suffix.lower() in VIDEO_EXTENSIONS
+            and path.is_file()
+            and (skip is None or not path.is_relative_to(skip))
+            # An output still being written (maybe by an earlier run) is not a recording.
+            and not is_recslot_output(path, directory)
         }
     except OSError:
         return set()
+
+
+def folder_inside(folder: Path, parent: Path) -> Path | None:
+    """``folder`` if it is a subfolder of ``parent`` (not ``parent`` itself), else None.
+
+    The output folder of ``--output`` may sit inside the recording folder; what is
+    moved there must not be found again as a new recording.
+    """
+    try:
+        inner, outer = folder.resolve(), parent.resolve()
+    except OSError:
+        return None
+    return folder if inner != outer and inner.is_relative_to(outer) else None
 
 
 @dataclass
@@ -94,6 +115,7 @@ def move_new_recordings(
         timeout=timeout,
         poll=poll,
         settle=settle,
+        skip=folder_inside(output_dir, watch_dir),
     )
 
 
@@ -124,6 +146,7 @@ def _handle_new_recordings(
     timeout: timedelta,
     poll: float,
     settle: timedelta,
+    skip: Path | None = None,
 ) -> MoveResult:
     result = MoveResult()
     deadline = clock.now() + timeout
@@ -131,7 +154,7 @@ def _handle_new_recordings(
     stable_since: dict[Path, datetime] = {}
     while True:
         now = clock.now()
-        new = sorted(list_videos(watch_dir) - before)
+        new = sorted(list_videos(watch_dir, skip) - before)
         for path in new:
             try:
                 size = path.stat().st_size
@@ -146,8 +169,10 @@ def _handle_new_recordings(
             destination = handle(path)
             if destination is not None:
                 result.moved.append((path, destination))
-                before = before | {path}
-        remaining = sorted(list_videos(watch_dir) - before)
+                # The destination may be in watch_dir too (--output inside it, or the
+                # same folder): it is handled, not a new recording.
+                before = before | {path, destination}
+        remaining = sorted(list_videos(watch_dir, skip) - before)
         if result.moved and not remaining:
             return result
         if now >= deadline:

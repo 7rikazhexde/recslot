@@ -150,6 +150,20 @@ class TestRunnerCrop:
         assert [job.source for job in queue.jobs] == [output / "rec.mp4"]
         assert queue.jobs[0].output == output / "rec_crop_resize.mp4"
 
+    def test_output_inside_the_recording_folder_is_processed_once(
+        self, harness: Harness, watch: Path
+    ) -> None:
+        # Issue #5: the moved file was found again, moved onto itself and queued twice.
+        recording = watch / "Desktop" / "rec.mp4"
+        record_on_start(harness, recording)
+        queue = FakeQueue()
+        output = watch / "kept"
+        harness.runner(
+            schedule(), watch_dir=watch, output_dir=output, crop=PLAN, crop_queue=queue
+        ).run()
+        assert [job.source for job in queue.jobs] == [output / "rec.mp4"]
+        assert harness.log.count("MOVE ") == 1
+
     def test_crop_only_keeps_the_crop_name(self, harness: Harness, watch: Path) -> None:
         record_on_start(harness, watch / "Desktop" / "rec.mp4")
         queue = FakeQueue()

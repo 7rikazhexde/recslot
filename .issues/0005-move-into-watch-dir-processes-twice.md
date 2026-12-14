@@ -1,7 +1,7 @@
 ---
 id: 5
 title: A recording moved into a folder inside watch_dir is moved and processed twice
-status: open
+status: done
 labels: [bug]
 created: 2026-12-14
 ---
@@ -44,12 +44,15 @@ place.
 
 ## Tasks
 
-- [ ] Remember the destination of every move as handled (add it to `before`)
-- [ ] Do not list the output folder when it is inside `watch_dir`
-- [ ] Queue a source for crop/resize only once (guard in the runner)
-- [ ] Tests: output folder inside `watch_dir`, for both the move and the
+- [x] Remember the destination of every move as handled (add it to `before`)
+- [x] Do not list the output folder when it is inside `watch_dir`
+      (`folder_inside`; never when `watch_dir` is inside the output folder)
+- [x] Queue a source for crop/resize only once (guard in the runner)
+- [x] Tests: output folder inside `watch_dir`, for both the move and the
       crop queue
-- [ ] README: note that the output folder may be inside the recording folder
+- [x] README: note that the output folder may be inside the recording folder
+- [x] Check a real run with the output folder inside the recording folder
+      (2026-12-14: one MOVE, one CROP queued, done in 1.6 s)
 
 ## Notes
 

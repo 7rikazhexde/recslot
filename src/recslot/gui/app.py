@@ -35,6 +35,7 @@ from recslot.gui.session import (
     RunSession,
     checked_crop_preset,
     checked_resize_width,
+    confirm_body,
     defaults_from_config,
     describe_config,
     describe_watch_dir,
@@ -1157,9 +1158,7 @@ class RecslotApp:
             modal=True,
             icon=ft.Icon(ft.Icons.WARNING_AMBER, color=ft.Colors.ERROR),
             title=ft.Text(t("gui.confirm.title")),
-            content=ft.Text(
-                t("gui.confirm.body", seconds=int(request.timeout), message=request.message)
-            ),
+            content=ft.Text(confirm_body(request)),
             actions=[
                 ft.TextButton(t("gui.confirm.cancel"), on_click=lambda e: answer(False)),
                 ft.FilledButton(t("gui.confirm.go"), on_click=lambda e: answer(True)),

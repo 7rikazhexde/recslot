@@ -286,9 +286,9 @@ class Runner:
         if opts.output_dir is not None:
             self._move_recordings(opts.watch_dir, opts.output_dir)
             if opts.crop is not None:
-                self._crop_sources = list(self._moved)
+                self._crop_sources = _unique(self._moved)
         elif opts.crop is not None:
-            self._crop_sources = self._find_recordings(opts.watch_dir)
+            self._crop_sources = _unique(self._find_recordings(opts.watch_dir))
 
     def _find_recordings(self, watch_dir: Path) -> list[Path]:
         result = find_new_recordings(watch_dir, self._videos_before, self._clock)
@@ -585,6 +585,11 @@ def outcome_text(outcome: Outcome) -> str:
     """How the result of a recording is shown in the completion notification."""
     key = OUTCOME_KEYS.get(outcome)
     return t(key) if key else outcome.value
+
+
+def _unique(paths: list[Path]) -> list[Path]:
+    """``paths`` in order, each once: a recording is never queued for processing twice."""
+    return list(dict.fromkeys(paths))
 
 
 def format_length(delta: timedelta) -> str:

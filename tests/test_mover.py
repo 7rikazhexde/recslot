@@ -1,7 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 
-from recslot.mover import list_videos, move_new_recordings, unique_destination
+from recslot.mover import folder_inside, list_videos, move_new_recordings, unique_destination
 from tests.conftest import FakeClock
 
 
@@ -105,3 +105,64 @@ def test_existing_name_in_output_is_not_overwritten(tmp_path: Path) -> None:
 def _append(path: Path) -> None:
     with path.open("ab") as file:
         file.write(b"x")
+
+
+def test_output_inside_the_recording_folder_is_moved_once(tmp_path: Path) -> None:
+    # Issue #5: --output inside watch_dir found the moved file again and "moved" it
+    # onto itself, so it was also processed twice.
+    watch, _ = make_dirs(tmp_path)
+    out = watch / "kept"
+    out.mkdir()
+    (out / "older.mp4").write_bytes(b"old")
+    before = list_videos(watch)
+    new = watch / "Desktop" / "rec.mp4"
+    new.write_bytes(b"x" * 100)
+
+    result = move_new_recordings(watch, before, out, FakeClock())
+
+    assert result.moved == [(new, out / "rec.mp4")]
+    assert (out / "rec.mp4").read_bytes() == b"x" * 100
+    assert not (out / "rec (1).mp4").exists()
+    assert result.pending == []
+
+
+def test_output_same_as_the_recording_folder_is_moved_once(tmp_path: Path) -> None:
+    watch, _ = make_dirs(tmp_path)
+    before = list_videos(watch)
+    new = watch / "Desktop" / "rec.mp4"
+    new.write_bytes(b"x" * 100)
+
+    result = move_new_recordings(watch, before, watch, FakeClock())
+
+    assert result.moved == [(new, watch / "rec.mp4")]
+
+
+def test_list_videos_skips_a_folder(tmp_path: Path) -> None:
+    watch, _ = make_dirs(tmp_path)
+    (watch / "Desktop" / "a.mp4").write_bytes(b"a")
+    (watch / "kept").mkdir()
+    (watch / "kept" / "b.mp4").write_bytes(b"b")
+    assert list_videos(watch, skip=watch / "kept") == {watch / "Desktop" / "a.mp4"}
+
+
+def test_folder_inside(tmp_path: Path) -> None:
+    watch = tmp_path / "Videos"
+    assert folder_inside(watch / "kept", watch) == watch / "kept"
+    assert folder_inside(watch, watch) is None
+    # The recording folder inside the output folder: nothing may be skipped.
+    assert folder_inside(tmp_path, watch) is None
+    assert folder_inside(tmp_path / "out", watch) is None
+
+
+def test_a_crop_output_written_meanwhile_is_not_a_recording(tmp_path: Path) -> None:
+    # Issue #6: an output an earlier run's ffmpeg starts writing is not a new recording.
+    watch, out = make_dirs(tmp_path)
+    before = list_videos(watch)
+    new = watch / "Desktop" / "rec.mp4"
+    new.write_bytes(b"x" * 100)
+    (watch / "Desktop" / "older_crop_resize.mp4").write_bytes(b"x" * 100)
+
+    result = move_new_recordings(watch, before, out, FakeClock())
+
+    assert result.moved == [(new, out / "rec.mp4")]
+    assert (watch / "Desktop" / "older_crop_resize.mp4").exists()

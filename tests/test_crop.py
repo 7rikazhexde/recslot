@@ -497,3 +497,13 @@ def test_cli_resize_needs_a_width(tmp_path: Path, capsys: pytest.CaptureFixture[
         cli.EXIT_ERROR
     )
     assert "give the width with -w" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("which", ["gpu", "legacy"])
+def test_commands_keep_the_frame_timestamps(which: str) -> None:
+    # Issue #7: a recording reporting r_frame_rate 90000/1 was turned into 90000 frames
+    # per second by the default constant-rate output; passthrough keeps the frames as they are.
+    job = make_job()
+    command = gpu_command(job, FHD) if which == "gpu" else legacy_command(job)
+    assert value_after(command, "-fps_mode") == "passthrough"
+    assert command.index("-fps_mode") > command.index("-i")  # an output option

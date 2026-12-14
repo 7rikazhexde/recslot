@@ -3,7 +3,9 @@ import threading
 import time
 from pathlib import Path
 
-from recslot.detect import Detection, detect_recording
+import pytest
+
+from recslot.detect import Detection, detect_recording, is_recslot_output
 
 INTERVAL = 0.3
 
@@ -88,3 +90,54 @@ def test_file_instead_of_folder_is_unknown(tmp_path: Path) -> None:
     path = tmp_path / "file.mp4"
     path.write_bytes(b"")
     assert detect_recording(path, interval=0) is Detection.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "rec_crop.mp4",
+        "rec_resize.mp4",
+        "rec_crop_resize.mp4",
+        "rec_crop_resize_2.mp4",
+        "cropped/rec.mp4",
+        "resized/rec_resize.mp4",
+    ],
+)
+def test_growing_recslot_output_is_not_a_recording(tmp_path: Path, name: str) -> None:
+    # Issue #6: an ffmpeg writing a crop/resize output (maybe left by a closed GUI)
+    # made the next reservation think a recording was already running.
+    output = tmp_path / "kept" / name
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"\0" * 1024)
+
+    def grow(seconds: float) -> None:
+        output.write_bytes(b"\0" * 4096)
+
+    assert detect_recording(tmp_path, interval=0, sleep=grow) is Detection.NOT_DETECTED
+
+
+def test_growing_recording_next_to_an_output_is_detected(tmp_path: Path) -> None:
+    (tmp_path / "rec_crop.mp4").write_bytes(b"\0" * 1024)
+    recording = tmp_path / "Desktop 2026.01.01 - 12.00.00.01.mp4"
+    recording.write_bytes(b"\0" * 1024)
+
+    def grow(seconds: float) -> None:
+        recording.write_bytes(b"\0" * 4096)
+
+    assert detect_recording(tmp_path, interval=0, sleep=grow) is Detection.RECORDING_LIKELY
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Desktop/rec.mp4", False),
+        ("Desktop/rec_crop.mp4", True),
+        ("Desktop/rec_crop_resize_3.mp4", True),
+        ("Desktop/my_cropper.mp4", False),
+        ("Desktop/rec_crop2.mp4", False),
+        ("Desktop/cropped/rec.mp4", True),
+        ("Resized/rec.mp4", True),
+    ],
+)
+def test_is_recslot_output(tmp_path: Path, name: str, expected: bool) -> None:
+    assert is_recslot_output(tmp_path / name, tmp_path) is expected

@@ -220,6 +220,12 @@ def resized_size(width: int, height: int, resize_width: int) -> tuple[int, int]:
 
 def _encode_args(job: CropJob) -> list[str]:
     return [
+        # Keep each frame's timestamp. Recorders write variable frame rate video, and a
+        # long recording can report r_frame_rate 90000/1 (its time base); the default
+        # constant-rate output then repeats frames up to 90000 per second (issue #7: a
+        # 64 min recording became 345 million frames, about a day of encoding).
+        "-fps_mode",
+        "passthrough",
         "-c:v",
         "h264_nvenc",
         "-preset",

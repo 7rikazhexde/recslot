@@ -1,4 +1,5 @@
 import os
+import queue
 import subprocess
 import sys
 import threading
@@ -15,6 +16,7 @@ from recslot.gui.session import (
     GuiPrompter,
     LineSink,
     RunSession,
+    confirm_body,
     defaults_from_config,
     describe_config,
     describe_watch_dir,
@@ -370,3 +372,11 @@ def test_gui_command_reports_missing_dependency(monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(builtins, "__import__", fake_import)
     assert gui.main() == 1
     assert "recslot[gui]" in capsys.readouterr().err
+
+
+def test_confirm_dialog_does_not_repeat_the_console_prompt() -> None:
+    # Issue #8: the dialog showed "Continue? [y/N]" under its own question.
+    request = ConfirmRequest("Continue? [y/N] ", 60.0, queue.Queue())
+    body = confirm_body(request)
+    assert "[y/N]" not in body
+    assert "60 秒で自動的に取り消します" in body
