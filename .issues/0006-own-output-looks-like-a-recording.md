@@ -1,7 +1,7 @@
 ---
 id: 6
 title: A crop output being written inside watch_dir looks like a running recording
-status: open
+status: done
 labels: [bug]
 created: 2026-12-14
 ---
@@ -33,11 +33,13 @@ confirmation dialog. After ending that ffmpeg, the run started normally.
       finished recordings are moved there; its growing files are outputs.
 - [x] Tests
 - [x] README: the check ignores recslot's own outputs
-- [ ] Check a run started while an earlier recording is being processed
+- [x] Check a run started while an earlier recording is being processed
+      (2026-12-14: `DETECT not_detected` while a 64 min recording was being
+      processed; no confirmation dialog)
 
 ## Notes
 
 - Name-based skipping also covers an ffmpeg left running by a closed GUI,
   which the running process cannot know about.
 - Related follow-up: closing the GUI with "Close now" does not stop the
-  ffmpeg it started (see #5's notes).
+  ffmpeg it started (#11).

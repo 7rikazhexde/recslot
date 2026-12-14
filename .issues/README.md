@@ -25,6 +25,9 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [3](0003-crop-tools-notifications.md) | Discord notifications for crop detection and selection | done |
 | [4](0004-i18n.md) | Show the GUI, notifications and messages in Japanese or English | done |
 | [5](0005-move-into-watch-dir-processes-twice.md) | A recording moved into a folder inside watch_dir is moved and processed twice | done |
-| [6](0006-own-output-looks-like-a-recording.md) | A crop output being written inside watch_dir looks like a running recording | open |
+| [6](0006-own-output-looks-like-a-recording.md) | A crop output being written inside watch_dir looks like a running recording | done |
 | [7](0007-slow-crop-of-a-long-recording.md) | Processing a 64 min recording took about 2 hours | done |
 | [8](0008-cli-prompt-in-gui-dialog.md) | The GUI confirmation shows the CLI prompt "Continue? [y/N]" | done |
+| [9](0009-progress-of-long-jobs.md) | Show the progress of long crop/resize jobs | open |
+| [10](0010-stopped-ffmpeg-falls-back-to-legacy.md) | Ending the GPU ffmpeg by hand starts the legacy method on the same file | open |
+| [11](0011-cancel-a-crop-job.md) | Cancel a crop/resize job, and stop it when the GUI is closed | open |

@@ -58,7 +58,7 @@ top of this.
 
 ## Follow-ups
 
-- Log progress for long jobs so a stuck or slow job is visible.
+- Log progress for long jobs so a stuck or slow job is visible (#9).
 
 ## Notes
 
@@ -66,4 +66,4 @@ top of this.
   method starts the legacy command on the same file (seen on 2026-12-14: a
   legacy ffmpeg started right after the GPU one was ended, with the same
   frame repetition). A job stopped on purpose should not fall back; and
-  there is no way to cancel a job from the GUI. Follow-up issue.
+  there is no way to cancel a job from the GUI (#10, #11).
