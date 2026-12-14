@@ -79,6 +79,8 @@ behavior detection tends to block. `uv tool install` runs the same code with a n
   from the GUI can also be checked and stopped with `recslot status` and `recslot stop`.
 - If a recording seems to be in progress already, a dialog asks whether to continue.
 - Closing the window during a recording sends the stop hotkey before the window closes.
+- The window is in Japanese or English (see [Display language](#display-language));
+  `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.
 
 ## 🚀 Usage
 
@@ -216,7 +218,7 @@ pd = "1255:708:2:670"
 width = 640
 ```
 
-Both can also be set in the GUI's settings screen (the "crop処理・resize処理" section).
+Both can also be set in the GUI's settings screen (the "Crop and resize" section).
 `width` under `[crop]` (where it used to be) is still read; saving the settings screen moves it to
 `[resize]`.
 
@@ -265,49 +267,49 @@ has finished:
   ends first, so the next reservation can start while a video is still being processed.
 - The CLI waits for the processing before it exits (Ctrl+C quits without waiting). The GUI keeps
   processing in the background and asks before closing the window while a job is running.
-- When a job finishes, the log shows it and a "クロップが完了しました" / "リサイズが完了しました" /
-  "クロップとリサイズが完了しました" notification is sent (a warning if it fails).
+- When a job finishes, the log shows it and a "Crop completed" / "Resize completed" /
+  "Crop and resize completed" notification is sent (a warning if it fails).
 - With no presets registered, `--crop PRESET` is ignored with a log line; the recording (and a
   resize, if asked for) still runs. An unknown preset name, when presets exist, is an error before
   anything starts.
 - `--crop auto` detects the rectangle in each recording first. If none is found, that recording is
   not processed and a warning is logged and notified. The completion notification names the
-  rectangle it used and the method that found it, as "範囲: crop=917:516:42:311 (interval)" (also
-  for "動画処理を開始" with "自動解析").
+  rectangle it used and the method that found it, as "Area: crop=917:516:42:311 (interval)" (also
+  for "Process videos" with "Auto detect").
 - It needs the recording folder (`watch_dir`), like `--output`.
 
 #### In the GUI
 
-The "crop処理・resize処理" group sets what is done:
+The "Crop and resize" group sets what is done:
 
-- "crop処理" with a preset, and/or "resize処理" with a width (it starts from `width` in
-  `[resize]`). The preset list ends with "自動解析" (`auto`), which detects the rectangle in each
+- "Crop" with a preset, and/or "Resize" with a width (it starts from `width` in
+  `[resize]`). The preset list ends with "Auto detect" (`auto`), which detects the rectangle in each
   video and needs no registered preset.
-- "範囲を選ぶ" opens a frame of the video (the file in "処理する動画", or one you choose) to pick
+- "Select area" opens a frame of the video (the file in "Videos to process", or one you choose) to pick
   the rectangle by hand. It starts from the preset selected in the drop-down (cut to the video if
-  it goes outside); with "自動解析" or no preset selected, it starts with no rectangle. Drag on the
+  it goes outside); with "Auto detect" or no preset selected, it starts with no rectangle. Drag on the
   frame, or type W/H/X/Y in the video's own pixels. A 4x
   magnifier follows the cursor, the slider and buttons move through the video (5 s or one frame),
-  and "自動解析" fills in the detected rectangle to start from. "プリセットに保存" saves it under
+  and "Auto detect" fills in the detected rectangle to start from. "Save as preset" saves it under
   `[crop.presets]` and selects it; saving over an existing name asks for a second press.
 - These apply to the recordings of a reservation, after it ends.
-- They also apply to "動画処理を開始": choose a video file or a folder below the checkboxes and
+- They also apply to "Process videos": choose a video file or a folder below the checkboxes and
   press it to process existing videos right away, independent of the reservation. Jobs go to the
   same background queue, so this can run while a reservation waits or records.
-- With "Discord に通知" checked, "動画処理を開始" also notifies Discord: when the videos are
+- With "Notify Discord" checked, "Process videos" also notifies Discord: when the videos are
   accepted (`start`), when each one is done (`complete`) and when one fails (`warn`).
 
-The GUI log can be selected across lines with the mouse, and "すべてコピー" copies what is shown.
+The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
 
 At startup (and after saving the settings) the log lists the settings in effect as `CONFIG` lines:
 the config file, hotkeys, margin, recording folder, crop presets, resize width and the masked
-Discord target. The drop-down next to "ログ" filters what is shown:
+Discord target. The drop-down next to "Log" filters what is shown:
 
 | Filter | Shows |
 | --- | --- |
-| 警告とエラーだけ | Warnings and errors only |
-| 通常 (default) | The run, processing and settings (`CONFIG`) lines |
-| 詳細（GUI の操作も） | Also GUI operations as `UI` lines: checkboxes, drop-downs, fields (when left after a change), buttons |
+| Warnings and errors | Warnings and errors only |
+| Normal (default) | The run, processing and settings (`CONFIG`) lines |
+| Detailed (with GUI actions) | Also GUI operations as `UI` lines: checkboxes, drop-downs, fields (when left after a change), buttons |
 
 Hidden lines are kept, so switching the filter shows them again.
 
@@ -352,6 +354,7 @@ stop_hotkey = "alt+f9"
 watch_dir = "%USERPROFILE%\\Videos"   # used only if the NVIDIA App setting cannot be read
 lead = 10
 margin = "1s"         # or a number of seconds, e.g. 1.5
+language = "ja"       # display language: "ja" or "en"
 ```
 
 `watch_dir` may contain environment variables such as `%USERPROFILE%`.
@@ -365,9 +368,24 @@ Supported hotkeys: modifiers `ctrl`, `alt`, `shift`, `win` combined with `f1`-`f
 
 The state file and stop request are kept in `%LOCALAPPDATA%\recslot\`.
 
+### Display language
+
+The GUI, the Discord notifications and the command-line messages are shown in Japanese (`ja`)
+or English (`en`). Both languages are installed; the language is chosen each time recslot
+starts, in this order:
+
+1. `--lang ja` or `--lang en` on the command line (`recslot --lang en gui`)
+2. The `RECSLOT_LANG` environment variable
+3. `language` in `config.toml` (also in the GUI settings screen)
+4. The Windows display language: `ja` if it is Japanese, otherwise `en`
+
+A language changed in the GUI settings applies when the GUI is opened again.
+Log lines (`CONFIG`, `VIDEO`, `CROP`, ...) and most error messages from checking values stay in
+English in both languages, so that logs read the same everywhere.
+
 ### Editing the settings in the GUI
 
-The gear button ("設定") at the top of the GUI opens a settings screen. It shows the values in
+The gear button (Settings) at the top of the GUI opens a settings screen. It shows the values in
 `config.toml` (if the file exists) and saves your changes to it. Empty fields mean "use the
 default". Before saving, every value is checked; the previous file is kept as `config.toml.bak`.
 The file is rewritten, so comments in it are not kept.
@@ -414,8 +432,8 @@ recslot status        # shows the masked target ("Notifications: ...")
 
 Notifications are sent in the background with a 5-second timeout; a failed notification is
 logged as a warning and never stops the recording. With `--dry-run` nothing is sent. Full paths are
-not sent, only file names. In the GUI, use the "Discord に通知" checkbox; right-click it and choose
-"テスト送信" to send a test message after a confirmation.
+not sent, only file names. In the GUI, use the "Notify Discord" checkbox; right-click it and choose
+"Send a test" to send a test message after a confirmation.
 
 ## ⚠️ Important notes
 
@@ -455,6 +473,12 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 ```
+
+While editing, `uv run pytest --testmon` runs only the tests affected by the changes since the
+last `--testmon` run ([pytest-testmon](https://testmon.org/); the first run runs everything).
+It follows Python code only: run the whole `uv run pytest` before committing, and after changing
+the message catalogs (`src/recslot/locales/*.toml`) or code that only the end-to-end tests run in
+a subprocess.
 
 [pre-commit](https://pre-commit.com/) runs ruff and markdownlint before each commit:
 

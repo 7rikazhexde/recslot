@@ -385,6 +385,7 @@ class TestCli:
         )
         assert "NOTIFY" not in out.getvalue()
 
+    @pytest.mark.lang("en")
     def test_notify_test_sends_one_message(self, capsys: pytest.CaptureFixture[str]) -> None:
         post = FakePost()
         code = cmd_notify(
@@ -399,6 +400,7 @@ class TestCli:
         assert cmd_notify(parse("notify", "test"), Config(), environ={}) == 1
         assert "RECSLOT_DISCORD_WEBHOOK_URL" in capsys.readouterr().err
 
+    @pytest.mark.lang("en")
     def test_status_shows_masked_target(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -412,6 +414,7 @@ class TestCli:
         )
         assert TOKEN not in out
 
+    @pytest.mark.lang("en")
     def test_status_when_off(self) -> None:
         assert describe_notifications(Config(), {}).startswith("off")
 

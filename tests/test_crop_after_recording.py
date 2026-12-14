@@ -273,6 +273,7 @@ class TestCropQueue:
 # --------------------------------------------------------------------- CLI
 
 
+@pytest.mark.lang("en")  # checks the English CLI messages
 class TestCliCrop:
     def test_preset_becomes_a_plan(self) -> None:
         plan, skipped = resolve_crop_plan("ip", parse_config(CONFIG), 640)
@@ -288,7 +289,7 @@ class TestCliCrop:
         # A resize asked for alongside still runs.
         plan, skipped = resolve_crop_plan("ip", parse_config({}), 640)
         assert plan == CropPlan(width=640) and "not cropping" in skipped
-        assert plan.action == "リサイズ"
+        assert plan.action == "Resize"
         assert plan.job_for(Path("a.mp4")).output == Path("resized", "a_resize.mp4")
 
     def test_unknown_preset_is_an_error(self) -> None:

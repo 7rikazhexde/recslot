@@ -21,12 +21,12 @@ from recslot.config import (
     load_config,
     parse_config,
 )
-from recslot.crop import AUTO_CROP, AUTO_CROP_LABEL
+from recslot.crop import AUTO_CROP, preset_label
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
-    LOG_LEVEL_LABELS,
+    LOG_LEVELS,
     ConfirmRequest,
     FormError,
     FormValues,
@@ -44,9 +44,19 @@ from recslot.gui.session import (
     split_link,
 )
 from recslot.home import hide_home
+from recslot.i18n import (
+    LANGUAGE_NAMES,
+    LANGUAGES,
+    LanguageError,
+    choose_language,
+    set_language,
+    system_language,
+    t,
+)
 from recslot.notify import (
     DEFAULT_USERNAME,
     ENV_WEBHOOK_URL,
+    EVENT_KINDS,
     DiscordNotifier,
     DiscordSettings,
     Notification,
@@ -69,43 +79,24 @@ from recslot.state import Status
 TICK_SECONDS = 0.25
 # A line that already starts with the run log's "[YYYY-MM-DD HH:MM:SS] ".
 _STAMPED = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] ")
-NOTIFY_TEST_HINT = "右クリックでテスト送信できます"
-NOTIFY_HINT = "環境変数 RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します"
-CROP_HINT = (
-    "選んだプリセットの範囲を裏でクロップします"
-    "（name_crop.mp4、resize処理と一緒なら name_crop_resize.mp4）。"
-    "プリセットは設定の「crop処理・resize処理」で登録します"
-)
-AUTO_CROP_HINT = (
-    "動画ごとに、映像が動いている範囲を解析してクロップします。"
-    "画面に動画のウィンドウが 1 つだけの録画が前提です。"
-    "思った範囲にならないときは、プリセットを使ってください"
-)
-CROP_SELECT_HINT = (
-    "動画のフレームを見ながら、ドラッグで範囲を選んでプリセットに保存します"
-    "（下の「処理する動画」のファイルを使います。空ならファイルを選びます）"
-)
-RESIZE_HINT = (
-    "縦横比を保ってこの幅に縮小します"
-    "（crop処理と一緒なら 1 回で処理、単独なら resized\\name_resize.mp4）"
-)
 ICON = Path(__file__).parent / "assets" / "recslot.ico"
 CLOSE_WAIT_SECONDS = 15.0
-SOURCE_LABELS = {
-    "NVIDIA App gallery location": "NVIDIA App から自動",
-    "config.toml": "config.toml",
-    "manual": "手動で指定",
+# Message keys (recslot/locales/*.toml); looked up when used, after the language is set.
+SOURCE_KEYS = {
+    "NVIDIA App gallery location": "gui.source.nvidia",
+    "config.toml": "gui.source.config",
+    "manual": "gui.source.manual",
 }
-STATUS_LABELS = {
-    Status.WAITING: ("開始まで", ft.Icons.SCHEDULE),
-    Status.RECORDING: ("停止まで", ft.Icons.FIBER_MANUAL_RECORD),
-    Status.STOPPING: ("停止中", ft.Icons.STOP),
+STATUS_KEYS = {
+    Status.WAITING: ("gui.status.waiting", ft.Icons.SCHEDULE),
+    Status.RECORDING: ("gui.status.recording", ft.Icons.FIBER_MANUAL_RECORD),
+    Status.STOPPING: ("gui.status.stopping", ft.Icons.STOP),
 }
-OUTCOME_LABELS = {
-    Outcome.COMPLETED: "録画が終わりました",
-    Outcome.STOPPED: "停止しました",
-    Outcome.CANCELLED: "取り消しました",
-    Outcome.INTERRUPTED: "中断しました",
+OUTCOME_KEYS = {
+    Outcome.COMPLETED: "gui.outcome.completed",
+    Outcome.STOPPED: "gui.outcome.stopped",
+    Outcome.CANCELLED: "gui.outcome.cancelled",
+    Outcome.INTERRUPTED: "gui.outcome.interrupted",
 }
 
 
@@ -152,7 +143,7 @@ class RecslotApp:
         self.picker = ft.FilePicker()
         self._build(defaults_from_config(config))
         if config_error:
-            self._log(f"config.toml を読めませんでした: {config_error}", "warn")
+            self._log(t("gui.log.config_unreadable", error=config_error), "warn")
         self._log_config("settings at startup")
 
     # ------------------------------------------------------------------ layout
@@ -166,7 +157,7 @@ class RecslotApp:
         page.padding = 20
         # Wide enough for the log header (filter, copy and clear) on one line.
         page.window.width = 1000
-        # Tall enough to show the whole form (down to "Discord に通知") without scrolling.
+        # Tall enough to show the whole form (down to the Discord checkbox) without scrolling.
         page.window.height = 960
         page.window.min_width = 760
         page.window.min_height = 600
@@ -177,43 +168,51 @@ class RecslotApp:
 
         self.start_mode = ft.SegmentedButton(
             segments=[
-                ft.Segment(value="now", label=ft.Text("今すぐ")),
-                ft.Segment(value="time", label=ft.Text("時刻を指定")),
+                ft.Segment(value="now", label=ft.Text(t("gui.form.start_now"))),
+                ft.Segment(value="time", label=ft.Text(t("gui.form.start_at_time"))),
             ],
             selected=["now"],
             on_change=self._on_mode_change,
         )
         self.start_time = ft.TextField(
-            label="開始時刻", hint_text="21:00 / 21:00:30", dense=True, width=150, visible=False
+            label=t("gui.form.start_time"),
+            hint_text="21:00 / 21:00:30",
+            dense=True,
+            width=150,
+            visible=False,
         )
         self.stop_mode = ft.SegmentedButton(
             segments=[
-                ft.Segment(value="duration", label=ft.Text("録画時間")),
-                ft.Segment(value="end", label=ft.Text("終了時刻")),
+                ft.Segment(value="duration", label=ft.Text(t("gui.form.duration"))),
+                ft.Segment(value="end", label=ft.Text(t("gui.form.end_time"))),
             ],
             selected=["duration"],
             on_change=self._on_mode_change,
         )
         self.duration = ft.TextField(
-            label="録画時間", hint_text="1h30m / 90m / 45s", dense=True, width=150
+            label=t("gui.form.duration"), hint_text="1h30m / 90m / 45s", dense=True, width=150
         )
         self.end_time = ft.TextField(
-            label="終了時刻", hint_text="22:30", dense=True, width=150, visible=False
+            label=t("gui.form.end_time"), hint_text="22:30", dense=True, width=150, visible=False
         )
         self.margin = ft.TextField(
-            label="マージン（秒）",
+            label=t("gui.form.margin"),
             value=defaults.margin,
             hint_text="2 / 1.5 / 2s",
             dense=True,
             expand=True,
         )
         self.hotkey = ft.TextField(
-            label="ホットキー", value=defaults.hotkey, hint_text="alt+f9", dense=True, expand=True
+            label=t("gui.form.hotkey"),
+            value=defaults.hotkey,
+            hint_text="alt+f9",
+            dense=True,
+            expand=True,
         )
         self.stop_hotkey = ft.TextField(
-            label="停止キー",
+            label=t("gui.form.stop_hotkey"),
             value=defaults.stop_hotkey,
-            hint_text="開始と同じ",
+            hint_text=t("gui.form.stop_hotkey_hint"),
             dense=True,
             expand=True,
         )
@@ -224,60 +223,57 @@ class RecslotApp:
             border_radius=8,
         )
         self.watch_dir = ft.TextField(
-            label="保存先を手動で指定（任意）",
-            hint_text="空欄なら自動",
+            label=t("gui.form.watch_dir"),
+            hint_text=t("gui.form.watch_dir_hint"),
             dense=True,
             expand=True,
             on_change=lambda e: self._refresh_watch_dir(),
         )
         self.output_dir = ft.TextField(
-            label="移動先（--output、任意）",
-            hint_text="空欄なら移動しない",
+            label=t("gui.form.output_dir"),
+            hint_text=t("gui.form.output_dir_hint"),
             dense=True,
             expand=True,
         )
-        self.assume_yes = ft.Checkbox(
-            label="録画中でも確認せずに開始する（--yes）", on_change=self._on_checkbox
-        )
-        self.dry_run = ft.Checkbox(
-            label="キーを送らずに試す（--dry-run）", on_change=self._on_checkbox
-        )
-        self.crop = ft.Checkbox(label="crop処理", on_change=self._on_crop_toggle)
+        self.assume_yes = ft.Checkbox(label=t("gui.form.assume_yes"), on_change=self._on_checkbox)
+        self.dry_run = ft.Checkbox(label=t("gui.form.dry_run"), on_change=self._on_checkbox)
+        self.crop = ft.Checkbox(label=t("gui.crop.crop"), on_change=self._on_crop_toggle)
         self.crop_preset = ft.Dropdown(
-            label="プリセット",
+            label=t("gui.crop.preset"),
             dense=True,
             width=200,
             text_size=13,
-            on_select=lambda e: self._event(f"プリセット: {self.crop_preset.value}"),
+            on_select=lambda e: self._event(f"{t('gui.crop.preset')}: {self.crop_preset.value}"),
         )
         self.crop_width = ft.TextField(
-            label="幅（px）",
+            label=t("gui.crop.width"),
             hint_text="640",
-            tooltip=RESIZE_HINT,
+            tooltip=t("gui.crop.resize_hint"),
             value=str(self.config.resize.width or ""),
             dense=True,
             width=120,
             disabled=True,
         )
         self.resize = ft.Checkbox(
-            label="resize処理", tooltip=RESIZE_HINT, on_change=self._on_crop_toggle
+            label=t("gui.crop.resize"),
+            tooltip=t("gui.crop.resize_hint"),
+            on_change=self._on_crop_toggle,
         )
         self.video_target = ft.TextField(
-            label="処理する動画（ファイルまたはフォルダ）",
-            hint_text="録画済みの mp4 / mov",
-            tooltip="フォルダなら、直下の動画をまとめて処理します（cropped / resized に出力）",
+            label=t("gui.crop.video_target"),
+            hint_text=t("gui.crop.video_target_hint"),
+            tooltip=t("gui.crop.video_target_tooltip"),
             dense=True,
             expand=True,
         )
         self.process_button = ft.FilledTonalButton(
-            "動画処理を開始",
+            t("gui.crop.process"),
             icon=ft.Icons.MOVIE_EDIT,
-            tooltip="選んだ動画に、チェックした crop処理・resize処理を実行します"
-            "（予約とは別に動きます）",
+            tooltip=t("gui.crop.process_tooltip"),
             on_click=self._on_process,
         )
         self._refresh_crop()
-        self.notify = ft.Checkbox(label="Discord に通知", on_change=self._on_checkbox)
+        self.notify = ft.Checkbox(label=t("gui.notify.checkbox"), on_change=self._on_checkbox)
         # The test send lives in the right-click menu so it is not pressed by accident.
         self.notify_menu = ft.ContextMenu(content=self.notify)
         self._refresh_notify()
@@ -286,18 +282,23 @@ class RecslotApp:
         form = ft.Column(
             [
                 # The segmented buttons get the same gap as the form rows below them.
-                _section("開始", self.start_mode, self.start_time, gap=16),
-                _section("停止", self.stop_mode, ft.Row([self.duration, self.end_time]), gap=16),
+                _section(t("gui.form.start"), self.start_mode, self.start_time, gap=16),
+                _section(
+                    t("gui.form.stop"),
+                    self.stop_mode,
+                    ft.Row([self.duration, self.end_time]),
+                    gap=16,
+                ),
                 ft.Row([self.margin, self.hotkey, self.stop_hotkey], spacing=8),
                 _section(
-                    "録画の保存先",
+                    t("gui.form.recording_folder"),
                     ft.Row([self.watch_dir_badge, self.watch_dir_text], spacing=8, wrap=True),
                     ft.Row(
                         [
                             self.watch_dir,
                             ft.IconButton(
                                 ft.Icons.FOLDER_OPEN,
-                                tooltip="フォルダを選ぶ",
+                                tooltip=t("gui.pick_folder"),
                                 on_click=self._pick_watch_dir,
                             ),
                         ]
@@ -308,22 +309,22 @@ class RecslotApp:
                         self.output_dir,
                         ft.IconButton(
                             ft.Icons.FOLDER_OPEN,
-                            tooltip="フォルダを選ぶ",
+                            tooltip=t("gui.pick_folder"),
                             on_click=self._pick_output,
                         ),
                     ]
                 ),
                 _section(
-                    "crop処理・resize処理（録画後と「動画処理を開始」で使います）",
+                    t("gui.crop.section"),
                     # One row each: a single wrapping row took four lines at this width.
                     ft.Row(
                         [
                             self.crop,
                             self.crop_preset,
                             ft.TextButton(
-                                "範囲を選ぶ",
+                                t("gui.crop.select"),
                                 icon=ft.Icons.CROP,
-                                tooltip=CROP_SELECT_HINT,
+                                tooltip=t("gui.crop.select_hint"),
                                 on_click=self._open_crop_select,
                             ),
                         ],
@@ -340,12 +341,12 @@ class RecslotApp:
                             self.video_target,
                             ft.IconButton(
                                 ft.Icons.VIDEO_FILE,
-                                tooltip="動画ファイルを選ぶ",
+                                tooltip=t("gui.pick_video"),
                                 on_click=self._pick_video_file,
                             ),
                             ft.IconButton(
                                 ft.Icons.FOLDER_OPEN,
-                                tooltip="フォルダを選ぶ",
+                                tooltip=t("gui.pick_folder"),
                                 on_click=self._pick_video_folder,
                             ),
                         ]
@@ -367,7 +368,9 @@ class RecslotApp:
         )
 
         self.status_icon = ft.Icon(ft.Icons.SCHEDULE, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.status_label = ft.Text("待機していません", size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.status_label = ft.Text(
+            t("gui.status.idle"), size=13, color=ft.Colors.ON_SURFACE_VARIANT
+        )
         self.countdown = ft.Text(
             "--:--:--", size=44, weight=ft.FontWeight.W_500, font_family="Consolas"
         )
@@ -388,10 +391,14 @@ class RecslotApp:
             alignment=ft.Alignment.CENTER,
         )
         self.start_button = ft.FilledButton(
-            "予約を開始", icon=ft.Icons.PLAY_ARROW, on_click=self._on_start, expand=True, height=44
+            t("gui.button.start"),
+            icon=ft.Icons.PLAY_ARROW,
+            on_click=self._on_start,
+            expand=True,
+            height=44,
         )
         self.stop_button = ft.OutlinedButton(
-            "停止",
+            t("gui.button.stop"),
             icon=ft.Icons.STOP,
             on_click=self._on_stop,
             expand=True,
@@ -407,9 +414,9 @@ class RecslotApp:
         self.log_level_select = ft.Dropdown(
             value=DEFAULT_LOG_LEVEL,
             options=[
-                ft.DropdownOption(key=key, text=text) for key, text in LOG_LEVEL_LABELS.items()
+                ft.DropdownOption(key=key, text=t(f"gui.log_level.{key}")) for key in LOG_LEVELS
             ],
-            tooltip="ログに表示する内容（隠した行も残っていて、切り替えると表示されます）",
+            tooltip=t("gui.log.filter_tooltip"),
             dense=True,
             width=190,
             text_size=12,
@@ -431,19 +438,19 @@ class RecslotApp:
                 self.error,
                 ft.Row(
                     [
-                        ft.Text("ログ", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(t("gui.log.title"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                         self.log_level_select,
                         ft.Container(expand=True),
                         ft.TextButton(
-                            "すべてコピー",
+                            t("gui.log.copy"),
                             icon=ft.Icons.CONTENT_COPY,
-                            tooltip="ログ全体をクリップボードにコピーします",
+                            tooltip=t("gui.log.copy_tooltip"),
                             on_click=self._copy_log,
                         ),
                         ft.TextButton(
-                            "クリア",
+                            t("gui.log.clear"),
                             icon=ft.Icons.CLEAR_ALL,
-                            tooltip="ログの表示を消します（録画には影響しません）",
+                            tooltip=t("gui.log.clear_tooltip"),
                             on_click=self._clear_log,
                         ),
                     ],
@@ -459,12 +466,14 @@ class RecslotApp:
             [
                 ft.Icon(ft.Icons.VIDEOCAM, color=ft.Colors.PRIMARY),
                 ft.Text("recslot", size=20, weight=ft.FontWeight.W_500),
-                ft.Text("録画予約", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(t("gui.subtitle"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Container(expand=True),
-                ft.IconButton(ft.Icons.SETTINGS, tooltip="設定", on_click=self._open_settings),
+                ft.IconButton(
+                    ft.Icons.SETTINGS, tooltip=t("gui.settings.title"), on_click=self._open_settings
+                ),
                 ft.IconButton(
                     ft.Icons.DARK_MODE,
-                    tooltip="ライト/ダークを切り替え",
+                    tooltip=t("gui.theme_tooltip"),
                     on_click=self._toggle_theme,
                 ),
             ],
@@ -526,15 +535,19 @@ class RecslotApp:
         )
 
     def _refresh_crop(self) -> None:
-        """Offer the registered presets, then 自動解析 (always available)."""
+        """Offer the registered presets, then auto detect (always available)."""
         names = sorted(self.config.crop.presets)
         self.crop_preset.options = [
             ft.DropdownOption(key=name, text=name, tooltip=str(self.config.crop.presets[name]))
             for name in names
-        ] + [ft.DropdownOption(key=AUTO_CROP, text=AUTO_CROP_LABEL, tooltip=AUTO_CROP_HINT)]
+        ] + [
+            ft.DropdownOption(
+                key=AUTO_CROP, text=preset_label(AUTO_CROP), tooltip=t("gui.crop.auto_hint")
+            )
+        ]
         if self.crop_preset.value not in [*names, AUTO_CROP]:
             self.crop_preset.value = names[0] if names else AUTO_CROP
-        self.crop.tooltip = CROP_HINT
+        self.crop.tooltip = t("gui.crop.crop_hint")
         self.crop_preset.disabled = not self.crop.value
 
     def _on_crop_toggle(self, e: ft.Event[ft.Checkbox]) -> None:
@@ -563,13 +576,13 @@ class RecslotApp:
         if self.field_values.get(id(text_field)) == value:
             return
         self.field_values[id(text_field)] = value
-        self._event(f"{text_field.label}: {value or '（空欄）'}")
+        self._event(f"{text_field.label}: {value or t('gui.empty')}")
         self.page.update()
 
     def _on_mode_change(self, e: ft.Event[ft.SegmentedButton]) -> None:
-        start = "今すぐ" if self.start_mode.selected == ["now"] else "時刻を指定"
-        stop = "録画時間" if self.stop_mode.selected == ["duration"] else "終了時刻"
-        self._event(f"開始: {start}, 停止: {stop}")
+        start = "now" if self.start_mode.selected == ["now"] else "time"
+        stop = "duration" if self.stop_mode.selected == ["duration"] else "end"
+        self._event(f"start: {start}, stop: {stop}")
         self.start_time.visible = self.start_mode.selected == ["time"]
         use_duration = self.stop_mode.selected == ["duration"]
         self.duration.visible = use_duration
@@ -583,18 +596,18 @@ class RecslotApp:
         badge: ft.Text = self.watch_dir_badge.content  # type: ignore[assignment]
         if path:
             self.watch_dir_text.value = path
-            badge.value = SOURCE_LABELS.get(source, source)
+            badge.value = t(SOURCE_KEYS[source]) if source in SOURCE_KEYS else source
             badge.color = ft.Colors.ON_SECONDARY_CONTAINER
             self.watch_dir_badge.bgcolor = ft.Colors.SECONDARY_CONTAINER
         else:
-            self.watch_dir_text.value = "分かりません（手動録画の検出と --output は使えません）"
-            badge.value = "未設定"
+            self.watch_dir_text.value = t("gui.watch_dir.unknown")
+            badge.value = t("gui.not_set")
             badge.color = ft.Colors.ON_ERROR_CONTAINER
             self.watch_dir_badge.bgcolor = ft.Colors.ERROR_CONTAINER
         self.page.update()
 
     async def _pick_watch_dir(self, e: ft.Event[ft.IconButton]) -> None:
-        path = await self.picker.get_directory_path(dialog_title="録画の保存先")
+        path = await self.picker.get_directory_path(dialog_title=t("gui.form.recording_folder"))
         if path:
             self.watch_dir.value = path
             self._field_changed(self.watch_dir)
@@ -604,14 +617,16 @@ class RecslotApp:
         self.notify_settings, problem = self._notify_settings()
         self.notify_problem = problem
         configured = self.notify_settings is not None
-        self.notify.label = "Discord に通知" + ("" if configured else "（未設定）")
+        self.notify.label = t("gui.notify.checkbox" if configured else "gui.notify.not_set")
         self.notify.value = configured
         self.notify.disabled = not configured
-        self.notify.tooltip = problem or (NOTIFY_TEST_HINT if configured else NOTIFY_HINT)
+        self.notify.tooltip = problem or t(
+            "gui.notify.test_hint" if configured else "gui.notify.hint"
+        )
         self.notify_menu.secondary_items = (
             [
                 ft.PopupMenuItem(
-                    content="テスト送信",
+                    content=t("gui.notify.test"),
                     icon=ft.Icons.SEND,
                     on_click=self._confirm_test_notification,
                 )
@@ -623,12 +638,12 @@ class RecslotApp:
     # --------------------------------------------------------------- settings
 
     def _open_settings(self, e: ft.Event[ft.IconButton]) -> None:
-        self._event("button: 設定")
+        self._event("button: settings")
         try:
             raw = read_raw(self.config_path)
             problem = ""
         except ConfigError as exc:
-            raw, problem = {}, f"今の設定ファイルを読めないため、保存できません: {exc}"
+            raw, problem = {}, t("gui.settings.unreadable", error=exc)
         values = form_from_raw(raw)
 
         def field(label: str, value: str, hint: str = "", tooltip: str = "") -> ft.TextField:
@@ -642,43 +657,75 @@ class RecslotApp:
                 expand=True,
             )
 
-        hotkey = field("開始キー", values.hotkey, DEFAULT_HOTKEY, "hotkey")
-        stop_hotkey = field("停止キー", values.stop_hotkey, "開始キーと同じ", "stop_hotkey")
-        watch_dir = field(
-            "録画の保存先", values.watch_dir, "空欄なら NVIDIA App から自動", "watch_dir"
+        hotkey = field(t("gui.settings.hotkey"), values.hotkey, DEFAULT_HOTKEY, "hotkey")
+        stop_hotkey = field(
+            t("gui.form.stop_hotkey"),
+            values.stop_hotkey,
+            t("gui.settings.stop_hotkey_hint"),
+            "stop_hotkey",
         )
-        lead = field("事前チェック（秒）", values.lead, str(DEFAULT_LEAD), "lead")
-        margin = field("マージン", values.margin, "2 / 1.5 / 2s", "margin")
-        username = field("表示名", values.discord_username, DEFAULT_USERNAME, "username")
-        mention = field("メンション（任意）", values.discord_mention, "<@ユーザー ID>", "mention")
+        watch_dir = field(
+            t("gui.form.recording_folder"),
+            values.watch_dir,
+            t("gui.settings.watch_dir_hint"),
+            "watch_dir",
+        )
+        lead = field(t("gui.settings.lead"), values.lead, str(DEFAULT_LEAD), "lead")
+        margin = field(t("gui.settings.margin"), values.margin, "2 / 1.5 / 2s", "margin")
+        username = field(
+            t("gui.settings.username"), values.discord_username, DEFAULT_USERNAME, "username"
+        )
+        mention = field(
+            t("gui.settings.mention"),
+            values.discord_mention,
+            t("gui.settings.mention_hint"),
+            "mention",
+        )
         events = {
-            kind: ft.Checkbox(label=label, value=kind in values.discord_events)
-            for kind, label in EVENT_LABELS.items()
+            kind: ft.Checkbox(label=t(f"gui.event.{kind}"), value=kind in values.discord_events)
+            for kind in EVENT_KINDS
         }
+        language = ft.Dropdown(
+            label=t("gui.settings.language"),
+            value=values.language,
+            options=[ft.DropdownOption(key="", text=t("gui.settings.language_auto"))]
+            + [ft.DropdownOption(key=code, text=LANGUAGE_NAMES[code]) for code in LANGUAGES],
+            tooltip=t("gui.settings.language_hint"),
+            dense=True,
+            width=260,
+            text_size=13,
+        )
         env_url = self.environment.read(ENV_WEBHOOK_URL)
         file_url = self.config.discord.webhook_url if self.config.discord else None
         new_url = ft.TextField(
-            label="新しい Webhook URL",
-            hint_text="変更するときだけ入力",
+            label=t("gui.settings.new_url"),
+            hint_text=t("gui.settings.new_url_hint"),
             password=True,
             dense=True,
         )
         remove_env = ft.Checkbox(
-            label=f"環境変数 {ENV_WEBHOOK_URL} を削除する",
+            label=t("gui.settings.remove_env", name=ENV_WEBHOOK_URL),
             visible=env_url is not None,
         )
         error = ft.Text(problem, color=ft.Colors.ERROR, size=13, visible=bool(problem))
         crop_width = field(
-            "resize処理の幅（px）", values.resize_width, "空欄なら縮小しない", "width"
+            t("gui.settings.resize_width"),
+            values.resize_width,
+            t("gui.settings.resize_width_hint"),
+            "width",
         )
         preset_rows: list[tuple[ft.TextField, ft.TextField]] = []
         preset_list = ft.Column(spacing=6)
 
         def add_preset_row(name: str = "", rect: str = "") -> None:
             name_field = ft.TextField(
-                label="名前", value=name, hint_text="ip", dense=True, width=140
+                label=t("gui.settings.preset_name"),
+                value=name,
+                hint_text="ip",
+                dense=True,
+                width=140,
             )
-            rect_field = field("範囲 W:H:X:Y", rect, "912:509:44:314")
+            rect_field = field(t("gui.settings.preset_rect"), rect, "912:509:44:314")
             pair = (name_field, rect_field)
 
             def remove(e: ft.Event[ft.IconButton]) -> None:
@@ -690,7 +737,9 @@ class RecslotApp:
                 [
                     name_field,
                     rect_field,
-                    ft.IconButton(ft.Icons.DELETE_OUTLINE, tooltip="削除", on_click=remove),
+                    ft.IconButton(
+                        ft.Icons.DELETE_OUTLINE, tooltip=t("gui.settings.delete"), on_click=remove
+                    ),
                 ],
                 spacing=8,
             )
@@ -705,20 +754,19 @@ class RecslotApp:
             self.page.update()
 
         def url_status() -> str:
-            lines = [
-                f"環境変数: {mask_webhook_url(env_url)}" if env_url else "環境変数: 未設定",
-            ]
+            env = mask_webhook_url(env_url) if env_url else t("gui.not_set")
+            lines = [t("gui.settings.url_env", url=env)]
             if file_url:
-                lines.append(f"config.toml: {mask_webhook_url(file_url)}（環境変数が優先）")
+                lines.append(t("gui.settings.url_file", url=mask_webhook_url(file_url)))
             return "\n".join(lines)
 
         def cancel(e: ft.Event[ft.TextButton]) -> None:
-            self._event("button: 設定をキャンセル")
+            self._event("button: settings cancel")
             self.page.pop_dialog()
             self.page.update()
 
         def save(e: ft.Event[ft.FilledButton]) -> None:
-            self._event("button: 設定を保存")
+            self._event("button: settings save")
             form = SettingsForm(
                 hotkey=hotkey.value or "",
                 stop_hotkey=stop_hotkey.value or "",
@@ -730,10 +778,12 @@ class RecslotApp:
                 discord_mention=mention.value or "",
                 resize_width=crop_width.value or "",
                 crop_presets=[(n.value or "", r.value or "") for n, r in preset_rows],
+                language=language.value or "",
             )
             try:
                 data = apply_form(raw, form)
-                parse_config(data, source="設定")  # check everything before writing anything
+                # Check everything before writing anything.
+                parse_config(data, source=t("gui.settings.title"))
                 env_message = update_webhook_env(
                     new_url.value or "", bool(remove_env.value), self.environment
                 )
@@ -746,7 +796,9 @@ class RecslotApp:
             self.page.pop_dialog()
             if env_message:
                 self._log(env_message)
-            self._log(f"設定を保存しました: {self.config_path}")
+            self._log(t("gui.log.settings_saved", path=self.config_path))
+            if (config.language or "") != (self.config.language or ""):
+                self._log(t("gui.log.language_restart"))
             self._apply_config(config)
             self._log_config("settings saved")
             self.page.update()
@@ -754,48 +806,44 @@ class RecslotApp:
         self.page.show_dialog(
             ft.AlertDialog(
                 modal=True,
-                title=ft.Text("設定"),
+                title=ft.Text(t("gui.settings.title")),
                 content=ft.Container(
                     width=600,
                     height=max(320, (self.page.window.height or 800) - 230),
                     content=ft.Column(
                         [
                             ft.Text(
-                                f"保存先: {self.config_path}",
+                                t("gui.settings.file", path=self.config_path),
                                 size=12,
                                 color=ft.Colors.ON_SURFACE_VARIANT,
                                 selectable=True,
                             ),
-                            ft.Text("空欄の項目は既定値を使います。", size=12),
+                            ft.Text(t("gui.settings.blank_default"), size=12),
+                            _section(t("gui.settings.display"), ft.Row([language])),
                             _section(
-                                "録画",
+                                t("gui.settings.recording"),
                                 ft.Row([hotkey, stop_hotkey], spacing=8),
                                 ft.Row([watch_dir]),
                                 ft.Row([lead, margin], spacing=8),
                             ),
                             _section(
-                                "Discord 通知",
+                                t("gui.settings.discord"),
                                 ft.Text(url_status(), size=12, selectable=False),
                                 new_url,
                                 remove_env,
                                 ft.Row([username, mention], spacing=8),
-                                ft.Text("通知するイベント", size=12),
+                                ft.Text(t("gui.settings.events"), size=12),
                                 ft.Row(list(events.values()), wrap=True, spacing=4),
                             ),
                             _section(
-                                "crop処理・resize処理",
-                                ft.Text(
-                                    "crop処理の範囲をプリセットとして登録します。"
-                                    "範囲は元の動画の座標で、幅:高さ:左上X:左上Y です。"
-                                    "幅は resize処理の初期値です。",
-                                    size=12,
-                                ),
+                                t("gui.settings.crop"),
+                                ft.Text(t("gui.settings.crop_help"), size=12),
                                 ft.Row([crop_width]),
                                 preset_list,
                                 ft.Row(
                                     [
                                         ft.TextButton(
-                                            "プリセットを追加",
+                                            t("gui.settings.add_preset"),
                                             icon=ft.Icons.ADD,
                                             on_click=add_preset,
                                         )
@@ -810,8 +858,8 @@ class RecslotApp:
                     ),
                 ),
                 actions=[
-                    ft.TextButton("キャンセル", on_click=cancel),
-                    ft.FilledButton("保存", on_click=save, disabled=bool(problem)),
+                    ft.TextButton(t("gui.button.cancel"), on_click=cancel),
+                    ft.FilledButton(t("gui.button.save"), on_click=save, disabled=bool(problem)),
                 ],
             )
         )
@@ -851,7 +899,7 @@ class RecslotApp:
             self.page.pop_dialog()
 
         async def send(e: ft.Event[ft.FilledButton]) -> None:
-            self._event("button: テスト送信")
+            self._event("button: test notification")
             self.page.pop_dialog()
             await self._send_test_notification()
 
@@ -859,11 +907,11 @@ class RecslotApp:
             ft.AlertDialog(
                 modal=True,
                 icon=ft.Icon(ft.Icons.SEND),
-                title=ft.Text("テスト通知"),
-                content=ft.Text(f"{settings.masked_url} に送信します。\n送信しますか？"),
+                title=ft.Text(t("gui.test.title")),
+                content=ft.Text(t("gui.test.confirm", url=settings.masked_url)),
                 actions=[
-                    ft.TextButton("いいえ", on_click=cancel),
-                    ft.FilledButton("はい", on_click=send),
+                    ft.TextButton(t("gui.button.no"), on_click=cancel),
+                    ft.FilledButton(t("gui.button.yes"), on_click=send),
                 ],
             )
         )
@@ -874,27 +922,27 @@ class RecslotApp:
         notifier = DiscordNotifier(self.notify_settings)
         note = Notification(
             "complete",
-            "recslot のテスト通知です",
-            (("送信元", "recslot GUI"),),
-            "この通知が届いていれば、Discord への通知は正しく設定されています。",
+            t("notify.test.title"),
+            ((t("notify.field.sender"), "recslot GUI"),),
+            t("notify.test.body"),
         )
         try:
             await asyncio.to_thread(notifier.deliver, note)
         except NotifyError as exc:
-            self._log(f"テスト通知を送れませんでした: {exc}", "warn")
+            self._log(t("gui.log.test_failed", error=exc), "warn")
         else:
-            self._log(f"テスト通知を送りました（{self.notify_settings.masked_url}）")
+            self._log(t("gui.log.test_sent", url=self.notify_settings.masked_url))
         self.page.update()
 
     async def _pick_output(self, e: ft.Event[ft.IconButton]) -> None:
-        path = await self.picker.get_directory_path(dialog_title="移動先")
+        path = await self.picker.get_directory_path(dialog_title=t("gui.dialog.output"))
         if path:
             self.output_dir.value = path
             self._field_changed(self.output_dir)
 
     async def _pick_video_file(self, e: ft.Event[ft.IconButton]) -> None:
         files = await self.picker.pick_files(
-            dialog_title="処理する動画",
+            dialog_title=t("gui.dialog.video"),
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=["mp4", "mov"],
         )
@@ -903,18 +951,18 @@ class RecslotApp:
             self._field_changed(self.video_target)
 
     async def _open_crop_select(self, e: ft.Event[ft.TextButton]) -> None:
-        self._event("button: 範囲を選ぶ")
+        self._event("button: select crop")
         target = Path((self.video_target.value or "").strip())
         if not (target.is_file() and target.suffix.lower() in (".mp4", ".mov")):
             files = await self.picker.pick_files(
-                dialog_title="範囲を選ぶ動画",
+                dialog_title=t("gui.dialog.select_video"),
                 file_type=ft.FilePickerFileType.CUSTOM,
                 allowed_extensions=["mp4", "mov"],
             )
             if not files or not files[0].path:
                 return
             target = Path(files[0].path)
-        self._event(f"範囲を選ぶ動画: {target}")
+        self._event(f"select crop video: {target}")
         CropSelectDialog(
             self.page,
             target,
@@ -926,7 +974,7 @@ class RecslotApp:
         ).open()
 
     def _on_preset_saved(self, config: Config, name: str) -> None:
-        self._log(f"プリセット「{name}」を保存しました: {self.config_path}")
+        self._log(t("gui.log.preset_saved", name=name, path=self.config_path))
         self._apply_config(config)
         self.crop_preset.value = name
         self.crop.value = True
@@ -935,7 +983,7 @@ class RecslotApp:
         self.page.update()
 
     async def _pick_video_folder(self, e: ft.Event[ft.IconButton]) -> None:
-        path = await self.picker.get_directory_path(dialog_title="処理する動画のフォルダ")
+        path = await self.picker.get_directory_path(dialog_title=t("gui.dialog.video_folder"))
         if path:
             self.video_target.value = path
             self._field_changed(self.video_target)
@@ -948,13 +996,13 @@ class RecslotApp:
             self.page.theme_mode = ft.ThemeMode.LIGHT
         else:
             self.page.theme_mode = ft.ThemeMode.DARK
-        self._event(f"button: ライト/ダーク -> {self.page.theme_mode.value}")
+        self._event(f"button: theme -> {self.page.theme_mode.value}")
         self.page.update()
 
     # ---------------------------------------------------------------- actions
 
     def _on_start(self, e: ft.Event[ft.FilledButton]) -> None:
-        self._event("button: 予約を開始")
+        self._event("button: start")
         self._show_error(None)
         try:
             self.session.start(self._form())
@@ -965,7 +1013,7 @@ class RecslotApp:
 
     def _on_process(self, e: ft.Event[ft.FilledTonalButton]) -> None:
         """Crop/resize existing videos; independent of the reservation."""
-        self._event("button: 動画処理を開始")
+        self._event("button: process videos")
         self._show_error(None)
         try:
             values = self._form()
@@ -984,11 +1032,11 @@ class RecslotApp:
         except FormError as exc:
             self._show_error(str(exc))
             return
-        self._log(f"動画処理を {count} 本受け付けました（順番に処理します）")
+        self._log(t("gui.log.videos_queued", count=count))
         self.page.update()
 
     def _on_stop(self, e: ft.Event[ft.OutlinedButton]) -> None:
-        self._event("button: 停止")
+        self._event("button: stop")
         if self.session.running:
             self.session.stop()
             self.stop_button.disabled = True
@@ -1044,13 +1092,13 @@ class RecslotApp:
         self._event(f"link: {shown_path}")
         command = reveal_command(shown_path)
         if command is None:
-            self._log(f"フォルダが見つかりません: {shown_path}", "warn")
+            self._log(t("gui.log.folder_missing", path=shown_path), "warn")
             self.page.update()
             return
         try:
             subprocess.Popen(command)  # a string: explorer parses /select, itself
         except OSError as exc:
-            self._log(f"エクスプローラーを開けませんでした: {exc}", "warn")
+            self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()
 
     def _show_log(self) -> None:
@@ -1063,7 +1111,7 @@ class RecslotApp:
         self._log(f"{kind} {message}", level)
 
     def _event(self, message: str) -> None:
-        """A GUI operation; shown only with the "詳細" filter."""
+        """A GUI operation; shown only with the debug filter."""
         self._stamped("UI", message, "debug")
 
     def _log_config(self, reason: str) -> None:
@@ -1094,7 +1142,7 @@ class RecslotApp:
         lines = self._visible_log()
         await self.clipboard.set("\r\n".join(lines))
         self.page.show_dialog(
-            ft.SnackBar(ft.Text(f"ログを {len(lines)} 行コピーしました"), duration=2000)
+            ft.SnackBar(ft.Text(t("gui.log.copied", count=len(lines))), duration=2000)
         )
 
     # -------------------------------------------------------------- dialogs
@@ -1108,15 +1156,13 @@ class RecslotApp:
         dialog = ft.AlertDialog(
             modal=True,
             icon=ft.Icon(ft.Icons.WARNING_AMBER, color=ft.Colors.ERROR),
-            title=ft.Text("すでに録画中かもしれません"),
+            title=ft.Text(t("gui.confirm.title")),
             content=ft.Text(
-                "このまま開始キーを送ると、今の録画が止まる可能性があります。\n"
-                f"続けますか？（{int(request.timeout)} 秒で自動的に取り消します）\n\n"
-                f"{request.message}"
+                t("gui.confirm.body", seconds=int(request.timeout), message=request.message)
             ),
             actions=[
-                ft.TextButton("取り消す", on_click=lambda e: answer(False)),
-                ft.FilledButton("続ける", on_click=lambda e: answer(True)),
+                ft.TextButton(t("gui.confirm.cancel"), on_click=lambda e: answer(False)),
+                ft.FilledButton(t("gui.confirm.go"), on_click=lambda e: answer(True)),
             ],
         )
         self.open_request = request
@@ -1142,23 +1188,24 @@ class RecslotApp:
             outcome, error = self.finished.get_nowait()
             if error:
                 self._show_error(error)
-                self._log(f"エラー: {error}", "warn")
+                self._log(t("gui.log.error", error=error), "warn")
             elif outcome is not None:
-                self._log(f"— {OUTCOME_LABELS.get(outcome, outcome.name)}")
+                label = t(OUTCOME_KEYS[outcome]) if outcome in OUTCOME_KEYS else outcome.name
+                self._log(f"— {label}")
             self._set_running(False)
         self._show_progress(self.session.progress())
         self.page.update()
 
     def _show_progress(self, progress: Progress) -> None:
         if progress.status is None or not self.session.running:
-            self.status_label.value = "待機していません"
+            self.status_label.value = t("gui.status.idle")
             self.status_icon.name = ft.Icons.SCHEDULE
             self.status_icon.color = ft.Colors.ON_SURFACE_VARIANT
             self.countdown.value = "--:--:--"
             self.times.value = ""
             return
-        label, icon = STATUS_LABELS[progress.status]
-        self.status_label.value = label
+        key, icon = STATUS_KEYS[progress.status]
+        self.status_label.value = t(key)
         self.status_icon.name = icon
         self.status_icon.color = (
             ft.Colors.RED if progress.status is Status.RECORDING else ft.Colors.PRIMARY
@@ -1169,8 +1216,10 @@ class RecslotApp:
             else "--:--:--"
         )
         if progress.start_at and progress.stop_at:
-            self.times.value = (
-                f"{progress.start_at:%H:%M:%S} 開始 → {progress.stop_at:%H:%M:%S} 停止"
+            self.times.value = t(
+                "gui.status.times",
+                start=f"{progress.start_at:%H:%M:%S}",
+                stop=f"{progress.stop_at:%H:%M:%S}",
             )
 
     # --------------------------------------------------------------- closing
@@ -1182,7 +1231,7 @@ class RecslotApp:
         if self.session.running:
             # Unlike closing a terminal, closing the window stops cleanly:
             # a recording in progress gets its stop hotkey.
-            self._log("ウィンドウを閉じるため停止します")
+            self._log(t("gui.log.closing_stop"))
             self.page.update()
             self.session.stop()
             await asyncio.to_thread(self.session.wait, CLOSE_WAIT_SECONDS)
@@ -1204,7 +1253,7 @@ class RecslotApp:
 
         async def close_after(e: ft.Event[ft.FilledButton]) -> None:
             self.page.pop_dialog()
-            self._log("crop処理・resize処理が終わったら閉じます")
+            self._log(t("gui.log.close_after"))
             self.page.update()
             await asyncio.to_thread(crops.wait)
             await self.page.window.destroy()
@@ -1212,35 +1261,29 @@ class RecslotApp:
         self.page.show_dialog(
             ft.AlertDialog(
                 modal=True,
-                title=ft.Text("crop処理・resize処理の実行中です"),
-                content=ft.Text(
-                    f"処理が {crops.pending} 本残っています。\n"
-                    "今すぐ閉じると、残りは処理されず、完了の通知も送られません。"
-                    "処理中のファイルは途中で終わることがあります。"
-                ),
+                title=ft.Text(t("gui.close.title")),
+                content=ft.Text(t("gui.close.body", count=crops.pending)),
                 actions=[
-                    ft.TextButton("キャンセル", on_click=cancel),
-                    ft.TextButton("今すぐ閉じる", on_click=close_now),
-                    ft.FilledButton("終わってから閉じる", on_click=close_after),
+                    ft.TextButton(t("gui.button.cancel"), on_click=cancel),
+                    ft.TextButton(t("gui.close.now"), on_click=close_now),
+                    ft.FilledButton(t("gui.close.after"), on_click=close_after),
                 ],
             )
         )
 
 
-EVENT_LABELS = {
-    "start": "開始",
-    "complete": "完了",
-    "warn": "警告",
-    "error": "エラー",
-}
-
-
-def main(config_path: Path | None = None) -> None:
+def main(config_path: Path | None = None, language: str | None = None) -> None:
+    """Open the window; ``language`` (from ``--lang``) wins over RECSLOT_LANG and the config."""
     config_error: str | None = None
     try:
         config = load_config(config_path)
     except ConfigError as exc:
         config, config_error = Config(), str(exc)
+    try:
+        set_language(choose_language(language, os.environ, config.language))
+    except LanguageError as exc:
+        set_language(system_language())
+        config_error = f"{config_error}; {exc}" if config_error else str(exc)
 
     async def start(page: ft.Page) -> None:
         app = RecslotApp(page, config, config_error, config_path)

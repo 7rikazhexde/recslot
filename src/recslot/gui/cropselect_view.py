@@ -1,4 +1,4 @@
-"""The "crop範囲を選ぶ" dialog: drag a rectangle on a frame of the video.
+"""The crop selection dialog: drag a rectangle on a frame of the video.
 
 The geometry and the frame extraction live in recslot.cropselect; this module
 only builds the Flet controls and wires them together.
@@ -23,21 +23,14 @@ from recslot.cropselect import (
     rect_text,
 )
 from recslot.home import hide_home
+from recslot.i18n import t
 from recslot.settings import save_crop_preset
 
 DISPLAY_WIDTH = 800
 LENS = Lens(zoom=4, size=176)
 SELECTION_COLOR = ft.Colors.RED
 CROSSHAIR_COLOR = ft.Colors.YELLOW
-FIELD_LABELS = (("w", "幅 W"), ("h", "高さ H"), ("x", "左上 X"), ("y", "左上 Y"))
-HELP_TEXT = (
-    "画像の上をドラッグして範囲を選びます。"
-    "数値を直接書き換えても選べます（元の動画の座標です）。"
-    "右の拡大表示で、カーソル付近を 4 倍で確かめられます。"
-)
-BAD_NUMBERS = "範囲は 0 以上の整数で入力してください（幅と高さは 1 以上）"
-NOT_FOUND = "範囲が見つかりませんでした。ドラッグで選んでください"
-BAD_NAME = "プリセット名は英数字、- と _ で入力してください（auto は使えません）"
+FIELD_KEYS = ("w", "h", "x", "y")
 
 
 class CropSelectDialog:
@@ -132,26 +125,28 @@ class CropSelectDialog:
         self.time_text = ft.Text("0:00.000", size=12, font_family="Consolas", width=90)
         self.fields = {
             key: ft.TextField(
-                label=label,
+                label=t(f"select.field.{key}"),
                 dense=True,
                 width=96,
                 text_size=13,
                 on_blur=self._on_field,
                 on_submit=self._on_field,
             )
-            for key, label in FIELD_LABELS
+            for key in FIELD_KEYS
         }
         self.rect_text = ft.Text("", size=12, font_family="Consolas", selectable=True)
-        self.name = ft.TextField(label="プリセット名", hint_text="game", dense=True, width=180)
+        self.name = ft.TextField(
+            label=t("select.preset_name"), hint_text="game", dense=True, width=180
+        )
         self.status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.error = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
         self.detect_button = ft.OutlinedButton(
-            "自動解析",
+            t("crop.auto_label"),
             icon=ft.Icons.AUTO_FIX_HIGH,
             on_click=self._on_detect,
-            tooltip="映像が動いている範囲を解析して、選択に入れます",
+            tooltip=t("select.detect_tooltip"),
         )
-        self.save_button = ft.FilledButton("プリセットに保存", on_click=self._on_save)
+        self.save_button = ft.FilledButton(t("select.save"), on_click=self._on_save)
 
         def step(
             icon: ft.IconData, tooltip: str, seconds: float = 0, frames: int = 0
@@ -164,11 +159,11 @@ class CropSelectDialog:
 
         controls = ft.Row(
             [
-                step(ft.Icons.REPLAY_5, "5 秒戻る", seconds=-5),
-                step(ft.Icons.SKIP_PREVIOUS, "1 フレーム戻る", frames=-1),
+                step(ft.Icons.REPLAY_5, t("select.back_5s"), seconds=-5),
+                step(ft.Icons.SKIP_PREVIOUS, t("select.back_frame"), frames=-1),
                 self.slider,
-                step(ft.Icons.SKIP_NEXT, "1 フレーム進む", frames=1),
-                step(ft.Icons.FORWARD_5, "5 秒進む", seconds=5),
+                step(ft.Icons.SKIP_NEXT, t("select.next_frame"), frames=1),
+                step(ft.Icons.FORWARD_5, t("select.forward_5s"), seconds=5),
                 self.time_text,
             ],
             spacing=0,
@@ -188,7 +183,7 @@ class CropSelectDialog:
         )
         self.dialog = ft.AlertDialog(
             modal=True,
-            title=ft.Text("crop範囲を選ぶ"),
+            title=ft.Text(t("select.title")),
             content=ft.Container(
                 width=DISPLAY_WIDTH + LENS.size + 50,
                 content=ft.Column(
@@ -199,7 +194,7 @@ class CropSelectDialog:
                             color=ft.Colors.ON_SURFACE_VARIANT,
                             selectable=True,
                         ),
-                        ft.Text(HELP_TEXT, size=12),
+                        ft.Text(t("select.help"), size=12),
                         ft.Row(
                             [self.surface, side],
                             spacing=16,
@@ -215,7 +210,7 @@ class CropSelectDialog:
                 ),
             ),
             actions=[
-                ft.TextButton("閉じる", on_click=self._on_close),
+                ft.TextButton(t("gui.button.close"), on_click=self._on_close),
                 self.save_button,
             ],
         )
@@ -225,7 +220,7 @@ class CropSelectDialog:
     # ------------------------------------------------------------- loading
 
     async def _start(self) -> None:
-        self._set_status("動画を読み込んでいます…")
+        self._set_status(t("select.loading_video"))
         try:
             self.facts = await asyncio.to_thread(self.source.facts)
         except DetectError as exc:
@@ -237,7 +232,12 @@ class CropSelectDialog:
         self.stack.height = height
         self.frame.width, self.frame.height = DISPLAY_WIDTH, height
         self.slider.max = max(facts.duration - facts.frame_seconds, 0.001)
-        self.rect_text.value = f"動画 {facts.width}x{facts.height}, {facts.duration:.1f} 秒"
+        self.rect_text.value = t(
+            "select.video_facts",
+            width=facts.width,
+            height=facts.height,
+            seconds=f"{facts.duration:.1f}",
+        )
         if self.rect is not None:
             self.rect = clamp_rect(self.rect, facts.width, facts.height)
         await self._load_at(facts.duration / 2)
@@ -248,7 +248,7 @@ class CropSelectDialog:
             return
         seconds = min(max(seconds, 0.0), self.slider.max or 0.0)
         self.loading = True
-        self._set_status("フレームを読み込んでいます…")
+        self._set_status(t("select.loading_frame"))
         try:
             png = await asyncio.to_thread(self.source.frame, seconds)
         except DetectError as exc:
@@ -297,7 +297,7 @@ class CropSelectDialog:
     def _on_pan_end(self, e: ft.DragEndEvent[ft.GestureDetector]) -> None:
         self.anchor = None
         if self.rect is not None:
-            self.log(f"範囲を選択: {self.rect}")
+            self.log(f"select crop: drag {self.rect}")
 
     def _on_hover(self, e: ft.HoverEvent[ft.GestureDetector]) -> None:
         point = self._video_point(e.local_position)
@@ -317,7 +317,7 @@ class CropSelectDialog:
             self.lens_box.width = self.rect.width * LENS.zoom
             self.lens_box.height = self.rect.height * LENS.zoom
             self.lens_box.visible = True
-        self.cursor_text.value = f"カーソル X {point[0]}, Y {point[1]}"
+        self.cursor_text.value = t("select.cursor", x=point[0], y=point[1])
 
     def _on_field(self, e: ft.Event[ft.TextField]) -> None:
         if self.facts is None:
@@ -326,15 +326,15 @@ class CropSelectDialog:
         try:
             rect = parse_crop(":".join(values))
         except CropError:
-            self._show_error(BAD_NUMBERS)
+            self._show_error(t("select.bad_numbers"))
             return
         clamped = clamp_rect(rect, self.facts.width, self.facts.height)
         if clamped is None:
-            self._show_error("範囲が動画の外にあります")
+            self._show_error(t("select.outside"))
             return
         if clamped != self.rect:
             self.rect = clamped
-            self.log(f"範囲を入力: {self.rect}")
+            self.log(f"select crop: typed {self.rect}")
         self.error.visible = False
         self._show_rect()
 
@@ -355,9 +355,9 @@ class CropSelectDialog:
     # -------------------------------------------------------------- actions
 
     async def _on_detect(self, e: ft.Event[ft.OutlinedButton]) -> None:
-        self.log("button: 自動解析（範囲を選ぶ）")
+        self.log("button: select crop auto detect")
         self.detect_button.disabled = True
-        self._set_status("範囲を解析しています…")
+        self._set_status(t("select.detecting"))
         try:
             found = await asyncio.to_thread(CropDetector().detect, self.video)
         except DetectError as exc:
@@ -373,41 +373,38 @@ class CropSelectDialog:
             self.log(f"auto crop [{mark}] {attempt.method}: {found_rect}: {attempt.reason}")
         if found.rect is None:
             self._set_status("")
-            self._show_error(NOT_FOUND)
+            self._show_error(t("select.not_found"))
             return
         self.rect = found.rect
         self.error.visible = False
-        self._set_status(f"自動解析の結果（{found.method}）を入れました")
+        self._set_status(t("select.detected", method=found.method))
         self._show_rect()
 
     def _on_save(self, e: ft.Event[ft.FilledButton]) -> None:
         name = (self.name.value or "").strip()
         if self.rect is None:
-            self._show_error("先に範囲を選んでください")
+            self._show_error(t("select.no_rect"))
             return
         try:
             check_preset_name(name)
         except CropError:
-            self._show_error(BAD_NAME)
+            self._show_error(t("select.bad_name"))
             return
         if name in self.config.crop.presets and name != self.overwrite_name:
             self.overwrite_name = name
-            self._show_error(
-                f"プリセット「{name}」はすでにあります"
-                f"（{self.config.crop.presets[name]}）。もう一度押すと上書きします"
-            )
+            self._show_error(t("select.exists", name=name, rect=self.config.crop.presets[name]))
             return
         try:
             config = save_crop_preset(self.config_path, name, rect_text(self.rect))
         except (OSError, ValueError) as exc:
-            self._show_error(f"保存できませんでした: {exc}")
+            self._show_error(t("select.save_failed", error=exc))
             return
-        self.log(f"button: プリセットに保存（{name} = {self.rect}）")
+        self.log(f"button: select crop save ({name} = {self.rect})")
         self.page.pop_dialog()
         self.on_saved(config, name)
 
     def _on_close(self, e: ft.Event[ft.TextButton]) -> None:
-        self.log("button: 範囲を選ぶを閉じる")
+        self.log("button: select crop close")
         self.page.pop_dialog()
         self.page.update()
 

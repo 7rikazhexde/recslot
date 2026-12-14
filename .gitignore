@@ -9,6 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
+# pytest-testmon's record of which tests use which code
+.testmondata*
+
 # Local only: system test scripts, their results and the report written from them
 /test/sst/
 /test-report.md

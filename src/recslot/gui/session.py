@@ -34,6 +34,7 @@ from recslot.crop import (
     plan_outputs,
     preset_label,
 )
+from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
 from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, format_size
@@ -70,11 +71,11 @@ class FormValues:
         if self.start_now:
             argv.append("--now")
         else:
-            argv += ["--start", _required(self.start_time, "開始時刻")]
+            argv += ["--start", _required(self.start_time, t("gui.form.start_time"))]
         if self.use_duration:
-            argv += ["--duration", _required(self.duration, "録画時間")]
+            argv += ["--duration", _required(self.duration, t("gui.form.duration"))]
         else:
-            argv += ["--end", _required(self.end_time, "終了時刻")]
+            argv += ["--end", _required(self.end_time, t("gui.form.end_time"))]
         for flag, value in (
             ("--margin", self.margin),
             ("--hotkey", self.hotkey),
@@ -103,26 +104,26 @@ class FormValues:
 def plan_video_jobs(
     target: str, crop_preset: str, resize_width: str, config: Config
 ) -> list[CropJob]:
-    """Jobs for the "動画処理を開始" button: crop and/or resize existing videos.
+    """Jobs for the "process videos" button: crop and/or resize existing videos.
 
     A file is written next to itself (``name_crop.ext`` / ``name_resize.ext``); a
     folder's videos go to ``<folder>/cropped`` or ``<folder>/resized``. Existing
     files are never overwritten. Raises FormError on bad input.
     """
     if not target.strip():
-        raise FormError("処理する動画ファイルかフォルダを選んでください")
+        raise FormError(t("form.error.no_target"))
     width = None
     if resize_width.strip():
         try:
             width = int(resize_width.strip())
         except ValueError:
-            raise FormError("resize処理の幅は整数（px）で入力してください") from None
+            raise FormError(t("settings.error.resize_width")) from None
     if not crop_preset.strip() and width is None:
-        raise FormError("crop処理か resize処理を選んでください")
+        raise FormError(t("form.error.no_action"))
     try:
         plan, skipped = resolve_crop_plan(crop_preset.strip() or None, config, width)
         if skipped or plan is None:
-            raise FormError("crop処理のプリセットが登録されていません")
+            raise FormError(t("form.error.no_presets"))
         folder = BATCH_FOLDER if plan.cropping else RESIZE_FOLDER
         pairs = plan_outputs(
             Path(target.strip()),
@@ -143,16 +144,16 @@ def plan_video_jobs(
 
 
 def checked_crop_preset(checked: bool, preset: str) -> str:
-    """The preset for a checked "crop処理" box; "" when unchecked. Raises FormError."""
+    """The preset for a checked crop box; "" when unchecked. Raises FormError."""
     if not checked:
         return ""
     if not preset.strip():
-        raise FormError("crop処理のプリセットを選んでください")
+        raise FormError(t("form.error.no_preset"))
     return preset.strip()
 
 
 def checked_resize_width(checked: bool, width: str, config: Config) -> str:
-    """The width for a checked "resize処理" box; "" when unchecked.
+    """The width for a checked resize box; "" when unchecked.
 
     An empty field falls back to [resize] width, so a checked box never resizes
     nothing without saying so. Raises FormError if there is no width at all.
@@ -163,12 +164,12 @@ def checked_resize_width(checked: bool, width: str, config: Config) -> str:
         return width.strip()
     if config.resize.width:
         return str(config.resize.width)
-    raise FormError("resize処理の幅（px）を入力してください")
+    raise FormError(t("form.error.no_width"))
 
 
 def _required(value: str, name: str) -> str:
     if not value.strip():
-        raise FormError(f"{name}を入力してください")
+        raise FormError(t("form.error.required", name=name))
     return value.strip()
 
 
@@ -202,11 +203,6 @@ def describe_watch_dir(
 
 # Log filter levels, from the fewest lines to the most.
 LOG_LEVELS = ("warn", "info", "debug")
-LOG_LEVEL_LABELS = {
-    "warn": "警告とエラーだけ",
-    "info": "通常",
-    "debug": "詳細（GUI の操作も）",
-}
 DEFAULT_LOG_LEVEL = "info"
 _WARN_LINE = re.compile(r"^(?:\[[^\]]*\] )?(?:WARN|ERROR|VIDEO failed|VIDEO notification)\b")
 
@@ -404,10 +400,10 @@ class RunSession:
     def start(self, form: FormValues) -> None:
         """Validate the form and start the run thread. Raises FormError on bad input."""
         if self.running:
-            raise FormError("予約はすでに動いています")
+            raise FormError(t("form.error.running"))
         active = self._store.active_state(is_process_alive)
         if active is not None:
-            raise FormError(f"別の recslot が動いています（pid {active.pid}、{active.status}）")
+            raise FormError(t("form.error.other_running", pid=active.pid, status=active.status))
         try:
             args = form.to_args()
             runner = build_runner(
@@ -421,7 +417,7 @@ class RunSession:
                 crop_queue=self.crop_queue,
             )
         except SystemExit as exc:  # argparse rejected a value
-            raise FormError("入力値が正しくありません") from exc
+            raise FormError(t("form.error.invalid")) from exc
         except USER_ERRORS as exc:
             raise FormError(str(exc)) from exc
 
@@ -496,7 +492,7 @@ class RunSession:
 
 
 class _VideoBatch:
-    """Logs and notifies the videos of one "動画処理を開始" press.
+    """Logs and notifies the videos of one "process videos" press.
 
     ``report`` runs on the crop thread; the notifier is closed after the last video.
     """
@@ -519,10 +515,13 @@ class _VideoBatch:
     def notify_start(self, jobs: list[CropJob], target_name: str) -> None:
         if not jobs:
             return
-        fields = [("対象", target_name), ("本数", f"{len(jobs)} 本")]
+        fields = [
+            (t("notify.field.target"), target_name),
+            (t("notify.field.count"), t("notify.count", count=len(jobs))),
+        ]
         if jobs[0].cropping:
-            fields.append(("プリセット", preset_label(self._preset)))
-        self._notify("start", f"{_action(jobs[0])}を開始しました", tuple(fields))
+            fields.append((t("notify.field.preset"), preset_label(self._preset)))
+        self._notify("start", t("notify.crop.started", action=_action(jobs[0])), tuple(fields))
 
     def report(self, result: CropResult) -> None:
         job = result.job
@@ -533,20 +532,24 @@ class _VideoBatch:
             )
             self._notify(
                 "complete",
-                f"{action}が完了しました",
+                t("notify.crop.done", action=action),
                 (
-                    ("元のファイル", job.source.name),
-                    ("出力", f"{job.output.name} ({format_size(job.output)})"),
-                    *((("プリセット", preset_label(self._preset)),) if job.cropping else ()),
+                    (t("notify.field.source"), job.source.name),
+                    (t("notify.field.output"), f"{job.output.name} ({format_size(job.output)})"),
+                    *(
+                        ((t("notify.field.preset"), preset_label(self._preset)),)
+                        if job.cropping
+                        else ()
+                    ),
                     *result.detected_fields(),
-                    ("処理時間", f"{result.seconds:.1f} 秒"),
+                    (t("notify.field.time"), t("notify.seconds", seconds=f"{result.seconds:.1f}")),
                 ),
             )
         else:
             self._on_line(f"VIDEO failed: {job.source}: {result.error}")
             self._notify(
                 "warn",
-                f"{action}できませんでした",
+                t("notify.crop.failed", action=action),
                 description=f"{job.source.name}: {result.error}",
             )
         with self._lock:

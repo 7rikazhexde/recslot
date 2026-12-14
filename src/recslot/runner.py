@@ -12,6 +12,7 @@ from recslot.clock import Clock
 from recslot.crop import CropPlan, CropQueue, CropResult, preset_label
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey
+from recslot.i18n import t
 from recslot.log import EventLogger
 from recslot.mover import find_new_recordings, list_videos, move_new_recordings
 from recslot.notify import Notification, Notifier
@@ -172,8 +173,8 @@ class Runner:
                     self._send_stop()
             self._notify(
                 "error",
-                "recslot でエラーが発生しました",
-                (("エラー", f"{type(exc).__name__}: {exc}"),),
+                t("notify.error.title"),
+                ((t("notify.field.error"), f"{type(exc).__name__}: {exc}"),),
             )
             raise
         finally:
@@ -279,8 +280,8 @@ class Runner:
                 "a recording still seems to be in progress after the stop hotkey; "
                 "the recorder may be out of sync. Check it and stop it manually if needed "
                 "(recslot stop --force sends the stop hotkey once).",
-                "停止キーのあとも録画が続いているようです",
-                "録画ソフトの状態と食い違っている可能性があります。確認して、必要なら手動で止めてください。",
+                t("notify.still_recording.title"),
+                t("notify.still_recording.body"),
             )
         if opts.output_dir is not None:
             self._move_recordings(opts.watch_dir, opts.output_dir)
@@ -292,18 +293,18 @@ class Runner:
     def _find_recordings(self, watch_dir: Path) -> list[Path]:
         result = find_new_recordings(watch_dir, self._videos_before, self._clock)
         plan = self.options.crop
-        action = plan.action if plan is not None else "処理"
+        action = plan.action if plan is not None else t("crop.action.process")
         for path in result.pending:
             self._warn(
                 f"not processed (still being written or locked): {path}",
-                f"録画ファイルを{action}できませんでした",
-                f"書き込み中かロックされています: {path.name}",
+                t("notify.crop.pending", action=action),
+                t("notify.locked", name=path.name),
             )
         if not result.moved and not result.pending:
             self._warn(
                 f"no new recording found in {watch_dir}; nothing processed",
-                f"{action}する録画ファイルが見つかりませんでした",
-                "録画が始まっていなかった可能性があります。",
+                t("notify.crop.none", action=action),
+                t("notify.not_started"),
             )
         return [path for path, _ in result.moved]
 
@@ -322,30 +323,30 @@ class Runner:
         """Called on the crop thread when one job ends (possibly after run() returned)."""
         job = result.job
         plan = self.options.crop
-        action = plan.action if plan is not None else "処理"
+        action = plan.action if plan is not None else t("crop.action.process")
         if result.ok:
             self._log.event(
                 "CROP", f"done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)"
             )
             self._notify(
                 "complete",
-                f"{action}が完了しました",
+                t("notify.crop.done", action=action),
                 (
-                    ("元のファイル", job.source.name),
-                    ("出力", f"{job.output.name} ({format_size(job.output)})"),
+                    (t("notify.field.source"), job.source.name),
+                    (t("notify.field.output"), f"{job.output.name} ({format_size(job.output)})"),
                     *(
-                        (("プリセット", preset_label(plan.preset)),)
+                        ((t("notify.field.preset"), preset_label(plan.preset)),)
                         if plan is not None and plan.cropping
                         else ()
                     ),
                     *result.detected_fields(),
-                    ("処理時間", f"{result.seconds:.1f} 秒"),
+                    (t("notify.field.time"), t("notify.seconds", seconds=f"{result.seconds:.1f}")),
                 ),
             )
         else:
             self._warn(
                 f"{job.describe()} failed for {job.source}: {result.error}",
-                f"{action}できませんでした",
+                t("notify.crop.failed", action=action),
                 f"{job.source.name}: {result.error}",
             )
 
@@ -362,14 +363,14 @@ class Runner:
         for path in result.pending:
             self._warn(
                 f"not moved (still being written or locked): {path}",
-                "録画ファイルを移動できませんでした",
-                f"書き込み中かロックされています: {path.name}",
+                t("notify.move.pending"),
+                t("notify.locked", name=path.name),
             )
         if not result.moved and not result.pending:
             self._warn(
                 f"no new recording found in {watch_dir}; nothing moved",
-                "移動する録画ファイルが見つかりませんでした",
-                "録画が始まっていなかった可能性があります。",
+                t("notify.move.none"),
+                t("notify.not_started"),
             )
 
     def _initial_check(self) -> None:
@@ -404,7 +405,7 @@ class Runner:
             return True
         if not self._prompter.interactive:
             self._log.event("CANCEL", "stdin is not interactive and --yes was not given")
-            self._notify_already_recording("確認できないため予約を取り消しました")
+            self._notify_already_recording(t("notify.already.not_confirmed"))
             return False
         answer = self._prompter.confirm(
             "Continue? [y/N] ", self._confirm_timeout, self._store.stop_requested
@@ -422,7 +423,7 @@ class Runner:
         }[answer]
         self._log.event("CANCEL", f"reservation cancelled ({reason}); no hotkey sent")
         if answer is not Answer.ABORTED:
-            self._notify_already_recording("予約を取り消しました")
+            self._notify_already_recording(t("notify.already.cancelled"))
         return False
 
     def _cancel_waiting(self) -> Outcome:
@@ -525,39 +526,46 @@ class Runner:
     def _notify_start(self, started_at: datetime, stop_at: datetime) -> None:
         schedule = self.options.schedule
         if schedule.end_at is not None:
-            length = f"{_hms(schedule.end_at)} まで"
+            length = t("notify.until", time=_hms(schedule.end_at))
         else:
             length = format_timedelta(schedule.duration or timedelta())
-        fields = [("開始", _hms(started_at)), ("停止予定", _hms(stop_at)), ("録画時間", length)]
+        fields = [
+            (t("notify.field.start"), _hms(started_at)),
+            (t("notify.field.stop_at"), _hms(stop_at)),
+            (t("notify.field.length"), length),
+        ]
         if schedule.margin:
-            fields.append(("マージン", format_timedelta(schedule.margin)))
-        self._notify("start", "録画を開始しました", tuple(fields))
+            fields.append((t("notify.field.margin"), format_timedelta(schedule.margin)))
+        self._notify("start", t("notify.recording.started"), tuple(fields))
 
     def _notify_complete(self, outcome: "Outcome") -> None:
         if self._started_at is None:
             return
         stopped = self._stopped_at or self._clock.now()
         fields = [
-            ("開始", _hms(self._started_at)),
-            ("停止", _hms(stopped)),
-            ("録画時間", format_length(stopped - self._started_at)),
-            ("結果", OUTCOME_TEXT.get(outcome, outcome.value)),
+            (t("notify.field.start"), _hms(self._started_at)),
+            (t("notify.field.stop"), _hms(stopped)),
+            (t("notify.field.length"), format_length(stopped - self._started_at)),
+            (t("notify.field.result"), outcome_text(outcome)),
         ]
         for path in self._moved:
-            fields.append(("移動したファイル", f"{path.name} ({format_size(path)})"))
+            fields.append((t("notify.field.moved"), f"{path.name} ({format_size(path)})"))
         if self._crop_sources and self.options.crop is not None:
             count = len(self._crop_sources)
             action = self.options.crop.action
-            fields.append((action, f"{count} 本を処理中"))
-        title = "録画が完了しました" if outcome is Outcome.COMPLETED else "録画を停止しました"
+            fields.append((action, t("notify.processing", count=count)))
+        title = t(
+            "notify.recording.completed"
+            if outcome is Outcome.COMPLETED
+            else "notify.recording.stopped"
+        )
         self._notify("complete", title, tuple(fields))
 
     def _notify_already_recording(self, title: str) -> None:
         self._notify(
             "warn",
             title,
-            description="すでに録画中の可能性があり、開始キーを送ると今の録画が止まるため、"
-            "キーを送りませんでした。",
+            description=t("notify.already.body"),
         )
 
     def _update_state(self, **changes: object) -> None:
@@ -566,11 +574,17 @@ class Runner:
         self._store.write(self._state)
 
 
-OUTCOME_TEXT = {
-    Outcome.COMPLETED: "予定どおり終了",
-    Outcome.STOPPED: "途中で停止（recslot stop）",
-    Outcome.INTERRUPTED: "中断（Ctrl+C）",
+OUTCOME_KEYS = {
+    Outcome.COMPLETED: "notify.outcome.completed",
+    Outcome.STOPPED: "notify.outcome.stopped",
+    Outcome.INTERRUPTED: "notify.outcome.interrupted",
 }
+
+
+def outcome_text(outcome: Outcome) -> str:
+    """How the result of a recording is shown in the completion notification."""
+    key = OUTCOME_KEYS.get(outcome)
+    return t(key) if key else outcome.value
 
 
 def format_length(delta: timedelta) -> str:

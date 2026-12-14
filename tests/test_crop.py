@@ -325,6 +325,7 @@ def test_settings_writer_keeps_crop_presets(tmp_path: Path) -> None:
 # ----------------------------------------------------------------------- CLI
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_with_preset_and_config_width(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -339,6 +340,7 @@ def test_cli_crop_with_preset_and_config_width(
     assert "Crop:   crop=912:509:44:314, resize to width 640" in capsys.readouterr().out
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_folder_reports_failures(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -355,6 +357,7 @@ def test_cli_crop_folder_reports_failures(
     assert "could not process" in captured.err
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_folder_skips_a_video_the_crop_does_not_fit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -372,6 +375,7 @@ def test_cli_crop_folder_skips_a_video_the_crop_does_not_fit(
     assert "goes outside the 912x506 video" in captured.err
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_unknown_preset_is_a_user_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -409,6 +413,7 @@ class FakeDetector:
         return DetectedCrop(rect, "interval")
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_auto_detects_each_video(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -426,6 +431,7 @@ def test_cli_crop_auto_detects_each_video(
     assert str(cropper.last_detected) == "crop=917:516:42:311 (interval)"
 
 
+@pytest.mark.lang("en")
 def test_cli_crop_auto_failure_skips_only_that_video(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -466,6 +472,7 @@ def test_save_crop_preset_keeps_the_rest(tmp_path: Path) -> None:
     }
 
 
+@pytest.mark.lang("en")
 def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     video = touch(tmp_path / "a.mp4")
     run = FakeRun(0, 0)
@@ -483,6 +490,7 @@ def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert run.commands[1][-1] == str(tmp_path / "resized" / "a_resize.mp4")
 
 
+@pytest.mark.lang("en")
 def test_cli_resize_needs_a_width(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     video = touch(tmp_path / "a.mp4")
     assert cli.main(["--config", str(touch(tmp_path / "c.toml")), "resize", str(video)]) == (

@@ -7,6 +7,7 @@ import pytest
 
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey, parse_hotkey
+from recslot.i18n import ENV_LANGUAGE, set_language
 from recslot.log import EventLogger
 from recslot.prompt import Answer
 from recslot.runner import Runner, RunOptions
@@ -24,6 +25,22 @@ def _test_home(monkeypatch: pytest.MonkeyPatch) -> None:
     """Output hides the home folder; give tests a fixed one instead of the real one."""
     monkeypatch.setenv("USERPROFILE", TEST_HOME)
     monkeypatch.setenv("HOME", TEST_HOME)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "lang(code): display language of the test (default ja)")
+
+
+@pytest.fixture(autouse=True)
+def _language(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Japanese unless marked otherwise, whatever the machine's language is.
+
+    RECSLOT_LANG is set too, so ``main()`` and subprocesses choose the same language.
+    """
+    marker = request.node.get_closest_marker("lang")
+    language = marker.args[0] if marker else "ja"
+    monkeypatch.setenv(ENV_LANGUAGE, language)
+    set_language(language)
 
 
 class FakeClock:

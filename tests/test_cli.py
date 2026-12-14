@@ -17,6 +17,8 @@ from recslot.state import RunState, StateStore, Status
 from tests.conftest import T0, FakeClock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# The CLI output these tests check is the English text.
+pytestmark = pytest.mark.lang("en")
 
 
 def parse(*argv: str):

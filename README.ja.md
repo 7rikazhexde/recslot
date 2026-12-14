@@ -77,6 +77,8 @@ recslot は、1つにまとめた `.exe`（PyInstaller や `flet pack` で作る
 - 「停止」ボタンは、予約または録画を止めます（`recslot stop` と同じ動作）。GUI で始めた予約も、`recslot status` と `recslot stop` で確認したり止めたりできます。
 - すでに録画中の可能性があるときは、続行するかをダイアログで尋ねます。
 - 録画中にウィンドウを閉じると、停止キーを送ってから閉じます。
+- 画面は日本語か英語で表示します（[表示言語](#表示言語)を参照）。
+  `recslot --lang en gui` のように指定すると英語で開きます。
 
 ## 🚀 使い方
 
@@ -339,6 +341,7 @@ stop_hotkey = "alt+f9"
 watch_dir = "%USERPROFILE%\\Videos"   # NVIDIA App の設定を読めない場合だけ使う
 lead = 10
 margin = "1s"         # 秒数（例：1.5）でも指定できる
+language = "ja"       # 表示言語："ja" か "en"
 ```
 
 `watch_dir` には `%USERPROFILE%` のような環境変数を書けます。
@@ -351,6 +354,20 @@ Linux の `~` と同じ考え方です。
 たとえば `ctrl+shift+f9` のように書きます。
 
 状態ファイルと停止の依頼ファイルは `%LOCALAPPDATA%\recslot\` に置かれます。
+
+### 表示言語
+
+GUI、Discord の通知、コマンドラインのメッセージは、日本語（`ja`）か英語（`en`）で表示します。
+両方の言語がインストールされ、recslot を起動するたびに次の順で言語を決めます。
+
+1. **コマンドライン**：`--lang ja` か `--lang en`（例：`recslot --lang en gui`）
+2. **環境変数**：`RECSLOT_LANG`
+3. **設定ファイル**：`config.toml` の `language`（GUI の設定画面でも変えられます）
+4. **Windows の表示言語**：日本語なら `ja`、それ以外なら `en`
+
+GUI の設定画面で変えた言語は、GUI を開き直すと反映されます。
+ログの行（`CONFIG`、`VIDEO`、`CROP` など）と、値の確認で出るエラーメッセージの多くは、どちらの言語でも英語のままです。
+どこで出したログでも同じように読めるようにするためです。
 
 ### GUI で設定を編集する
 
@@ -444,6 +461,10 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 ```
+
+編集中は `uv run pytest --testmon` を使うと、前回の `--testmon` 以降の変更に関係するテストだけを実行します（[pytest-testmon](https://testmon.org/)。初回はすべて実行します）。
+追跡するのは Python のコードだけです。
+コミットの前と、メッセージファイル（`src/recslot/locales/*.toml`）やサブプロセスで動く end-to-end テストだけが通るコードを変えたあとは、`uv run pytest` ですべて実行してください。
 
 コミットの前には [pre-commit](https://pre-commit.com/) が ruff と markdownlint を実行します。
 

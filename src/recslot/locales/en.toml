@@ -1,0 +1,413 @@
+# English messages, also the fallback for a key missing in another language.
+# Keys must match ja.toml (tests/test_i18n.py checks this).
+# "{name}" is filled in by recslot.i18n.t(); write "{{" and "}}" for literal braces.
+
+[crop]
+auto_label = "Auto detect"
+
+[crop.action]
+crop = "Crop"
+resize = "Resize"
+crop_resize = "Crop and resize"
+process = "Processing"
+
+[gui]
+subtitle = "Recording scheduler"
+theme_tooltip = "Switch light/dark"
+pick_folder = "Choose a folder"
+pick_video = "Choose a video file"
+empty = "(empty)"
+not_set = "Not set"
+
+[gui.source]
+nvidia = "From NVIDIA App"
+config = "config.toml"
+manual = "Set by hand"
+
+[gui.status]
+idle = "Not waiting"
+waiting = "Until start"
+recording = "Until stop"
+stopping = "Stopping"
+times = "Start {start} → stop {stop}"
+
+[gui.outcome]
+completed = "Recording finished"
+stopped = "Stopped"
+cancelled = "Cancelled"
+interrupted = "Interrupted"
+
+[gui.form]
+start = "Start"
+stop = "Stop"
+start_now = "Now"
+start_at_time = "At a time"
+start_time = "Start time"
+duration = "Duration"
+end_time = "End time"
+margin = "Margin (s)"
+hotkey = "Hotkey"
+stop_hotkey = "Stop hotkey"
+stop_hotkey_hint = "Same as start"
+recording_folder = "Recording folder"
+watch_dir = "Set the folder by hand (optional)"
+watch_dir_hint = "Automatic if empty"
+output_dir = "Move to (--output, optional)"
+output_dir_hint = "Not moved if empty"
+assume_yes = "Start without asking even if recording (--yes)"
+dry_run = "Try without sending keys (--dry-run)"
+
+[gui.watch_dir]
+unknown = "Unknown (manual recording detection and --output are not available)"
+
+[gui.crop]
+section = "Crop and resize (after recording and with \"Process videos\")"
+crop = "Crop"
+preset = "Preset"
+width = "Width (px)"
+resize = "Resize"
+select = "Select area"
+video_target = "Videos to process (file or folder)"
+video_target_hint = "Recorded mp4 / mov"
+video_target_tooltip = "For a folder, all videos directly in it are processed (written to cropped / resized)"
+process = "Process videos"
+process_tooltip = "Runs the checked crop and resize on the chosen videos (independent of the reservation)"
+crop_hint = "Crops the chosen preset's area in the background (name_crop.mp4, or name_crop_resize.mp4 with resize). Register presets under \"Crop and resize\" in the settings"
+auto_hint = "Detects the moving area of each video and crops it. Assumes a recording with a single video window on screen. Use a preset if the area is not what you want"
+select_hint = "Pick the area by dragging over a video frame and save it as a preset (uses the file in \"Videos to process\" below; asks for a file if it is empty)"
+resize_hint = 'Shrinks to this width, keeping the aspect ratio (in one pass with crop, or resized\name_resize.mp4 alone)'
+
+[gui.notify]
+checkbox = "Notify Discord"
+not_set = "Notify Discord (not set)"
+test = "Send a test"
+test_hint = "Right-click to send a test notification"
+hint = "Set the RECSLOT_DISCORD_WEBHOOK_URL environment variable or [notify.discord] in config.toml"
+
+[gui.button]
+start = "Start reservation"
+stop = "Stop"
+cancel = "Cancel"
+save = "Save"
+close = "Close"
+yes = "Yes"
+no = "No"
+
+[gui.log]
+title = "Log"
+copy = "Copy all"
+copy_tooltip = "Copy the whole log to the clipboard"
+clear = "Clear"
+clear_tooltip = "Clear the log view (the recording is not affected)"
+filter_tooltip = "What the log shows (hidden lines are kept and come back when you switch)"
+copied = "Copied {count} log lines"
+config_unreadable = "Could not read config.toml: {error}"
+settings_saved = "Settings saved: {path}"
+language_restart = "The new display language applies when the GUI is opened again"
+preset_saved = "Preset \"{name}\" saved: {path}"
+test_failed = "Could not send the test notification: {error}"
+test_sent = "Test notification sent ({url})"
+videos_queued = "Accepted {count} video(s) for processing (one at a time)"
+folder_missing = "Folder not found: {path}"
+explorer_failed = "Could not open Explorer: {error}"
+error = "Error: {error}"
+closing_stop = "Stopping because the window is closing"
+close_after = "Closing when crop and resize are done"
+
+[gui.log_level]
+warn = "Warnings and errors"
+info = "Normal"
+debug = "Detailed (with GUI actions)"
+
+[gui.event]
+start = "Start"
+complete = "Complete"
+warn = "Warning"
+error = "Error"
+
+[gui.settings]
+title = "Settings"
+file = "File: {path}"
+blank_default = "Empty fields use the default."
+display = "Display"
+language = "Display language"
+language_auto = "Automatic (Windows display language)"
+language_hint = "Applies when the GUI is opened again. --lang and the RECSLOT_LANG environment variable take precedence"
+recording = "Recording"
+hotkey = "Start hotkey"
+stop_hotkey_hint = "Same as the start hotkey"
+watch_dir_hint = "From NVIDIA App if empty"
+lead = "Pre-check (s)"
+margin = "Margin"
+discord = "Discord notifications"
+username = "Display name"
+mention = "Mention (optional)"
+mention_hint = "<@user ID>"
+new_url = "New webhook URL"
+new_url_hint = "Only to change it"
+remove_env = "Remove the {name} environment variable"
+url_env = "Environment variable: {url}"
+url_file = "config.toml: {url} (the environment variable wins)"
+events = "Events to notify"
+crop = "Crop and resize"
+crop_help = "Register crop areas as presets. An area is in the original video's coordinates: width:height:left X:top Y. The width is the default for resize."
+resize_width = "Resize width (px)"
+resize_width_hint = "No resize if empty"
+preset_name = "Name"
+preset_rect = "Area W:H:X:Y"
+delete = "Delete"
+add_preset = "Add preset"
+unreadable = "Cannot save because the current settings file cannot be read: {error}"
+
+[gui.test]
+title = "Test notification"
+confirm = "This sends to {url}.\nSend it?"
+
+[gui.dialog]
+output = "Move to"
+video = "Video to process"
+video_folder = "Folder of videos to process"
+select_video = "Video to select the area in"
+
+[gui.confirm]
+title = "A recording may already be running"
+body = "Sending the start hotkey now may stop the current recording.\nContinue? (cancelled automatically in {seconds} s)\n\n{message}"
+cancel = "Cancel"
+go = "Continue"
+
+[gui.close]
+title = "Crop and resize are running"
+body = "{count} video(s) left to process.\nIf you close now, the rest are not processed and no completion notification is sent. The file in progress may be left incomplete."
+now = "Close now"
+after = "Close when done"
+
+[select]
+title = "Select the crop area"
+help = "Drag over the image to select the area. You can also edit the numbers (in the original video's coordinates). The magnifier on the right shows the area around the cursor at 4x."
+preset_name = "Preset name"
+detect_tooltip = "Detect the moving area and put it in the selection"
+save = "Save as preset"
+back_5s = "Back 5 s"
+back_frame = "Back 1 frame"
+next_frame = "Forward 1 frame"
+forward_5s = "Forward 5 s"
+loading_video = "Loading the video…"
+loading_frame = "Loading the frame…"
+video_facts = "Video {width}x{height}, {seconds} s"
+cursor = "Cursor X {x}, Y {y}"
+bad_numbers = "Enter whole numbers of 0 or more (width and height 1 or more)"
+outside = "The area is outside the video"
+detecting = "Detecting the area…"
+not_found = "No area was found. Select it by dragging"
+detected = "Put in the detected area ({method})"
+no_rect = "Select an area first"
+bad_name = "Use letters, digits, - and _ for the preset name (auto is reserved)"
+exists = "Preset \"{name}\" already exists ({rect}). Press again to overwrite it"
+save_failed = "Could not save: {error}"
+
+[select.field]
+w = "Width W"
+h = "Height H"
+x = "Left X"
+y = "Top Y"
+
+[form.error]
+required = "Enter the {name}"
+no_target = "Choose a video file or folder to process"
+no_action = "Choose crop or resize"
+no_presets = "No crop presets are registered"
+no_preset = "Choose a crop preset"
+no_width = "Enter the resize width (px)"
+running = "The reservation is already running"
+other_running = "Another recslot is running (pid {pid}, {status})"
+invalid = "Some values are not valid"
+
+[settings]
+env_set = "Set the {name} environment variable ({url})"
+env_removed = "Removed the {name} environment variable"
+
+[settings.error]
+resize_width = "Enter the resize width as a whole number (px)"
+preset_incomplete = "Enter both the name and the area (W:H:X:Y) of a preset"
+preset_duplicate = "The preset name \"{name}\" is used twice"
+lead = "Enter the pre-check as a whole number of seconds, 0 or more"
+
+[notify]
+seconds = "{seconds} s"
+count = "{count}"
+processing = "{count} in progress"
+until = "until {time}"
+locked = "Still being written or locked: {name}"
+not_started = "The recording may not have started."
+
+[notify.field]
+start = "Start"
+stop = "Stop"
+stop_at = "Stops at"
+length = "Length"
+margin = "Margin"
+result = "Result"
+moved = "Moved file"
+source = "Source"
+output = "Output"
+preset = "Preset"
+range = "Area"
+time = "Time"
+target = "Target"
+count = "Videos"
+error = "Error"
+sender = "Sent from"
+destination = "Destination"
+events = "Events"
+
+[notify.recording]
+started = "Recording started"
+completed = "Recording completed"
+stopped = "Recording stopped"
+
+[notify.outcome]
+completed = "Finished as scheduled"
+stopped = "Stopped early (recslot stop)"
+interrupted = "Interrupted (Ctrl+C)"
+
+[notify.crop]
+started = "{action} started"
+done = "{action} completed"
+failed = "{action} failed"
+pending = "{action}: a recording could not be processed"
+none = "{action}: no recording found"
+
+[notify.move]
+pending = "A recording could not be moved"
+none = "No recording found to move"
+
+[notify.already]
+cancelled = "Reservation cancelled"
+not_confirmed = "Reservation cancelled (could not ask for confirmation)"
+body = "A recording may already be running, and the start hotkey would stop it, so no key was sent."
+
+[notify.error]
+title = "recslot ran into an error"
+
+[notify.still_recording]
+title = "The recording seems to continue after the stop hotkey"
+body = "The recorder may be out of sync. Check it and stop it by hand if needed."
+
+[notify.test]
+title = "recslot test notification"
+body = "If you see this, Discord notifications are set up correctly."
+
+[cli]
+description = "Schedule screen recordings by sending start/stop hotkeys at given times."
+no_run = "No recslot run is active."
+warning = "Warning: {error}"
+crop_waiting = "Cropping {count} recording(s) in the background; press Ctrl+C to quit without waiting."
+finished = "Finished: {done} done, {failed} failed"
+
+[cli.error]
+prefix = "error: {error}"
+lead = "--lead must not be negative"
+output_needs_watch_dir = "--output needs the folder the recorder saves to; it could not be read from NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
+crop_needs_watch_dir = "--crop and --resize-width need the folder the recorder saves to; it could not be read from NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
+resize_width = "--resize-width must be 2 or more"
+unknown_preset = "unknown crop preset {preset} (presets: {known})"
+no_webhook = "error: no Discord webhook URL; set RECSLOT_DISCORD_WEBHOOK_URL or webhook_url under [notify.discord] in config.toml"
+no_width = "give the width with -w (or set width under [resize] in config.toml)"
+not_a_file = "not a file: {path}"
+no_rect = "error: no crop rectangle found; use a preset or choose it by hand"
+not_processed = "error: could not process {path}"
+
+[cli.stop]
+use_force = "Use --force to send the stop hotkey anyway."
+sent = "Stop hotkey sent ({hotkey})."
+requested = "Stop requested (PID {pid}, status {status}). Waiting for it to finish..."
+cancelled = "Reservation cancelled before recording; no hotkey was sent."
+stopped = "Recording stopped; stop hotkey sent ({hotkey})."
+timeout = "recslot (PID {pid}) did not finish within {seconds} seconds. It may still be busy; check with `recslot status`."
+
+[cli.status]
+stale = "(A stale state file from PID {pid} exists; the next run will remove it.)"
+recording = "Recording (estimated from {path}, {source}): {state}"
+notifications = "Notifications: {value}"
+notify_off = "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config.toml)"
+
+[cli.state]
+status = "Status:     {value}"
+pid = "PID:        {value}"
+start_at = "Start at:   {value}"
+started = "Started:    {value}"
+stop_at = "Stop at:    {value}"
+remaining = "Remaining:  {value}"
+hotkey = "Hotkey:     {value} (stop: {stop})"
+starts_in = "starts in {time}"
+stops_in = "stops in {time}"
+
+[cli.notify]
+sent = "Sent a test notification to {url}"
+
+[cli.crop]
+plan = "Crop:   {rect}{resize}"
+auto = "auto (detected in each video)"
+and_resize = ", resize to width {width}"
+
+[cli.resize]
+plan = "Resize: to width {width}"
+
+[cli.detect]
+input = "Detect: {path}"
+video = "Video:  {width}x{height}, {seconds} s"
+result = "Result: {rect} (method: {method})"
+preview = "Preview: {path}"
+preview_failed = "warning: could not write the preview {path}"
+saved = "Saved preset {name} to {path}"
+
+[cli.help]
+config = 'config file (default: %%APPDATA%%\recslot\config.toml)'
+lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the Windows display language)"
+run = "schedule a recording and wait for it"
+start = "start time (local time)"
+now = "start recording immediately"
+end = "stop time (taken as next day if not after start)"
+duration = "recording length: 90m, 1h30m, 45s"
+hotkey = "hotkey for start/stop (default: {default})"
+stop_hotkey = "hotkey for stop (default: same as --hotkey)"
+watch_dir = "folder the recorder saves to (default: NVIDIA App gallery location, then watch_dir in config.toml)"
+output = "move the finished recording from the recorder's folder to DIR"
+yes = "continue without asking if already recording"
+dry_run = "log instead of sending hotkeys"
+lead = "countdown length (default: {default})"
+margin = "send the start key this much earlier and the stop key this much later (seconds such as 2 or 1.5, or a duration such as 2s; default 0)"
+log_file = "also append log to a file"
+no_notify = "do not send Discord notifications for this run"
+run_crop = "after recording, crop the new recordings with this preset from [crop.presets] in config.toml (in the background; with no presets registered, no crop is done), or 'auto' to detect the rectangle in each recording (see detect-crop)"
+run_resize_width = "after recording, resize the new recordings to this width, keeping the aspect ratio (alone or together with --crop, in one pass)"
+stop = "stop the running reservation or recording"
+force = "send the stop hotkey directly if no recslot run is active"
+gui = "open the GUI (needs the optional 'gui' dependencies)"
+notify = "Discord notifications"
+notify_test = "send a test notification to the configured webhook"
+crop = "crop videos with ffmpeg on an NVIDIA GPU"
+crop_description = "Crop videos with ffmpeg. By default decoding, cropping and encoding all run on the GPU (NVDEC/NVENC); if that is not possible the legacy method (CPU crop) is used. Add -w to resize in the same pass."
+input = "a video, or a folder (its mp4/mov files, not subfolders)"
+crop_rect = "crop rectangle such as 912:509:44:314 (or crop=W:H:X:Y), a preset name from [crop.presets] in config.toml, or 'auto' to detect it in each video (see detect-crop)"
+crop_resize_width = "also resize to this width in the same pass, keeping the aspect ratio"
+resize = "resize videos with ffmpeg on an NVIDIA GPU"
+resize_description = "Resize videos to a width, keeping the aspect ratio, with ffmpeg on the GPU (NVDEC/NVENC); if that is not possible the legacy method (CPU scale) is used."
+resize_width = "width to resize to (default: width in [resize] in config.toml)"
+detect = "find the crop rectangle of a recording (the area that changes)"
+detect_description = "Find the area of the screen that changes, assuming one video window on an otherwise still screen. Methods are tried in order: 'frames' (three frames far apart), 'interval' (nearby frames across an interval) and 'motion' (motion vectors). The result may not be the area you want; check the preview image."
+detect_input = "a video"
+detect_method = "use only this method (repeat for several; default: all, in order)"
+detect_start = "interval start"
+detect_end = "interval end"
+preview = "write a frame with the rectangle drawn on it (default: NAME_detect.png next to the video)"
+no_preview = "do not write the preview"
+save_masks = "also write what each method saw as changed (white), as NAME_mask_METHOD.png"
+save_preset = "save the result as a crop preset in config.toml"
+status = "show the running reservation"
+status_watch_dir = "recording output folder to inspect"
+encode_output = "output file (for a file input) or folder (for a folder input; default <folder>/{folder})"
+crf = "NVENC quality (default: {default})"
+nvenc_preset = "NVENC preset (default: {default})"
+encode_method = "auto: GPU, falling back to legacy (default); gpu: GPU only; legacy: CPU filters"
+overwrite = "overwrite existing output files"

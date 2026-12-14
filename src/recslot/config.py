@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
+from recslot.i18n import LanguageError, check_language
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
 
@@ -44,6 +45,7 @@ class Config:
     discord: DiscordConfig | None = None
     crop: CropConfig = field(default_factory=CropConfig)
     resize: ResizeConfig = field(default_factory=ResizeConfig)
+    language: str | None = None
 
 
 def default_config_path() -> Path:
@@ -68,7 +70,17 @@ def load_config(path: Path | None = None) -> Config:
 
 
 def parse_config(data: dict[str, object], source: str = "config") -> Config:
-    known = {"hotkey", "stop_hotkey", "watch_dir", "lead", "margin", "notify", "crop", "resize"}
+    known = {
+        "hotkey",
+        "stop_hotkey",
+        "watch_dir",
+        "lead",
+        "margin",
+        "notify",
+        "crop",
+        "resize",
+        "language",
+    }
     unknown = sorted(set(data) - known)
     if unknown:
         raise ConfigError(f"{source}: unknown key(s): {', '.join(unknown)}")
@@ -85,6 +97,12 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         raise ConfigError(f"{source}: lead must be a non-negative integer")
 
     watch_dir = string_value("watch_dir")
+    language = string_value("language")
+    if language is not None:
+        try:
+            language = check_language(language, f"{source}: language")
+        except LanguageError as exc:
+            raise ConfigError(str(exc)) from None
     return Config(
         hotkey=string_value("hotkey"),
         stop_hotkey=string_value("stop_hotkey"),
@@ -95,6 +113,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         discord=_parse_notify(data.get("notify"), source),
         crop=_parse_crop(data.get("crop"), source),
         resize=_parse_resize(data.get("resize"), data.get("crop"), source),
+        language=language,
     )
 
 

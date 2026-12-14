@@ -45,6 +45,15 @@ from recslot.cropdetect import CropDetector, DetectError
 from recslot.detect import Detection, detect_recording
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
+from recslot.i18n import (
+    LANGUAGES,
+    LanguageError,
+    choose_language,
+    peek_language,
+    set_language,
+    system_language,
+    t,
+)
 from recslot.log import EventLogger
 from recslot.notify import (
     DiscordNotifier,
@@ -89,170 +98,87 @@ class UsageError(ValueError):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="recslot",
-        description="Schedule screen recordings by sending start/stop hotkeys at given times.",
-    )
+    parser = argparse.ArgumentParser(prog="recslot", description=t("cli.description"))
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument(
-        "--config", type=Path, help="config file (default: %%APPDATA%%\\recslot\\config.toml)"
-    )
+    parser.add_argument("--config", type=Path, help=t("cli.help.config"))
+    parser.add_argument("--lang", choices=LANGUAGES, help=t("cli.help.lang"))
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
-    run = sub.add_parser("run", help="schedule a recording and wait for it")
+    run = sub.add_parser("run", help=t("cli.help.run"))
     start = run.add_mutually_exclusive_group(required=True)
-    start.add_argument("--start", metavar="HH:MM[:SS]", help="start time (local time)")
-    start.add_argument("--now", action="store_true", help="start recording immediately")
+    start.add_argument("--start", metavar="HH:MM[:SS]", help=t("cli.help.start"))
+    start.add_argument("--now", action="store_true", help=t("cli.help.now"))
     stop = run.add_mutually_exclusive_group(required=True)
-    stop.add_argument(
-        "--end", metavar="HH:MM[:SS]", help="stop time (taken as next day if not after start)"
-    )
-    stop.add_argument("--duration", metavar="DURATION", help="recording length: 90m, 1h30m, 45s")
-    run.add_argument("--hotkey", help=f"hotkey for start/stop (default: {DEFAULT_HOTKEY})")
-    run.add_argument("--stop-hotkey", help="hotkey for stop (default: same as --hotkey)")
+    stop.add_argument("--end", metavar="HH:MM[:SS]", help=t("cli.help.end"))
+    stop.add_argument("--duration", metavar="DURATION", help=t("cli.help.duration"))
+    run.add_argument("--hotkey", help=t("cli.help.hotkey", default=DEFAULT_HOTKEY))
+    run.add_argument("--stop-hotkey", help=t("cli.help.stop_hotkey"))
+    run.add_argument("--watch-dir", type=Path, metavar="PATH", help=t("cli.help.watch_dir"))
+    run.add_argument("--output", type=Path, metavar="DIR", help=t("cli.help.output"))
+    run.add_argument("--yes", action="store_true", help=t("cli.help.yes"))
+    run.add_argument("--dry-run", action="store_true", help=t("cli.help.dry_run"))
     run.add_argument(
-        "--watch-dir",
-        type=Path,
-        metavar="PATH",
-        help="folder the recorder saves to (default: NVIDIA App gallery location, "
-        "then watch_dir in config.toml)",
+        "--lead", type=int, metavar="SECONDS", help=t("cli.help.lead", default=DEFAULT_LEAD)
     )
+    run.add_argument("--margin", metavar="DURATION", help=t("cli.help.margin"))
+    run.add_argument("--log-file", type=Path, metavar="PATH", help=t("cli.help.log_file"))
+    run.add_argument("--no-notify", action="store_true", help=t("cli.help.no_notify"))
+    run.add_argument("--crop", metavar="PRESET|auto", help=t("cli.help.run_crop"))
     run.add_argument(
-        "--output",
-        type=Path,
-        metavar="DIR",
-        help="move the finished recording from the recorder's folder to DIR",
-    )
-    run.add_argument(
-        "--yes", action="store_true", help="continue without asking if already recording"
-    )
-    run.add_argument("--dry-run", action="store_true", help="log instead of sending hotkeys")
-    run.add_argument(
-        "--lead", type=int, metavar="SECONDS", help=f"countdown length (default: {DEFAULT_LEAD})"
-    )
-    run.add_argument(
-        "--margin",
-        metavar="DURATION",
-        help="send the start key this much earlier and the stop key this much later "
-        "(seconds such as 2 or 1.5, or a duration such as 2s; default 0)",
-    )
-    run.add_argument("--log-file", type=Path, metavar="PATH", help="also append log to a file")
-    run.add_argument(
-        "--no-notify", action="store_true", help="do not send Discord notifications for this run"
-    )
-    run.add_argument(
-        "--crop",
-        metavar="PRESET|auto",
-        help="after recording, crop the new recordings with this preset from [crop.presets] "
-        "in config.toml (in the background; with no presets registered, no crop is done), "
-        "or 'auto' to detect the rectangle in each recording (see detect-crop)",
-    )
-    run.add_argument(
-        "--resize-width",
-        type=int,
-        metavar="PIXELS",
-        help="after recording, resize the new recordings to this width, keeping the aspect "
-        "ratio (alone or together with --crop, in one pass)",
+        "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.run_resize_width")
     )
 
-    stop_cmd = sub.add_parser("stop", help="stop the running reservation or recording")
-    stop_cmd.add_argument(
-        "--force",
-        action="store_true",
-        help="send the stop hotkey directly if no recslot run is active",
-    )
+    stop_cmd = sub.add_parser("stop", help=t("cli.help.stop"))
+    stop_cmd.add_argument("--force", action="store_true", help=t("cli.help.force"))
 
-    sub.add_parser("gui", help="open the GUI (needs the optional 'gui' dependencies)")
+    sub.add_parser("gui", help=t("cli.help.gui"))
 
-    notify = sub.add_parser("notify", help="Discord notifications")
+    notify = sub.add_parser("notify", help=t("cli.help.notify"))
     notify_sub = notify.add_subparsers(dest="notify_command", required=True, metavar="ACTION")
-    notify_sub.add_parser("test", help="send a test notification to the configured webhook")
+    notify_sub.add_parser("test", help=t("cli.help.notify_test"))
 
     crop = sub.add_parser(
-        "crop",
-        help="crop videos with ffmpeg on an NVIDIA GPU",
-        description="Crop videos with ffmpeg. By default decoding, cropping and encoding all "
-        "run on the GPU (NVDEC/NVENC); if that is not possible the legacy method (CPU crop) "
-        "is used. Add -w to resize in the same pass.",
+        "crop", help=t("cli.help.crop"), description=t("cli.help.crop_description")
     )
-    crop.add_argument(
-        "input", type=Path, help="a video, or a folder (its mp4/mov files, not subfolders)"
-    )
+    crop.add_argument("input", type=Path, help=t("cli.help.input"))
     crop.add_argument(
         "-c",
         "--crop",
         required=True,
         metavar="W:H:X:Y|PRESET|auto",
-        help="crop rectangle such as 912:509:44:314 (or crop=W:H:X:Y), a preset name "
-        "from [crop.presets] in config.toml, or 'auto' to detect it in each video "
-        "(see detect-crop)",
+        help=t("cli.help.crop_rect"),
     )
     crop.add_argument(
-        "-w",
-        "--resize-width",
-        type=int,
-        metavar="PIXELS",
-        help="also resize to this width in the same pass, keeping the aspect ratio",
+        "-w", "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.crop_resize_width")
     )
     _add_encode_arguments(crop, BATCH_FOLDER)
 
     resize = sub.add_parser(
-        "resize",
-        help="resize videos with ffmpeg on an NVIDIA GPU",
-        description="Resize videos to a width, keeping the aspect ratio, with ffmpeg on the "
-        "GPU (NVDEC/NVENC); if that is not possible the legacy method (CPU scale) is used.",
+        "resize", help=t("cli.help.resize"), description=t("cli.help.resize_description")
     )
+    resize.add_argument("input", type=Path, help=t("cli.help.input"))
     resize.add_argument(
-        "input", type=Path, help="a video, or a folder (its mp4/mov files, not subfolders)"
-    )
-    resize.add_argument(
-        "-w",
-        "--resize-width",
-        type=int,
-        metavar="PIXELS",
-        help="width to resize to (default: width in [resize] in config.toml)",
+        "-w", "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.resize_width")
     )
     _add_encode_arguments(resize, RESIZE_FOLDER)
 
     detect = sub.add_parser(
-        "detect-crop",
-        help="find the crop rectangle of a recording (the area that changes)",
-        description="Find the area of the screen that changes, assuming one video window on "
-        "an otherwise still screen. Methods are tried in order: 'frames' (three frames far "
-        "apart), 'interval' (nearby frames across an interval) and 'motion' (motion vectors). "
-        "The result may not be the area you want; check the preview image.",
+        "detect-crop", help=t("cli.help.detect"), description=t("cli.help.detect_description")
     )
-    detect.add_argument("input", type=Path, help="a video")
+    detect.add_argument("input", type=Path, help=t("cli.help.detect_input"))
     detect.add_argument(
-        "--method",
-        action="append",
-        choices=DETECT_METHODS,
-        help="use only this method (repeat for several; default: all, in order)",
+        "--method", action="append", choices=DETECT_METHODS, help=t("cli.help.detect_method")
     )
-    detect.add_argument("--start", type=float, metavar="SECONDS", help="interval start")
-    detect.add_argument("--end", type=float, metavar="SECONDS", help="interval end")
-    detect.add_argument(
-        "--preview",
-        type=Path,
-        metavar="PNG",
-        help="write a frame with the rectangle drawn on it (default: NAME_detect.png "
-        "next to the video)",
-    )
-    detect.add_argument("--no-preview", action="store_true", help="do not write the preview")
-    detect.add_argument(
-        "--save-masks",
-        action="store_true",
-        help="also write what each method saw as changed (white), as NAME_mask_METHOD.png",
-    )
-    detect.add_argument(
-        "--save-preset",
-        metavar="NAME",
-        help="save the result as a crop preset in config.toml",
-    )
+    detect.add_argument("--start", type=float, metavar="SECONDS", help=t("cli.help.detect_start"))
+    detect.add_argument("--end", type=float, metavar="SECONDS", help=t("cli.help.detect_end"))
+    detect.add_argument("--preview", type=Path, metavar="PNG", help=t("cli.help.preview"))
+    detect.add_argument("--no-preview", action="store_true", help=t("cli.help.no_preview"))
+    detect.add_argument("--save-masks", action="store_true", help=t("cli.help.save_masks"))
+    detect.add_argument("--save-preset", metavar="NAME", help=t("cli.help.save_preset"))
 
-    status = sub.add_parser("status", help="show the running reservation")
+    status = sub.add_parser("status", help=t("cli.help.status"))
     status.add_argument(
-        "--watch-dir", type=Path, metavar="PATH", help="recording output folder to inspect"
+        "--watch-dir", type=Path, metavar="PATH", help=t("cli.help.status_watch_dir")
     )
     return parser
 
@@ -263,27 +189,21 @@ def _add_encode_arguments(parser: argparse.ArgumentParser, folder: str) -> None:
         "--output",
         type=Path,
         metavar="PATH",
-        help=f"output file (for a file input) or folder (for a folder input; "
-        f"default <folder>/{folder})",
+        help=t("cli.help.encode_output", folder=folder),
     )
     parser.add_argument(
-        "--crf", type=int, default=DEFAULT_CRF, help=f"NVENC quality (default: {DEFAULT_CRF})"
+        "--crf", type=int, default=DEFAULT_CRF, help=t("cli.help.crf", default=DEFAULT_CRF)
     )
     parser.add_argument(
         "--nvenc-preset",
         default=DEFAULT_NVENC_PRESET,
         metavar="p1-p7",
-        help=f"NVENC preset (default: {DEFAULT_NVENC_PRESET})",
+        help=t("cli.help.nvenc_preset", default=DEFAULT_NVENC_PRESET),
     )
     parser.add_argument(
-        "--method",
-        choices=METHODS,
-        default="auto",
-        help="auto: GPU, falling back to legacy (default); gpu: GPU only; legacy: CPU filters",
+        "--method", choices=METHODS, default="auto", help=t("cli.help.encode_method")
     )
-    parser.add_argument(
-        "-y", "--overwrite", action="store_true", help="overwrite existing output files"
-    )
+    parser.add_argument("-y", "--overwrite", action="store_true", help=t("cli.help.overwrite"))
 
 
 # --------------------------------------------------------------------- helpers
@@ -337,6 +257,7 @@ USER_ERRORS = (
     StateError,
     UnsupportedPlatformError,
     UsageError,
+    LanguageError,
 )
 
 
@@ -374,23 +295,16 @@ def build_runner(
     lead = args.lead if args.lead is not None else config.lead
     lead = DEFAULT_LEAD if lead is None else lead
     if lead < 0:
-        raise UsageError("--lead must not be negative")
+        raise UsageError(t("cli.error.lead"))
     watch_dir, watch_dir_source = resolve_watch_dir(
         args.watch_dir, config, gallery_reader or nvidia.read_gallery_dir
     )
     if args.output is not None and watch_dir is None:
-        raise UsageError(
-            "--output needs the folder the recorder saves to; it could not be read from "
-            "NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
-        )
+        raise UsageError(t("cli.error.output_needs_watch_dir"))
 
     crop_plan, crop_skipped = resolve_crop_plan(args.crop, config, args.resize_width)
     if crop_plan is not None and watch_dir is None:
-        raise UsageError(
-            "--crop and --resize-width need the folder the recorder saves to; it could not be "
-            "read from "
-            "NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
-        )
+        raise UsageError(t("cli.error.crop_needs_watch_dir"))
 
     logger = EventLogger(clock, stdout, args.log_file)
     settings = (
@@ -451,7 +365,7 @@ def resolve_crop_plan(
     recording, and a resize if asked for, still run).
     """
     if width is not None and width < 2:
-        raise UsageError("--resize-width must be 2 or more")
+        raise UsageError(t("cli.error.resize_width"))
     rect = None
     skipped = ""
     if preset == AUTO_CROP:
@@ -466,7 +380,7 @@ def resolve_crop_plan(
             preset = ""
         elif preset not in presets:
             known = ", ".join(sorted(presets))
-            raise UsageError(f"unknown crop preset {preset!r} (presets: {known})")
+            raise UsageError(t("cli.error.unknown_preset", preset=repr(preset), known=known))
         else:
             rect = presets[preset]
     if rect is None and not width:
@@ -491,17 +405,13 @@ def cmd_run(
     try:
         outcome = runner.run()
     except AlreadyRunningError as exc:
-        _print_err(f"error: {exc}")
+        _print_err(t("cli.error.prefix", error=exc))
         _print_err(_describe_state(exc.state, clock))
         return EXIT_ERROR
     queue = runner.crop_queue
     if queue is not None and queue.pending:
         # The run is over (another one may start); stay only for the crops.
-        _echo(
-            f"Cropping {queue.pending} recording(s) in the background; "
-            "press Ctrl+C to quit without waiting.",
-            file=stdout or sys.stdout,
-        )
+        _echo(t("cli.crop_waiting", count=queue.pending), file=stdout or sys.stdout)
         try:
             queue.wait()
         except KeyboardInterrupt:
@@ -524,34 +434,30 @@ def cmd_stop(
     store = store or StateStore()
     state = store.active_state(is_alive)
     if state is None:
-        _echo("No recslot run is active.")
+        _echo(t("cli.no_run"))
         if not args.force:
-            _echo("Use --force to send the stop hotkey anyway.")
+            _echo(t("cli.stop.use_force"))
             return EXIT_ERROR
         _, stop_hotkey = resolve_hotkeys(None, None, config)
         sender = sender_factory() if sender_factory else create_sender(dry_run=False)
         sender.send(stop_hotkey)
-        _echo(f"Stop hotkey sent ({stop_hotkey.text}).")
+        _echo(t("cli.stop.sent", hotkey=stop_hotkey.text))
         return 0
 
     store.request_stop()
-    _echo(f"Stop requested (PID {state.pid}, status {state.status}). Waiting for it to finish...")
+    _echo(t("cli.stop.requested", pid=state.pid, status=state.status))
     deadline = monotonic() + timeout
     while monotonic() < deadline:
         if store.active_state(is_alive) is None or not is_alive(state.pid):
             # Report based on the state at the time of the request: that is what
             # decided whether a hotkey had to be sent.
             if state.status is Status.WAITING:
-                _echo("Reservation cancelled before recording; no hotkey was sent.")
+                _echo(t("cli.stop.cancelled"))
             else:
-                _echo(f"Recording stopped; stop hotkey sent ({state.stop_hotkey}).")
+                _echo(t("cli.stop.stopped", hotkey=state.stop_hotkey))
             return 0
         sleep(STOP_POLL_INTERVAL)
-    _echo(
-        f"recslot (PID {state.pid}) did not finish within {timeout:g} seconds. "
-        "It may still be busy; check with `recslot status`.",
-        file=sys.stderr,
-    )
+    _echo(t("cli.stop.timeout", pid=state.pid, seconds=f"{timeout:g}"), file=sys.stderr)
     return EXIT_ERROR
 
 
@@ -572,12 +478,12 @@ def cmd_status(
         raw = store.read()
     except StateError as exc:
         raw = None
-        _echo(f"Warning: {exc}")
+        _echo(t("cli.warning", error=exc))
     state = raw if raw is not None and is_alive(raw.pid) else None
     if state is None:
-        _echo("No recslot run is active.")
+        _echo(t("cli.no_run"))
         if raw is not None:
-            _echo(f"(A stale state file from PID {raw.pid} exists; the next run will remove it.)")
+            _echo(t("cli.status.stale", pid=raw.pid))
     else:
         _echo(_describe_state(state, clock))
 
@@ -585,8 +491,8 @@ def cmd_status(
         args.watch_dir, config, gallery_reader or nvidia.read_gallery_dir
     )
     if watch_dir is not None:
-        _echo(f"Recording (estimated from {watch_dir}, {source}): {detector(watch_dir)}")
-    _echo(f"Notifications: {describe_notifications(config, environ)}")
+        _echo(t("cli.status.recording", path=watch_dir, source=source, state=detector(watch_dir)))
+    _echo(t("cli.status.notifications", value=describe_notifications(config, environ)))
     return 0
 
 
@@ -594,9 +500,9 @@ def describe_notifications(config: Config, environ: Mapping[str, str] | None = N
     try:
         settings = resolve_settings(config.discord, os.environ if environ is None else environ)
     except NotifyError as exc:
-        return f"error: {exc}"
+        return t("cli.error.prefix", error=exc)
     if settings is None:
-        return "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config.toml)"
+        return t("cli.status.notify_off")
     return settings.describe()
 
 
@@ -609,23 +515,23 @@ def cmd_notify(
 ) -> int:
     settings = resolve_settings(config.discord, os.environ if environ is None else environ)
     if settings is None:
-        _print_err(
-            "error: no Discord webhook URL; set RECSLOT_DISCORD_WEBHOOK_URL or "
-            "webhook_url under [notify.discord] in config.toml"
-        )
+        _print_err(t("cli.error.no_webhook"))
         return EXIT_ERROR
     notifier = DiscordNotifier(settings, post=post or urllib_post)
     notifier.deliver(
         Notification(
             "complete",
-            "recslot のテスト通知です",
+            t("notify.test.title"),
             # Code formatting keeps Discord from turning the masked URL into a link.
-            (("送信先", f"`{settings.masked_url}`"), ("通知するイベント", settings.event_list)),
-            "この通知が届いていれば、Discord への通知は正しく設定されています。",
+            (
+                (t("notify.field.destination"), f"`{settings.masked_url}`"),
+                (t("notify.field.events"), settings.event_list),
+            ),
+            t("notify.test.body"),
             timestamp=SystemClock().now(),
         )
     )
-    _echo(f"Sent a test notification to {settings.masked_url}")
+    _echo(t("cli.notify.sent", url=settings.masked_url))
     return 0
 
 
@@ -635,24 +541,25 @@ def cmd_crop(args: argparse.Namespace, config: Config, *, cropper: Cropper | Non
     rect = None if detect else resolve_crop(args.crop, config.crop.presets)
     width = args.resize_width
     if width is not None and width < 2:
-        raise UsageError("--resize-width must be 2 or more")
+        raise UsageError(t("cli.error.resize_width"))
     suffix = output_suffix(True, width)
     pairs = plan_outputs(args.input, args.output, args.overwrite, suffix, BATCH_FOLDER)
-    shown = "auto (detected in each video)" if detect else str(rect)
-    _echo(f"Crop:   {shown}" + (f", resize to width {width}" if width else ""))
+    shown = t("cli.crop.auto") if detect else str(rect)
+    resize = t("cli.crop.and_resize", width=width) if width else ""
+    _echo(t("cli.crop.plan", rect=shown, resize=resize))
     return _process(args, pairs, rect, width, cropper or Cropper(), detect)
 
 
 def cmd_resize(args: argparse.Namespace, config: Config, *, cropper: Cropper | None = None) -> int:
     width = args.resize_width if args.resize_width is not None else config.resize.width
     if width is None:
-        raise UsageError("give the width with -w (or set width under [resize] in config.toml)")
+        raise UsageError(t("cli.error.no_width"))
     if width < 2:
-        raise UsageError("--resize-width must be 2 or more")
+        raise UsageError(t("cli.error.resize_width"))
     pairs = plan_outputs(
         args.input, args.output, args.overwrite, RESIZE_SUFFIX, RESIZE_FOLDER, file_in_folder=True
     )
-    _echo(f"Resize: to width {width}")
+    _echo(t("cli.resize.plan", width=width))
     return _process(args, pairs, None, width, cropper or Cropper())
 
 
@@ -664,13 +571,20 @@ def cmd_detect_crop(
 ) -> int:
     """Print the detected rectangle, how it was found, and write a preview image."""
     if not args.input.is_file():
-        raise UsageError(f"not a file: {args.input}")
+        raise UsageError(t("cli.error.not_a_file", path=args.input))
     if args.save_preset is not None:
         check_preset_name(args.save_preset)
     detector = detector or CropDetector()
-    _echo(f"Detect: {args.input}")
+    _echo(t("cli.detect.input", path=args.input))
     found = detector.detect(args.input, args.method or DETECT_METHODS, args.start, args.end)
-    _echo(f"Video:  {found.size.width}x{found.size.height}, {found.size.duration:.1f} s")
+    _echo(
+        t(
+            "cli.detect.video",
+            width=found.size.width,
+            height=found.size.height,
+            seconds=f"{found.size.duration:.1f}",
+        )
+    )
     for attempt in found.attempts:
         mark = "ok" if attempt.accepted else "--"
         rect = str(attempt.rect) if attempt.rect else "none"
@@ -681,21 +595,21 @@ def cmd_detect_crop(
             _echo(f"           mask: {mask_path}")
     rect = found.rect
     if rect is None:
-        _print_err("error: no crop rectangle found; use a preset or choose it by hand")
+        _print_err(t("cli.error.no_rect"))
         return EXIT_ERROR
-    _echo(f"Result: {rect} (method: {found.method})")
+    _echo(t("cli.detect.result", rect=rect, method=found.method))
     if not args.no_preview:
         preview = args.preview or args.input.with_name(
             args.input.stem + DETECT_PREVIEW_SUFFIX + ".png"
         )
         if detector.preview(args.input, rect, preview, found.size):
-            _echo(f"Preview: {preview}")
+            _echo(t("cli.detect.preview", path=preview))
         else:
-            _print_err(f"warning: could not write the preview {preview}")
+            _print_err(t("cli.detect.preview_failed", path=preview))
     if args.save_preset is not None:
         path = args.config or default_config_path()
         save_crop_preset(path, args.save_preset, f"{rect.width}:{rect.height}:{rect.x}:{rect.y}")
-        _echo(f"Saved preset {args.save_preset!r} to {path}")
+        _echo(t("cli.detect.saved", name=repr(args.save_preset), path=path))
     return 0
 
 
@@ -715,33 +629,33 @@ def _process(
         try:
             ok = cropper.run(job, args.method)
         except (OutsideVideoError, NoCropFoundError) as exc:  # this file only
-            _print_err(f"error: {exc}")
+            _print_err(t("cli.error.prefix", error=exc))
             ok = False
         if not ok:
             failed += 1
-            _print_err(f"error: could not process {source}")
+            _print_err(t("cli.error.not_processed", path=source))
     if len(pairs) > 1:
-        _echo(f"Finished: {len(pairs) - failed} done, {failed} failed")
+        _echo(t("cli.finished", done=len(pairs) - failed, failed=failed))
     return EXIT_ERROR if failed else 0
 
 
 def _describe_state(state: RunState, clock: Clock) -> str:
     now = clock.now()
     if state.status is Status.WAITING:
-        remaining = f"starts in {format_timedelta(state.start_at - now)}"
+        remaining = t("cli.state.starts_in", time=format_timedelta(state.start_at - now))
     else:
-        remaining = f"stops in {format_timedelta(state.stop_at - now)}"
+        remaining = t("cli.state.stops_in", time=format_timedelta(state.stop_at - now))
     lines = [
-        f"Status:     {state.status}",
-        f"PID:        {state.pid}",
-        f"Start at:   {_fmt(state.start_at)}",
+        t("cli.state.status", value=state.status),
+        t("cli.state.pid", value=state.pid),
+        t("cli.state.start_at", value=_fmt(state.start_at)),
     ]
     if state.recording_started_at is not None:
-        lines.append(f"Started:    {_fmt(state.recording_started_at)}")
+        lines.append(t("cli.state.started", value=_fmt(state.recording_started_at)))
     lines += [
-        f"Stop at:    {_fmt(state.stop_at)}",
-        f"Remaining:  {remaining}",
-        f"Hotkey:     {state.hotkey} (stop: {state.stop_hotkey})",
+        t("cli.state.stop_at", value=_fmt(state.stop_at)),
+        t("cli.state.remaining", value=remaining),
+        t("cli.state.hotkey", value=state.hotkey, stop=state.stop_hotkey),
     ]
     return "\n".join(lines)
 
@@ -755,11 +669,37 @@ def _print_err(message: str) -> None:
     _echo(message, file=sys.stderr)
 
 
+def _startup_language(argv: list[str]) -> str:
+    """The language for this run, chosen before the parser is built (its help is translated).
+
+    A bad value falls back to the Windows language here; argparse (``--lang``) or
+    the config check reports it properly afterwards.
+    """
+    config_path = None
+    for index, arg in enumerate(argv):
+        if arg == "--config" and index + 1 < len(argv):
+            config_path = Path(argv[index + 1])
+        elif arg.startswith("--config="):
+            config_path = Path(arg.split("=", 1)[1])
+    try:
+        config_language = load_config(config_path).language
+    except (ConfigError, OSError):
+        config_language = None
+    try:
+        return choose_language(peek_language(argv), os.environ, config_language)
+    except LanguageError:
+        return system_language()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    set_language(_startup_language(argv))
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config)
+        # Checked again so that a bad RECSLOT_LANG is reported instead of ignored.
+        choose_language(args.lang, os.environ, config.language)
         if args.command == "run":
             return cmd_run(args, config)
         if args.command == "stop":
@@ -775,13 +715,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "gui":
             from recslot.gui import main as gui_main
 
-            return gui_main(args.config)
+            return gui_main(args.config, args.lang)
         return cmd_status(args, config)
     except USER_ERRORS as exc:
-        _print_err(f"error: {exc}")
+        _print_err(t("cli.error.prefix", error=exc))
         return EXIT_ERROR
     except KeyboardInterrupt:
         return 130
     except OSError as exc:
-        _print_err(f"error: {exc}")
+        _print_err(t("cli.error.prefix", error=exc))
         return EXIT_ERROR

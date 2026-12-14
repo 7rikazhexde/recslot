@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from recslot.config import Config, ConfigError, parse_config
+from recslot.i18n import t
 from recslot.notify import (
     DEFAULT_EVENTS,
     ENV_WEBHOOK_URL,
@@ -39,6 +40,8 @@ class SettingsForm:
     resize_width: str = ""
     # (name, "W:H:X:Y") pairs in the order shown; rows with both fields empty are ignored.
     crop_presets: list[tuple[str, str]] = field(default_factory=list)
+    # "ja", "en", or "" for the Windows display language.
+    language: str = ""
 
 
 def read_raw(path: Path) -> dict[str, object]:
@@ -76,7 +79,7 @@ def _apply_resize(raw: dict[str, object], form: SettingsForm) -> dict[str, objec
         try:
             resize["width"] = int(width)
         except ValueError:
-            raise ConfigError("resize処理の幅は整数（px）で入力してください") from None
+            raise ConfigError(t("settings.error.resize_width")) from None
     else:
         resize.pop("width", None)
     return resize
@@ -92,9 +95,9 @@ def _apply_crop(raw: dict[str, object], form: SettingsForm) -> dict[str, object]
         if not name and not rect:
             continue
         if not name or not rect:
-            raise ConfigError("プリセットは名前と範囲（W:H:X:Y）の両方を入力してください")
+            raise ConfigError(t("settings.error.preset_incomplete"))
         if name in presets:
-            raise ConfigError(f"プリセット名「{name}」が重複しています")
+            raise ConfigError(t("settings.error.preset_duplicate", name=name))
         presets[name] = rect
     if presets:
         crop["presets"] = presets
@@ -136,6 +139,7 @@ def form_from_raw(raw: dict[str, object]) -> SettingsForm:
         discord_username=text(discord.get("username")),
         discord_events=set(events) if isinstance(events, list) else set(DEFAULT_EVENTS),
         discord_mention=text(discord.get("mention")),
+        language=text(raw.get("language")),
     )
 
 
@@ -157,10 +161,11 @@ def apply_form(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
         try:
             put("lead", int(lead))
         except ValueError:
-            raise ConfigError("事前チェックは 0 以上の整数（秒）で入力してください") from None
+            raise ConfigError(t("settings.error.lead")) from None
     else:
         put("lead", None)
     put("margin", form.margin.strip())
+    put("language", form.language.strip())
 
     discord = dict(_discord_table(raw))  # keeps webhook_url and anything else as it was
     for key, value in (
@@ -224,9 +229,10 @@ def _value(value: object) -> str:
 
 def save(path: Path, data: dict[str, object]) -> Config:
     """Check ``data``, then write it to ``path`` (keeping the old file as .bak)."""
-    config = parse_config(data, source="設定")
+    source = t("gui.settings.title")
+    config = parse_config(data, source=source)
     text = dump_toml(data)
-    parse_config(tomllib.loads(text), source="設定")  # what we wrote must read back the same
+    parse_config(tomllib.loads(text), source=source)  # what we wrote must read back the same
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file():
         backup = path.with_name(path.name + ".bak")
@@ -305,9 +311,9 @@ def update_webhook_env(
             raise ConfigError(f"Webhook URL: {exc}") from None
         store.write(ENV_WEBHOOK_URL, url)
         environ[ENV_WEBHOOK_URL] = url
-        return f"環境変数 {ENV_WEBHOOK_URL} を設定しました（{mask_webhook_url(url)}）"
+        return t("settings.env_set", name=ENV_WEBHOOK_URL, url=mask_webhook_url(url))
     if remove:
         store.write(ENV_WEBHOOK_URL, None)
         environ.pop(ENV_WEBHOOK_URL, None)
-        return f"環境変数 {ENV_WEBHOOK_URL} を削除しました"
+        return t("settings.env_removed", name=ENV_WEBHOOK_URL)
     return None

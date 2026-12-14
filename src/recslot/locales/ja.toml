@@ -1,0 +1,412 @@
+# Japanese messages. Keys must match en.toml (tests/test_i18n.py checks this).
+# "{name}" is filled in by recslot.i18n.t(); write "{{" and "}}" for literal braces.
+
+[crop]
+auto_label = "自動解析"
+
+[crop.action]
+crop = "クロップ"
+resize = "リサイズ"
+crop_resize = "クロップとリサイズ"
+process = "処理"
+
+[gui]
+subtitle = "録画予約"
+theme_tooltip = "ライト/ダークを切り替え"
+pick_folder = "フォルダを選ぶ"
+pick_video = "動画ファイルを選ぶ"
+empty = "（空欄）"
+not_set = "未設定"
+
+[gui.source]
+nvidia = "NVIDIA App から自動"
+config = "config.toml"
+manual = "手動で指定"
+
+[gui.status]
+idle = "待機していません"
+waiting = "開始まで"
+recording = "停止まで"
+stopping = "停止中"
+times = "{start} 開始 → {stop} 停止"
+
+[gui.outcome]
+completed = "録画が終わりました"
+stopped = "停止しました"
+cancelled = "取り消しました"
+interrupted = "中断しました"
+
+[gui.form]
+start = "開始"
+stop = "停止"
+start_now = "今すぐ"
+start_at_time = "時刻を指定"
+start_time = "開始時刻"
+duration = "録画時間"
+end_time = "終了時刻"
+margin = "マージン（秒）"
+hotkey = "ホットキー"
+stop_hotkey = "停止キー"
+stop_hotkey_hint = "開始と同じ"
+recording_folder = "録画の保存先"
+watch_dir = "保存先を手動で指定（任意）"
+watch_dir_hint = "空欄なら自動"
+output_dir = "移動先（--output、任意）"
+output_dir_hint = "空欄なら移動しない"
+assume_yes = "録画中でも確認せずに開始する（--yes）"
+dry_run = "キーを送らずに試す（--dry-run）"
+
+[gui.watch_dir]
+unknown = "分かりません（手動録画の検出と --output は使えません）"
+
+[gui.crop]
+section = "crop処理・resize処理（録画後と「動画処理を開始」で使います）"
+crop = "crop処理"
+preset = "プリセット"
+width = "幅（px）"
+resize = "resize処理"
+select = "範囲を選ぶ"
+video_target = "処理する動画（ファイルまたはフォルダ）"
+video_target_hint = "録画済みの mp4 / mov"
+video_target_tooltip = "フォルダなら、直下の動画をまとめて処理します（cropped / resized に出力）"
+process = "動画処理を開始"
+process_tooltip = "選んだ動画に、チェックした crop処理・resize処理を実行します（予約とは別に動きます）"
+crop_hint = "選んだプリセットの範囲を裏でクロップします（name_crop.mp4、resize処理と一緒なら name_crop_resize.mp4）。プリセットは設定の「crop処理・resize処理」で登録します"
+auto_hint = "動画ごとに、映像が動いている範囲を解析してクロップします。画面に動画のウィンドウが 1 つだけの録画が前提です。思った範囲にならないときは、プリセットを使ってください"
+select_hint = "動画のフレームを見ながら、ドラッグで範囲を選んでプリセットに保存します（下の「処理する動画」のファイルを使います。空ならファイルを選びます）"
+resize_hint = '縦横比を保ってこの幅に縮小します（crop処理と一緒なら 1 回で処理、単独なら resized\name_resize.mp4）'
+
+[gui.notify]
+checkbox = "Discord に通知"
+not_set = "Discord に通知（未設定）"
+test = "テスト送信"
+test_hint = "右クリックでテスト送信できます"
+hint = "環境変数 RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します"
+
+[gui.button]
+start = "予約を開始"
+stop = "停止"
+cancel = "キャンセル"
+save = "保存"
+close = "閉じる"
+yes = "はい"
+no = "いいえ"
+
+[gui.log]
+title = "ログ"
+copy = "すべてコピー"
+copy_tooltip = "ログ全体をクリップボードにコピーします"
+clear = "クリア"
+clear_tooltip = "ログの表示を消します（録画には影響しません）"
+filter_tooltip = "ログに表示する内容（隠した行も残っていて、切り替えると表示されます）"
+copied = "ログを {count} 行コピーしました"
+config_unreadable = "config.toml を読めませんでした: {error}"
+settings_saved = "設定を保存しました: {path}"
+language_restart = "表示言語の変更は、GUI を開き直すと反映されます"
+preset_saved = "プリセット「{name}」を保存しました: {path}"
+test_failed = "テスト通知を送れませんでした: {error}"
+test_sent = "テスト通知を送りました（{url}）"
+videos_queued = "動画処理を {count} 本受け付けました（順番に処理します）"
+folder_missing = "フォルダが見つかりません: {path}"
+explorer_failed = "エクスプローラーを開けませんでした: {error}"
+error = "エラー: {error}"
+closing_stop = "ウィンドウを閉じるため停止します"
+close_after = "crop処理・resize処理が終わったら閉じます"
+
+[gui.log_level]
+warn = "警告とエラーだけ"
+info = "通常"
+debug = "詳細（GUI の操作も）"
+
+[gui.event]
+start = "開始"
+complete = "完了"
+warn = "警告"
+error = "エラー"
+
+[gui.settings]
+title = "設定"
+file = "保存先: {path}"
+blank_default = "空欄の項目は既定値を使います。"
+display = "表示"
+language = "表示言語"
+language_auto = "自動（Windows の表示言語）"
+language_hint = "GUI を開き直すと反映されます。--lang と環境変数 RECSLOT_LANG のほうが優先です"
+recording = "録画"
+hotkey = "開始キー"
+stop_hotkey_hint = "開始キーと同じ"
+watch_dir_hint = "空欄なら NVIDIA App から自動"
+lead = "事前チェック（秒）"
+margin = "マージン"
+discord = "Discord 通知"
+username = "表示名"
+mention = "メンション（任意）"
+mention_hint = "<@ユーザー ID>"
+new_url = "新しい Webhook URL"
+new_url_hint = "変更するときだけ入力"
+remove_env = "環境変数 {name} を削除する"
+url_env = "環境変数: {url}"
+url_file = "config.toml: {url}（環境変数が優先）"
+events = "通知するイベント"
+crop = "crop処理・resize処理"
+crop_help = "crop処理の範囲をプリセットとして登録します。範囲は元の動画の座標で、幅:高さ:左上X:左上Y です。幅は resize処理の初期値です。"
+resize_width = "resize処理の幅（px）"
+resize_width_hint = "空欄なら縮小しない"
+preset_name = "名前"
+preset_rect = "範囲 W:H:X:Y"
+delete = "削除"
+add_preset = "プリセットを追加"
+unreadable = "今の設定ファイルを読めないため、保存できません: {error}"
+
+[gui.test]
+title = "テスト通知"
+confirm = "{url} に送信します。\n送信しますか？"
+
+[gui.dialog]
+output = "移動先"
+video = "処理する動画"
+video_folder = "処理する動画のフォルダ"
+select_video = "範囲を選ぶ動画"
+
+[gui.confirm]
+title = "すでに録画中かもしれません"
+body = "このまま開始キーを送ると、今の録画が止まる可能性があります。\n続けますか？（{seconds} 秒で自動的に取り消します）\n\n{message}"
+cancel = "取り消す"
+go = "続ける"
+
+[gui.close]
+title = "crop処理・resize処理の実行中です"
+body = "処理が {count} 本残っています。\n今すぐ閉じると、残りは処理されず、完了の通知も送られません。処理中のファイルは途中で終わることがあります。"
+now = "今すぐ閉じる"
+after = "終わってから閉じる"
+
+[select]
+title = "crop範囲を選ぶ"
+help = "画像の上をドラッグして範囲を選びます。数値を直接書き換えても選べます（元の動画の座標です）。右の拡大表示で、カーソル付近を 4 倍で確かめられます。"
+preset_name = "プリセット名"
+detect_tooltip = "映像が動いている範囲を解析して、選択に入れます"
+save = "プリセットに保存"
+back_5s = "5 秒戻る"
+back_frame = "1 フレーム戻る"
+next_frame = "1 フレーム進む"
+forward_5s = "5 秒進む"
+loading_video = "動画を読み込んでいます…"
+loading_frame = "フレームを読み込んでいます…"
+video_facts = "動画 {width}x{height}, {seconds} 秒"
+cursor = "カーソル X {x}, Y {y}"
+bad_numbers = "範囲は 0 以上の整数で入力してください（幅と高さは 1 以上）"
+outside = "範囲が動画の外にあります"
+detecting = "範囲を解析しています…"
+not_found = "範囲が見つかりませんでした。ドラッグで選んでください"
+detected = "自動解析の結果（{method}）を入れました"
+no_rect = "先に範囲を選んでください"
+bad_name = "プリセット名は英数字、- と _ で入力してください（auto は使えません）"
+exists = "プリセット「{name}」はすでにあります（{rect}）。もう一度押すと上書きします"
+save_failed = "保存できませんでした: {error}"
+
+[select.field]
+w = "幅 W"
+h = "高さ H"
+x = "左上 X"
+y = "左上 Y"
+
+[form.error]
+required = "{name}を入力してください"
+no_target = "処理する動画ファイルかフォルダを選んでください"
+no_action = "crop処理か resize処理を選んでください"
+no_presets = "crop処理のプリセットが登録されていません"
+no_preset = "crop処理のプリセットを選んでください"
+no_width = "resize処理の幅（px）を入力してください"
+running = "予約はすでに動いています"
+other_running = "別の recslot が動いています（pid {pid}、{status}）"
+invalid = "入力値が正しくありません"
+
+[settings]
+env_set = "環境変数 {name} を設定しました（{url}）"
+env_removed = "環境変数 {name} を削除しました"
+
+[settings.error]
+resize_width = "resize処理の幅は整数（px）で入力してください"
+preset_incomplete = "プリセットは名前と範囲（W:H:X:Y）の両方を入力してください"
+preset_duplicate = "プリセット名「{name}」が重複しています"
+lead = "事前チェックは 0 以上の整数（秒）で入力してください"
+
+[notify]
+seconds = "{seconds} 秒"
+count = "{count} 本"
+processing = "{count} 本を処理中"
+until = "{time} まで"
+locked = "書き込み中かロックされています: {name}"
+not_started = "録画が始まっていなかった可能性があります。"
+
+[notify.field]
+start = "開始"
+stop = "停止"
+stop_at = "停止予定"
+length = "録画時間"
+margin = "マージン"
+result = "結果"
+moved = "移動したファイル"
+source = "元のファイル"
+output = "出力"
+preset = "プリセット"
+range = "範囲"
+time = "処理時間"
+target = "対象"
+count = "本数"
+error = "エラー"
+sender = "送信元"
+destination = "送信先"
+events = "通知するイベント"
+
+[notify.recording]
+started = "録画を開始しました"
+completed = "録画が完了しました"
+stopped = "録画を停止しました"
+
+[notify.outcome]
+completed = "予定どおり終了"
+stopped = "途中で停止（recslot stop）"
+interrupted = "中断（Ctrl+C）"
+
+[notify.crop]
+started = "{action}を開始しました"
+done = "{action}が完了しました"
+failed = "{action}できませんでした"
+pending = "録画ファイルを{action}できませんでした"
+none = "{action}する録画ファイルが見つかりませんでした"
+
+[notify.move]
+pending = "録画ファイルを移動できませんでした"
+none = "移動する録画ファイルが見つかりませんでした"
+
+[notify.already]
+cancelled = "予約を取り消しました"
+not_confirmed = "確認できないため予約を取り消しました"
+body = "すでに録画中の可能性があり、開始キーを送ると今の録画が止まるため、キーを送りませんでした。"
+
+[notify.error]
+title = "recslot でエラーが発生しました"
+
+[notify.still_recording]
+title = "停止キーのあとも録画が続いているようです"
+body = "録画ソフトの状態と食い違っている可能性があります。確認して、必要なら手動で止めてください。"
+
+[notify.test]
+title = "recslot のテスト通知です"
+body = "この通知が届いていれば、Discord への通知は正しく設定されています。"
+
+[cli]
+description = "指定した時刻に開始と停止のホットキーを送り、画面録画を予約します。"
+no_run = "実行中の recslot はありません。"
+warning = "警告: {error}"
+crop_waiting = "録画 {count} 本を裏で処理しています。待たずに終えるときは Ctrl+C を押してください。"
+finished = "完了: 成功 {done} 本、失敗 {failed} 本"
+
+[cli.error]
+prefix = "エラー: {error}"
+lead = "--lead に負の値は指定できません"
+output_needs_watch_dir = "--output には録画の保存先が必要です。NVIDIA App から読めなかったので、config.toml の watch_dir か --watch-dir で指定してください"
+crop_needs_watch_dir = "--crop と --resize-width には録画の保存先が必要です。NVIDIA App から読めなかったので、config.toml の watch_dir か --watch-dir で指定してください"
+resize_width = "--resize-width は 2 以上にしてください"
+unknown_preset = "crop のプリセット {preset} はありません（プリセット: {known}）"
+no_webhook = "エラー: Discord の Webhook URL がありません。RECSLOT_DISCORD_WEBHOOK_URL か、config.toml の [notify.discord] の webhook_url で設定してください"
+no_width = "幅を -w で指定してください（または config.toml の [resize] に width を設定してください）"
+not_a_file = "ファイルではありません: {path}"
+no_rect = "エラー: crop の範囲が見つかりませんでした。プリセットを使うか、手で選んでください"
+not_processed = "エラー: 処理できませんでした: {path}"
+
+[cli.stop]
+use_force = "それでも停止キーを送るときは --force を付けてください。"
+sent = "停止キーを送りました（{hotkey}）。"
+requested = "停止を要求しました（PID {pid}、状態 {status}）。終わるのを待っています…"
+cancelled = "録画の前に予約を取り消しました。キーは送っていません。"
+stopped = "録画を停止しました。停止キーを送りました（{hotkey}）。"
+timeout = "recslot（PID {pid}）が {seconds} 秒以内に終わりませんでした。まだ処理中かもしれないので、`recslot status` で確かめてください。"
+
+[cli.status]
+stale = "（PID {pid} の古い状態ファイルがあります。次の実行で削除されます）"
+recording = "録画（{path} から推定、{source}）: {state}"
+notifications = "通知: {value}"
+notify_off = "オフ（RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します）"
+
+[cli.state]
+status = "状態:       {value}"
+pid = "PID:        {value}"
+start_at = "開始予定:   {value}"
+started = "開始:       {value}"
+stop_at = "停止予定:   {value}"
+remaining = "残り:       {value}"
+hotkey = "ホットキー: {value}（停止: {stop}）"
+starts_in = "開始まで {time}"
+stops_in = "停止まで {time}"
+
+[cli.notify]
+sent = "テスト通知を送りました（{url}）"
+
+[cli.crop]
+plan = "クロップ: {rect}{resize}"
+auto = "auto（動画ごとに解析）"
+and_resize = "、幅 {width} にリサイズ"
+
+[cli.resize]
+plan = "リサイズ: 幅 {width}"
+
+[cli.detect]
+input = "解析: {path}"
+video = "動画:   {width}x{height}, {seconds} 秒"
+result = "結果: {rect}（方法: {method}）"
+preview = "プレビュー: {path}"
+preview_failed = "警告: プレビューを書き込めませんでした: {path}"
+saved = "プリセット {name} を保存しました: {path}"
+
+[cli.help]
+config = '設定ファイル（既定: %%APPDATA%%\recslot\config.toml）'
+lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、Windows の表示言語の順）"
+run = "録画を予約して、終わるまで待ちます"
+start = "開始時刻（ローカル時刻）"
+now = "すぐに録画を始めます"
+end = "停止時刻（開始より後でなければ翌日とみなします）"
+duration = "録画時間: 90m、1h30m、45s"
+hotkey = "開始と停止のホットキー（既定: {default}）"
+stop_hotkey = "停止のホットキー（既定: --hotkey と同じ）"
+watch_dir = "録画ソフトの保存先フォルダ（既定: NVIDIA App のギャラリーの場所、次に config.toml の watch_dir）"
+output = "録画が終わったら、録画ソフトのフォルダから DIR へ移動します"
+yes = "すでに録画中でも確認せずに続けます"
+dry_run = "ホットキーを送らずにログだけ出します"
+lead = "カウントダウンの長さ（既定: {default}）"
+margin = "開始キーをこの分だけ早く、停止キーをこの分だけ遅く送ります（2 や 1.5 のような秒数か、2s のような時間。既定 0）"
+log_file = "ログをファイルにも追記します"
+no_notify = "この実行では Discord に通知しません"
+run_crop = "録画後に、config.toml の [crop.presets] のこのプリセットで新しい録画をクロップします（裏で実行。プリセットが 1 つもなければクロップしません）。auto なら録画ごとに範囲を解析します（detect-crop を参照）"
+run_resize_width = "録画後に、縦横比を保って新しい録画をこの幅にリサイズします（単独でも、--crop と一緒に 1 回でも処理できます）"
+stop = "実行中の予約か録画を止めます"
+force = "実行中の recslot run がなければ、停止キーを直接送ります"
+gui = "GUI を開きます（オプションの gui 依存パッケージが必要です）"
+notify = "Discord 通知"
+notify_test = "設定した Webhook にテスト通知を送ります"
+crop = "NVIDIA GPU と ffmpeg で動画をクロップします"
+crop_description = "ffmpeg で動画をクロップします。既定ではデコード、クロップ、エンコードをすべて GPU（NVDEC/NVENC）で行い、できないときは従来の方法（CPU でクロップ）を使います。-w を付けると同じ処理でリサイズもします。"
+input = "動画、またはフォルダ（直下の mp4/mov。サブフォルダは対象外）"
+crop_rect = "912:509:44:314（または crop=W:H:X:Y）のような範囲、config.toml の [crop.presets] のプリセット名、または動画ごとに解析する auto（detect-crop を参照）"
+crop_resize_width = "同じ処理で、縦横比を保ってこの幅にリサイズもします"
+resize = "NVIDIA GPU と ffmpeg で動画をリサイズします"
+resize_description = "ffmpeg で、縦横比を保って動画を指定の幅にリサイズします。GPU（NVDEC/NVENC）で処理し、できないときは従来の方法（CPU で縮小）を使います。"
+resize_width = "リサイズ後の幅（既定: config.toml の [resize] の width）"
+detect = "録画の crop範囲（変化する領域）を探します"
+detect_description = "画面の変化する領域を探します。止まった画面に動画のウィンドウが 1 つだけある録画が前提です。方法は frames（離れた 3 フレーム）、interval（区間内の近いフレーム）、motion（動きベクトル）の順に試します。思った範囲にならないことがあるので、プレビュー画像で確かめてください。"
+detect_input = "動画"
+detect_method = "この方法だけを使います（複数なら繰り返し指定。既定: すべてを順に）"
+detect_start = "区間の開始"
+detect_end = "区間の終了"
+preview = "範囲を描いたフレームを書き出します（既定: 動画の隣の NAME_detect.png）"
+no_preview = "プレビューを書き出しません"
+save_masks = "各方法が変化とみなした部分（白）も NAME_mask_METHOD.png として書き出します"
+save_preset = "結果を config.toml に crop のプリセットとして保存します"
+status = "実行中の予約を表示します"
+status_watch_dir = "調べる録画の保存先フォルダ"
+encode_output = "出力ファイル（入力がファイルのとき）またはフォルダ（入力がフォルダのとき。既定 <folder>/{folder}）"
+crf = "NVENC の画質（既定: {default}）"
+nvenc_preset = "NVENC のプリセット（既定: {default}）"
+encode_method = "auto: GPU、だめなら legacy（既定）。gpu: GPU だけ。legacy: CPU のフィルター"
+overwrite = "既存の出力ファイルを上書きします"

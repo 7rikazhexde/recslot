@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from recslot.home import show
+from recslot.i18n import t
 
 VIDEO_EXTENSIONS = (".mp4", ".mov")
 METHODS = ("auto", "gpu", "legacy")
@@ -120,12 +121,9 @@ def parse_crop(text: str) -> CropRect:
     return CropRect(width, height, x, y)
 
 
-AUTO_CROP_LABEL = "自動解析"
-
-
 def preset_label(name: str) -> str:
-    """How a preset is shown to the user: ``auto`` is 自動解析."""
-    return AUTO_CROP_LABEL if name == AUTO_CROP else name
+    """How a preset is shown to the user: ``auto`` is 自動解析 / Auto detect."""
+    return t("crop.auto_label") if name == AUTO_CROP else name
 
 
 def check_preset_name(name: str) -> None:
@@ -526,10 +524,10 @@ class CropPlan:
 
     @property
     def action(self) -> str:
-        """Japanese name of what is done, for notifications."""
+        """Name of what is done, for notifications."""
         if self.cropping and self.width:
-            return "クロップとリサイズ"
-        return "クロップ" if self.cropping else "リサイズ"
+            return t("crop.action.crop_resize")
+        return t("crop.action.crop") if self.cropping else t("crop.action.resize")
 
     def describe(self) -> str:
         if self.rect is not None:
@@ -560,7 +558,9 @@ class CropResult:
 
     def detected_fields(self) -> tuple[tuple[str, str], ...]:
         """The notification field naming the detected rectangle, if there is one."""
-        return (("範囲", str(self.detected)),) if self.detected is not None else ()
+        if self.detected is None:
+            return ()
+        return ((t("notify.field.range"), str(self.detected)),)
 
 
 ResultHandler = Callable[[CropResult], None]
