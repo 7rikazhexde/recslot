@@ -191,6 +191,7 @@ def test_only_the_methods_asked_for() -> None:
     assert found.method == "interval"
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_an_empty_interval_is_an_error() -> None:
     with pytest.raises(DetectError, match="empty"):
         detector(FakeFfmpeg()).detect(Path("a.mp4"), start=30, end=10)

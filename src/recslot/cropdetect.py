@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from recslot.crop import BACKGROUND_FLAGS, CropRect
+from recslot.i18n import t
 
 METHODS = ("frames", "interval", "motion")
 # A luma difference above this counts as a change (compression noise stays below).
@@ -376,7 +377,7 @@ class CropDetector:
 
     def size(self, path: Path) -> VideoSize:
         if self.ffprobe is None:
-            raise DetectError("ffprobe not found; add it to PATH")
+            raise DetectError(t("error.ffprobe_missing"))
         code, out, err = self.run(
             [
                 self.ffprobe,
@@ -399,7 +400,7 @@ class CropDetector:
             )
         except (ValueError, KeyError, IndexError, TypeError):
             reason = err.strip().splitlines()[-1] if err.strip() else f"exit code {code}"
-            raise DetectError(f"cannot read {path}: {reason}") from None
+            raise DetectError(t("error.video_unreadable", path=path, reason=reason)) from None
 
     def detect(
         self,
@@ -414,12 +415,14 @@ class CropDetector:
         frames method always looks at the whole recording.
         """
         if self.ffmpeg is None:
-            raise DetectError("ffmpeg not found; add it to PATH")
+            raise DetectError(t("error.ffmpeg_missing"))
         size = self.size(path)
         begin = max(0.0, start or 0.0)
         finish = min(size.duration, end) if end is not None else size.duration
         if finish <= begin:
-            raise DetectError(f"the interval {begin:g}-{finish:g} s is empty")
+            raise DetectError(
+                t("error.detect.empty_interval", begin=f"{begin:g}", end=f"{finish:g}")
+            )
         attempts: list[Attempt] = []
         for method in methods:
             if method == "frames":
@@ -429,7 +432,13 @@ class CropDetector:
             elif method == "motion":
                 attempt = self._motion(path, size, begin, finish)
             else:
-                raise DetectError(f"unknown method {method!r}; use {', '.join(METHODS)}")
+                raise DetectError(
+                    t(
+                        "error.detect.unknown_method",
+                        method=repr(method),
+                        choices=", ".join(METHODS),
+                    )
+                )
             attempts.append(attempt)
             if attempt.accepted:
                 break

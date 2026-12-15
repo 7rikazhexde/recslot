@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from recslot import __version__
 from recslot.home import hide_home
+from recslot.i18n import t
 
 ENV_WEBHOOK_URL = "RECSLOT_DISCORD_WEBHOOK_URL"
 DEFAULT_USERNAME = "recslot notify bot"
@@ -46,10 +47,7 @@ def validate_webhook_url(url: str) -> None:
         or len(pieces) != 2
         or not all(pieces)
     ):
-        raise ValueError(
-            f"not a Discord webhook URL ({mask_webhook_url(url)}); expected "
-            "https://discord.com/api/webhooks/<id>/<token>"
-        )
+        raise ValueError(t("error.notify.webhook_url", url=mask_webhook_url(url)))
 
 
 def mask_webhook_url(url: str) -> str:

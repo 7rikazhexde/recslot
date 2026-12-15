@@ -7,7 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
-from recslot.i18n import LanguageError, check_language
+from recslot.i18n import LanguageError, check_language, t
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
 
@@ -57,7 +57,7 @@ def default_config_path() -> Path:
 def load_config(path: Path | None = None) -> Config:
     if path is not None and not path.is_file():
         # A file named on purpose must exist; silently using defaults hides mistakes.
-        raise ConfigError(f"config file not found: {path}")
+        raise ConfigError(t("error.config.not_found", path=path))
     path = path or default_config_path()
     if not path.is_file():
         return Config()
@@ -65,7 +65,7 @@ def load_config(path: Path | None = None) -> Config:
         with path.open("rb") as file:
             data = tomllib.load(file)
     except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigError(f"cannot read config file {path}: {exc}") from exc
+        raise ConfigError(t("error.config.unreadable", path=path, error=exc)) from exc
     return parse_config(data, source=str(path))
 
 
@@ -83,18 +83,18 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
     }
     unknown = sorted(set(data) - known)
     if unknown:
-        raise ConfigError(f"{source}: unknown key(s): {', '.join(unknown)}")
+        raise ConfigError(t("error.config.unknown_keys", source=source, keys=", ".join(unknown)))
 
     def string_value(key: str) -> str | None:
         value = data.get(key)
         if value is not None and not isinstance(value, str):
-            raise ConfigError(f"{source}: {key} must be a string")
+            raise ConfigError(t("error.config.not_string", source=source, key=key))
         return value
 
     lead = data.get("lead")
     # bool is a subclass of int, so it must be excluded explicitly.
     if lead is not None and (not isinstance(lead, int) or isinstance(lead, bool) or lead < 0):
-        raise ConfigError(f"{source}: lead must be a non-negative integer")
+        raise ConfigError(t("error.config.lead", source=source))
 
     watch_dir = string_value("watch_dir")
     language = string_value("language")
@@ -121,14 +121,21 @@ def _parse_crop(value: object, source: str) -> CropConfig:
     if value is None:
         return CropConfig()
     if not isinstance(value, dict):
-        raise ConfigError(f"{source}: [crop] must be a table")
+        raise ConfigError(t("error.config.not_table", source=source, table="[crop]"))
     # "width" was the resize width before [resize] existed; _parse_resize reads it.
     unknown = sorted(set(value) - {"width", "presets"})
     if unknown:
-        raise ConfigError(f"{source}: unknown key(s) in [crop]: {', '.join(unknown)}")
+        raise ConfigError(
+            t(
+                "error.config.unknown_keys_in",
+                source=source,
+                table="[crop]",
+                keys=", ".join(unknown),
+            )
+        )
     table = value.get("presets", {})
     if not isinstance(table, dict):
-        raise ConfigError(f"{source}: [crop.presets] must be a table")
+        raise ConfigError(t("error.config.not_table", source=source, table="[crop.presets]"))
     presets: dict[str, CropRect] = {}
     for name, text in table.items():
         try:
@@ -136,7 +143,7 @@ def _parse_crop(value: object, source: str) -> CropConfig:
         except CropError as exc:
             raise ConfigError(f"{source}: [crop.presets] {exc}") from None
         if not isinstance(text, str):
-            raise ConfigError(f'{source}: [crop.presets] {name} must be a string like "W:H:X:Y"')
+            raise ConfigError(t("error.config.preset_not_string", source=source, name=name))
         try:
             presets[name] = parse_crop(text)
         except CropError as exc:
@@ -148,16 +155,23 @@ def _parse_resize(value: object, crop: object, source: str) -> ResizeConfig:
     if value is None:
         value = {}
     if not isinstance(value, dict):
-        raise ConfigError(f"{source}: [resize] must be a table")
+        raise ConfigError(t("error.config.not_table", source=source, table="[resize]"))
     unknown = sorted(set(value) - {"width"})
     if unknown:
-        raise ConfigError(f"{source}: unknown key(s) in [resize]: {', '.join(unknown)}")
+        raise ConfigError(
+            t(
+                "error.config.unknown_keys_in",
+                source=source,
+                table="[resize]",
+                keys=", ".join(unknown),
+            )
+        )
     table = "[resize]"
     width = value.get("width")
     if width is None and isinstance(crop, dict) and "width" in crop:
         table, width = "[crop]", crop["width"]  # the old place, still read
     if width is not None and (not isinstance(width, int) or isinstance(width, bool) or width < 2):
-        raise ConfigError(f"{source}: {table} width must be an integer of 2 or more")
+        raise ConfigError(t("error.config.resize_width", source=source, table=table))
     return ResizeConfig(width=width)
 
 
@@ -172,31 +186,38 @@ def _parse_margin(value: object, source: str) -> timedelta | None:
             raise ConfigError(f"{source}: margin: {exc}") from exc
     if isinstance(value, int | float) and not isinstance(value, bool) and value >= 0:
         return timedelta(seconds=value)
-    raise ConfigError(f'{source}: margin must be a duration such as "1s" or seconds')
+    raise ConfigError(t("error.config.margin", source=source))
 
 
 def _parse_notify(value: object, source: str) -> DiscordConfig | None:
     if value is None:
         return None
     if not isinstance(value, dict):
-        raise ConfigError(f"{source}: [notify] must be a table")
+        raise ConfigError(t("error.config.not_table", source=source, table="[notify]"))
     unknown = sorted(set(value) - {"discord"})
     if unknown:
-        raise ConfigError(f"{source}: unknown key(s) in [notify]: {', '.join(unknown)}")
+        raise ConfigError(
+            t(
+                "error.config.unknown_keys_in",
+                source=source,
+                table="[notify]",
+                keys=", ".join(unknown),
+            )
+        )
     table = value.get("discord")
     if table is None:
         return None
     if not isinstance(table, dict):
-        raise ConfigError(f"{source}: [notify.discord] must be a table")
+        raise ConfigError(t("error.config.not_table", source=source, table="[notify.discord]"))
     where = f"{source}: [notify.discord]"
     unknown = sorted(set(table) - {"webhook_url", "username", "events", "mention"})
     if unknown:
-        raise ConfigError(f"{where}: unknown key(s): {', '.join(unknown)}")
+        raise ConfigError(t("error.config.unknown_keys", source=where, keys=", ".join(unknown)))
 
     def text(key: str, default: str) -> str:
         item = table.get(key, default)
         if not isinstance(item, str):
-            raise ConfigError(f"{where}: {key} must be a string")
+            raise ConfigError(t("error.config.not_string", source=where, key=key))
         return item.strip()
 
     url = text("webhook_url", "") or None
@@ -207,11 +228,16 @@ def _parse_notify(value: object, source: str) -> DiscordConfig | None:
             raise ConfigError(f"{where}: webhook_url: {exc}") from None
     events = table.get("events", ["start", "complete"])
     if not isinstance(events, list) or not all(isinstance(e, str) for e in events):
-        raise ConfigError(f"{where}: events must be a list of strings")
+        raise ConfigError(t("error.config.events_not_list", source=where))
     bad = sorted(set(events) - set(EVENT_KINDS))
     if bad:
         raise ConfigError(
-            f"{where}: unknown event(s): {', '.join(bad)} (choose from {', '.join(EVENT_KINDS)})"
+            t(
+                "error.config.unknown_events",
+                source=where,
+                events=", ".join(bad),
+                choices=", ".join(EVENT_KINDS),
+            )
         )
     return DiscordConfig(
         webhook_url=url,

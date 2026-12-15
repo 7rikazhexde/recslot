@@ -61,5 +61,5 @@ place.
   Manager). ffmpeg is a child process and keeps running after the GUI exits.
   Delete the half-written `_crop_resize.mp4` and process the moved recording
   again with `recslot crop` or "動画処理を開始".
-- Closing the GUI does not stop ffmpeg; making a closed GUI stop its jobs
-  could be a follow-up.
+- Closing the GUI did not stop ffmpeg; "Close now" cancels the jobs since
+  #11.

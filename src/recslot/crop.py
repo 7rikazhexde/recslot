@@ -115,13 +115,13 @@ def parse_crop(text: str) -> CropRect:
     """Parse ``W:H:X:Y`` or ``crop=W:H:X:Y`` (the form ffmpeg's crop filter uses)."""
     parts = text.strip().removeprefix("crop=").split(":")
     if len(parts) != 4:
-        raise CropError(f"crop must be W:H:X:Y such as 912:509:44:314, got {text!r}")
+        raise CropError(t("error.crop.format", value=repr(text)))
     try:
         width, height, x, y = (int(part) for part in parts)
     except ValueError as exc:
-        raise CropError(f"crop values must be integers, got {text!r}") from exc
+        raise CropError(t("error.crop.not_integers", value=repr(text))) from exc
     if width <= 0 or height <= 0 or x < 0 or y < 0:
-        raise CropError(f"crop size must be positive and its position not negative: {text!r}")
+        raise CropError(t("error.crop.not_positive", value=repr(text)))
     return CropRect(width, height, x, y)
 
 
@@ -133,9 +133,9 @@ def preset_label(name: str) -> str:
 def check_preset_name(name: str) -> None:
     """Raise CropError unless ``name`` can be a preset name."""
     if not PRESET_NAME.match(name):
-        raise CropError(f"preset name {name!r}: use letters, digits, '-' and '_' only")
+        raise CropError(t("error.crop.preset_name", name=repr(name)))
     if name == AUTO_CROP:
-        raise CropError(f"{AUTO_CROP!r} is reserved for automatic detection")
+        raise CropError(t("error.crop.reserved", name=repr(AUTO_CROP)))
 
 
 def resolve_crop(text: str, presets: dict[str, CropRect]) -> CropRect:
@@ -143,8 +143,8 @@ def resolve_crop(text: str, presets: dict[str, CropRect]) -> CropRect:
     if text in presets:
         return presets[text]
     if PRESET_NAME.match(text) and ":" not in text:
-        known = ", ".join(sorted(presets)) or "none configured"
-        raise CropError(f"unknown crop preset {text!r} (presets: {known})")
+        known = ", ".join(sorted(presets)) or t("error.crop.no_presets")
+        raise CropError(t("error.crop.unknown_preset", name=repr(text), known=known))
     return parse_crop(text)
 
 
@@ -183,17 +183,14 @@ def detect_rect(source: Path, echo: Printer) -> DetectedCrop:
         mark = "ok" if attempt.accepted else "--"
         echo(f"auto crop [{mark}] {attempt.method}: {attempt.rect or 'none'}: {attempt.reason}")
     if found.rect is None or found.method is None:
-        raise NoCropFoundError(
-            "auto crop: no crop rectangle found; use a preset or choose it by hand"
-        )
+        raise NoCropFoundError(t("error.crop.not_found"))
     return DetectedCrop(found.rect, found.method)
 
 
 def check_inside(rect: CropRect, info: VideoInfo) -> None:
     if rect.x + rect.width > info.width or rect.y + rect.height > info.height:
         raise OutsideVideoError(
-            f"{rect} goes outside the {info.width}x{info.height} video "
-            "(is it already cropped, or is the preset for another video?)"
+            t("error.crop.outside", rect=rect, width=info.width, height=info.height)
         )
 
 
@@ -573,7 +570,7 @@ class Cropper:
         if method not in METHODS:
             raise CropError(f"method must be one of {', '.join(METHODS)}, got {method!r}")
         if self.ffmpeg is None:
-            raise CropError("ffmpeg not found; add it to PATH")
+            raise CropError(t("error.ffmpeg_missing"))
         started = self.clock()
         self.last_detected = None
         try:
@@ -670,11 +667,11 @@ def plan_outputs(
     out of the folder means a second run does not process its own results again.
     """
     if not source.exists():
-        raise CropError(f"input not found: {source}")
+        raise CropError(t("error.crop.input_missing", path=source))
     if source.is_dir():
         videos = find_videos(source)
         if not videos:
-            raise CropError(f"no mp4/mov files in {source}")
+            raise CropError(t("error.crop.no_videos", path=source))
         folder = output or source / batch_folder
         pairs = []
         for video in videos:
@@ -683,7 +680,7 @@ def plan_outputs(
         return pairs
     if output is not None:
         if output.exists() and not overwrite:
-            raise CropError(f"{output} already exists; pass -y to overwrite it")
+            raise CropError(t("error.crop.output_exists", path=output))
         return [(source, output)]
     folder = source.parent / batch_folder if file_in_folder else source.parent
     return [(source, unique_path(folder / f"{source.stem}{suffix}{source.suffix}"))]

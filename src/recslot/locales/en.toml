@@ -414,3 +414,73 @@ crf = "NVENC quality (default: {default})"
 nvenc_preset = "NVENC preset (default: {default})"
 encode_method = "auto: GPU, falling back to legacy (default); gpu: GPU only; legacy: CPU filters"
 overwrite = "overwrite existing output files"
+
+[error]
+ffmpeg_missing = "ffmpeg not found; add it to PATH"
+ffprobe_missing = "ffprobe not found; add it to PATH"
+video_unreadable = "cannot read {path}: {reason}"
+
+[error.config]
+not_found = "config file not found: {path}"
+unreadable = "cannot read config file {path}: {error}"
+unknown_keys = "{source}: unknown key(s): {keys}"
+unknown_keys_in = "{source}: unknown key(s) in {table}: {keys}"
+not_string = "{source}: {key} must be a string"
+not_table = "{source}: {table} must be a table"
+lead = "{source}: lead must be a non-negative integer"
+preset_not_string = "{source}: [crop.presets] {name} must be a string like \"W:H:X:Y\""
+resize_width = "{source}: {table} width must be an integer of 2 or more"
+margin = "{source}: margin must be a duration such as \"1s\" or seconds"
+events_not_list = "{source}: events must be a list of strings"
+unknown_events = "{source}: unknown event(s): {events} (choose from {choices})"
+
+[error.crop]
+format = "crop must be W:H:X:Y such as 912:509:44:314, got {value}"
+not_integers = "crop values must be integers, got {value}"
+not_positive = "crop size must be positive and its position not negative: {value}"
+preset_name = "preset name {name}: use letters, digits, '-' and '_' only"
+reserved = "{name} is reserved for automatic detection"
+unknown_preset = "unknown crop preset {name} (presets: {known})"
+no_presets = "none configured"
+not_found = "auto crop: no crop rectangle found; use a preset or choose it by hand"
+outside = "{rect} goes outside the {width}x{height} video (is it already cropped, or is the preset for another video?)"
+input_missing = "input not found: {path}"
+no_videos = "no mp4/mov files in {path}"
+output_exists = "{path} already exists; pass -y to overwrite it"
+
+[error.detect]
+empty_interval = "the interval {begin}-{end} s is empty"
+unknown_method = "unknown method {method}; use {choices}"
+frame_unreadable = "cannot read a frame at {seconds} s: {reason}"
+
+[error.hotkey]
+supported = "modifiers: ctrl, alt, shift, win; keys: f1-f24, a-z, 0-9 (case-insensitive, joined with '+', e.g. alt+f9)"
+invalid = "invalid hotkey {text}. Supported {supported}"
+modifier = "unsupported modifier {name} in {text}. Supported {supported}"
+duplicate = "duplicate modifier {name} in {text}"
+no_key = "hotkey {text} has no non-modifier key"
+key = "unsupported key {name} in {text}. Supported {supported}"
+
+[error.notify]
+webhook_url = "not a Discord webhook URL ({url}); expected https://discord.com/api/webhooks/<id>/<token>"
+
+[error.schedule]
+time = "invalid time {text}: expected HH:MM or HH:MM:SS"
+time_range = "invalid time {text}: out of range"
+duration = "invalid duration {text}: expected forms like 90m, 1h30m, 45s or 2h"
+margin = "invalid margin {text}: expected seconds such as 2 or 1.5, or a duration such as 2s"
+duration_zero = "recording duration must be greater than zero"
+duration_long = "recording duration must not exceed 24 hours"
+margin_negative = "margin must not be negative"
+margin_long = "margin must not exceed 10 minutes"
+start_or_now = "specify exactly one of --start or --now"
+end_or_duration = "specify exactly one of --end or --duration"
+past = "start time {start} is in the past (now {now})"
+
+[error.sender]
+windows_only = "sending hotkeys is only supported on Windows (use --dry-run elsewhere)"
+
+[error.state]
+malformed = "malformed state file: {error}"
+not_object = "malformed state file: not a JSON object"
+unreadable = "cannot read {path}: {error}"

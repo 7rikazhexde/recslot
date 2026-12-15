@@ -15,6 +15,7 @@ from pathlib import Path
 
 from recslot.crop import CropRect
 from recslot.cropdetect import CommandRunner, DetectError, run_capture
+from recslot.i18n import t
 
 DEFAULT_FPS = 30.0
 
@@ -126,7 +127,7 @@ class FrameSource:
 
     def facts(self) -> VideoFacts:
         if self.ffprobe is None:
-            raise DetectError("ffprobe not found; add it to PATH")
+            raise DetectError(t("error.ffprobe_missing"))
         code, out, err = self.run(
             [
                 self.ffprobe,
@@ -152,7 +153,7 @@ class FrameSource:
             )
         except (ValueError, KeyError, IndexError, TypeError):
             reason = err.strip().splitlines()[-1] if err.strip() else f"exit code {code}"
-            raise DetectError(f"cannot read {self.path}: {reason}") from None
+            raise DetectError(t("error.video_unreadable", path=self.path, reason=reason)) from None
 
     def frame_command(self, seconds: float) -> list[str]:
         return [
@@ -176,9 +177,11 @@ class FrameSource:
     def frame(self, seconds: float) -> bytes:
         """The frame at ``seconds`` as PNG bytes, in the video's own size."""
         if self.ffmpeg is None:
-            raise DetectError("ffmpeg not found; add it to PATH")
+            raise DetectError(t("error.ffmpeg_missing"))
         code, out, err = self.run(self.frame_command(seconds))
         if code != 0 or not out:
             lines: Sequence[str] = err.strip().splitlines() or [f"exit code {code}"]
-            raise DetectError(f"cannot read a frame at {seconds:.2f} s: {lines[-1]}")
+            raise DetectError(
+                t("error.detect.frame_unreadable", seconds=f"{seconds:.2f}", reason=lines[-1])
+            )
         return out

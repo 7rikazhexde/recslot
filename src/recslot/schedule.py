@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
+from recslot.i18n import t
+
 MAX_DURATION = timedelta(hours=24)
 MAX_MARGIN = timedelta(minutes=10)
 # A start time this far in the past is still accepted and treated as "start now",
@@ -22,11 +24,11 @@ def parse_time_of_day(text: str) -> time:
     """Parse ``HH:MM`` or ``HH:MM:SS`` into a :class:`datetime.time`."""
     match = _TIME_RE.match(text.strip())
     if not match:
-        raise ScheduleError(f"invalid time {text!r}: expected HH:MM or HH:MM:SS")
+        raise ScheduleError(t("error.schedule.time", text=repr(text)))
     hour, minute = int(match.group(1)), int(match.group(2))
     second = int(match.group(3)) if match.group(3) is not None else 0
     if hour > 23 or minute > 59 or second > 59:
-        raise ScheduleError(f"invalid time {text!r}: out of range")
+        raise ScheduleError(t("error.schedule.time_range", text=repr(text)))
     return time(hour, minute, second)
 
 
@@ -35,7 +37,7 @@ def parse_duration(text: str) -> timedelta:
     stripped = text.strip()
     match = _DURATION_RE.match(stripped)
     if not stripped or not match or not any(match.groups()):
-        raise ScheduleError(f"invalid duration {text!r}: expected forms like 90m, 1h30m, 45s or 2h")
+        raise ScheduleError(t("error.schedule.duration", text=repr(text)))
     hours, minutes, seconds = (int(g) if g else 0 for g in match.groups())
     return timedelta(hours=hours, minutes=minutes, seconds=seconds)
 
@@ -51,23 +53,21 @@ def parse_margin(text: str) -> timedelta:
     try:
         return parse_duration(stripped)
     except ScheduleError:
-        raise ScheduleError(
-            f"invalid margin {text!r}: expected seconds such as 2 or 1.5, or a duration such as 2s"
-        ) from None
+        raise ScheduleError(t("error.schedule.margin", text=repr(text))) from None
 
 
 def validate_duration(duration: timedelta) -> None:
     if duration <= timedelta(0):
-        raise ScheduleError("recording duration must be greater than zero")
+        raise ScheduleError(t("error.schedule.duration_zero"))
     if duration > MAX_DURATION:
-        raise ScheduleError("recording duration must not exceed 24 hours")
+        raise ScheduleError(t("error.schedule.duration_long"))
 
 
 def validate_margin(margin: timedelta) -> None:
     if margin < timedelta(0):
-        raise ScheduleError("margin must not be negative")
+        raise ScheduleError(t("error.schedule.margin_negative"))
     if margin > MAX_MARGIN:
-        raise ScheduleError("margin must not exceed 10 minutes")
+        raise ScheduleError(t("error.schedule.margin_long"))
 
 
 @dataclass(frozen=True)
@@ -119,9 +119,9 @@ def resolve_schedule(
     """
     validate_margin(margin)
     if start_now == (start is not None):
-        raise ScheduleError("specify exactly one of --start or --now")
+        raise ScheduleError(t("error.schedule.start_or_now"))
     if (end is None) == (duration is None):
-        raise ScheduleError("specify exactly one of --end or --duration")
+        raise ScheduleError(t("error.schedule.end_or_duration"))
 
     if start_now:
         start_at = now
@@ -130,7 +130,7 @@ def resolve_schedule(
         candidate = datetime.combine(now.date(), start, tzinfo=now.tzinfo)
         if candidate < now - PAST_START_GRACE:
             raise ScheduleError(
-                f"start time {start.isoformat()} is in the past (now {now.strftime('%H:%M:%S')})"
+                t("error.schedule.past", start=start.isoformat(), now=now.strftime("%H:%M:%S"))
             )
         start_at = max(candidate, now)
 

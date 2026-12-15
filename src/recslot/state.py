@@ -9,6 +9,8 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
+from recslot.i18n import t
+
 STATE_FILE_NAME = "state.json"
 STOP_REQUEST_FILE_NAME = "stop.request"
 
@@ -69,7 +71,7 @@ class RunState:
                 updated_at=datetime.fromisoformat(str(data["updated_at"])),
             )
         except (KeyError, TypeError, ValueError) as exc:
-            raise StateError(f"malformed state file: {exc}") from exc
+            raise StateError(t("error.state.malformed", error=exc)) from exc
 
 
 class AlreadyRunningError(RuntimeError):
@@ -106,13 +108,13 @@ class StateStore:
         except FileNotFoundError:
             return None
         except OSError as exc:
-            raise StateError(f"cannot read {self.state_path}: {exc}") from exc
+            raise StateError(t("error.state.unreadable", path=self.state_path, error=exc)) from exc
         try:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise StateError(f"malformed state file: {exc}") from exc
+            raise StateError(t("error.state.malformed", error=exc)) from exc
         if not isinstance(data, dict):
-            raise StateError("malformed state file: not a JSON object")
+            raise StateError(t("error.state.not_object"))
         return RunState.from_dict(data)
 
     def write(self, state: RunState) -> None:

@@ -133,3 +133,28 @@ def test_cli_bad_environment_language(
     config.write_text("", encoding="utf-8")
     assert main(["--config", str(config), "resize", str(tmp_path)]) == 1
     assert "RECSLOT_LANG must be one of ja, en" in capsys.readouterr().err
+
+
+def test_value_check_errors_follow_the_language() -> None:
+    # Issue #12: the errors of config.toml, times, hotkeys and crop values.
+    from recslot.config import ConfigError, parse_config
+    from recslot.crop import CropError, parse_crop
+    from recslot.hotkey import HotkeyError, parse_hotkey
+    from recslot.schedule import ScheduleError, parse_duration
+
+    with pytest.raises(ConfigError, match="不明なキーがあります: colour"):
+        parse_config({"colour": "red"}, "config.toml")
+    with pytest.raises(CropError, match=r"W:H:X:Y で指定してください（指定: '1:2'）"):
+        parse_crop("1:2")
+    with pytest.raises(HotkeyError, match="修飾キーは ctrl"):
+        parse_hotkey("alt+")
+    with pytest.raises(ScheduleError, match="90m、1h30m"):
+        parse_duration("soon")
+
+
+@pytest.mark.lang("en")
+def test_value_check_errors_in_english() -> None:
+    from recslot.schedule import ScheduleError, parse_duration
+
+    with pytest.raises(ScheduleError, match="expected forms like 90m"):
+        parse_duration("soon")

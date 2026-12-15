@@ -81,6 +81,7 @@ def test_frame_is_png_bytes() -> None:
     assert source(frame=(0, b"\x89PNG...", "")).frame(12.5) == b"\x89PNG..."
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_frame_failure_is_an_error() -> None:
     with pytest.raises(DetectError, match=r"12\.50 s: broken"):
         source(frame=(1, b"", "broken\n")).frame(12.5)

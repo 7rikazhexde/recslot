@@ -23,6 +23,7 @@ class TestParseMargin:
     def test_valid(self, text: str, seconds: float) -> None:
         assert parse_margin(text) == timedelta(seconds=seconds)
 
+    @pytest.mark.lang("en")  # the message is checked in English
     @pytest.mark.parametrize("text", ["", "abc", "-1", "1.", "2 s", "1,5"])
     def test_invalid_names_the_margin(self, text: str) -> None:
         with pytest.raises(ScheduleError, match="invalid margin"):
@@ -84,6 +85,7 @@ class TestResolveSchedule:
         schedule = resolve_schedule(NOW, start=time(21, 0), end=time(21, 0))
         assert schedule.planned_stop_at - schedule.start_at == timedelta(hours=24)
 
+    @pytest.mark.lang("en")  # the message is checked in English
     def test_start_in_past_is_error(self) -> None:
         with pytest.raises(ScheduleError, match="past"):
             resolve_schedule(NOW, start=time(19, 58), duration=timedelta(minutes=5))

@@ -413,3 +413,73 @@ crf = "NVENC の画質（既定: {default}）"
 nvenc_preset = "NVENC のプリセット（既定: {default}）"
 encode_method = "auto: GPU、だめなら legacy（既定）。gpu: GPU だけ。legacy: CPU のフィルター"
 overwrite = "既存の出力ファイルを上書きします"
+
+[error]
+ffmpeg_missing = "ffmpeg が見つかりません。PATH に追加してください"
+ffprobe_missing = "ffprobe が見つかりません。PATH に追加してください"
+video_unreadable = "{path} を読めません: {reason}"
+
+[error.config]
+not_found = "設定ファイルが見つかりません: {path}"
+unreadable = "設定ファイル {path} を読めません: {error}"
+unknown_keys = "{source}: 不明なキーがあります: {keys}"
+unknown_keys_in = "{source}: {table} に不明なキーがあります: {keys}"
+not_string = "{source}: {key} は文字列で指定してください"
+not_table = "{source}: {table} はテーブルで指定してください"
+lead = "{source}: lead は 0 以上の整数で指定してください"
+preset_not_string = "{source}: [crop.presets] {name} は \"W:H:X:Y\" の形の文字列で指定してください"
+resize_width = "{source}: {table} の width は 2 以上の整数で指定してください"
+margin = "{source}: margin は \"1s\" のような時間か、秒数で指定してください"
+events_not_list = "{source}: events は文字列のリストで指定してください"
+unknown_events = "{source}: 不明なイベントがあります: {events}（{choices} から選んでください）"
+
+[error.crop]
+format = "crop は 912:509:44:314 のように W:H:X:Y で指定してください（指定: {value}）"
+not_integers = "crop の値は整数で指定してください（指定: {value}）"
+not_positive = "crop の大きさは 1 以上、位置は 0 以上で指定してください（指定: {value}）"
+preset_name = "プリセット名 {name}: 英数字と「-」「_」だけを使ってください"
+reserved = "{name} は自動解析用の名前なので使えません"
+unknown_preset = "crop のプリセット {name} がありません（プリセット: {known}）"
+no_presets = "未設定"
+not_found = "auto crop: クロップ範囲が見つかりませんでした。プリセットを使うか、手動で選んでください"
+outside = "{rect} は {width}x{height} の動画からはみ出します（クロップ済みの動画か、別の動画用のプリセットではありませんか？）"
+input_missing = "入力が見つかりません: {path}"
+no_videos = "{path} に mp4/mov ファイルがありません"
+output_exists = "{path} はすでにあります。上書きするには -y を付けてください"
+
+[error.detect]
+empty_interval = "区間 {begin}-{end} 秒が空です"
+unknown_method = "方式 {method} はありません。{choices} から選んでください"
+frame_unreadable = "{seconds} 秒のフレームを読めません: {reason}"
+
+[error.hotkey]
+supported = "修飾キーは ctrl、alt、shift、win、キーは f1-f24、a-z、0-9 です（大文字と小文字は区別せず、「+」でつなぎます。例：alt+f9）"
+invalid = "ホットキー {text} は正しくありません。{supported}"
+modifier = "{text} の修飾キー {name} は使えません。{supported}"
+duplicate = "{text} で修飾キー {name} が重複しています"
+no_key = "ホットキー {text} に修飾キー以外のキーがありません"
+key = "{text} のキー {name} は使えません。{supported}"
+
+[error.notify]
+webhook_url = "Discord の Webhook URL ではありません（{url}）。https://discord.com/api/webhooks/<id>/<token> の形で指定してください"
+
+[error.schedule]
+time = "時刻 {text} は正しくありません。HH:MM か HH:MM:SS で指定してください"
+time_range = "時刻 {text} は範囲外です"
+duration = "時間 {text} は正しくありません。90m、1h30m、45s、2h のように指定してください"
+margin = "margin {text} は正しくありません。2 や 1.5 のような秒数か、2s のような時間で指定してください"
+duration_zero = "録画時間は 0 より長くしてください"
+duration_long = "録画時間は 24 時間以内にしてください"
+margin_negative = "margin は 0 以上にしてください"
+margin_long = "margin は 10 分以内にしてください"
+start_or_now = "--start と --now のどちらか一方だけを指定してください"
+end_or_duration = "--end と --duration のどちらか一方だけを指定してください"
+past = "開始時刻 {start} は過ぎています（現在 {now}）"
+
+[error.sender]
+windows_only = "ホットキーの送信は Windows でだけ使えます（ほかの環境では --dry-run を使ってください）"
+
+[error.state]
+malformed = "状態ファイルが壊れています: {error}"
+not_object = "状態ファイルが壊れています: JSON のオブジェクトではありません"
+unreadable = "{path} を読めません: {error}"

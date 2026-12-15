@@ -485,7 +485,7 @@ class TestProcessVideos:
             ("", "ip", "", "選んでください"),
             ("a.mp4", "", "", "crop処理か resize処理を選んでください"),
             ("a.mp4", "", "x", "整数"),
-            ("missing.mp4", "ip", "", "input not found"),
+            ("missing.mp4", "ip", "", "入力が見つかりません"),
         ],
     )
     def test_bad_input(

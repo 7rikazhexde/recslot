@@ -145,6 +145,7 @@ class TestConfigFile:
         config = parse_config({"notify": {"discord": {"events": ["error"]}}})
         assert config.discord == DiscordConfig(events=frozenset({"error"}))
 
+    @pytest.mark.lang("en")  # the message is checked in English
     @pytest.mark.parametrize(
         ("table", "message"),
         [

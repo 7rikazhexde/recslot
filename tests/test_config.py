@@ -20,6 +20,7 @@ def test_missing_default_file_gives_defaults(
     assert load_config(None) == Config()
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_missing_explicit_file_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="config file not found"):
         load_config(tmp_path / "none.toml")

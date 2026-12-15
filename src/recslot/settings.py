@@ -52,7 +52,7 @@ def read_raw(path: Path) -> dict[str, object]:
         with path.open("rb") as file:
             return tomllib.load(file)
     except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigError(f"cannot read config file {path}: {exc}") from exc
+        raise ConfigError(t("error.config.unreadable", path=path, error=exc)) from exc
 
 
 def _discord_table(raw: dict[str, object]) -> dict[str, object]:

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from recslot.hotkey import Hotkey, Key
+from recslot.i18n import t
 
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
@@ -59,9 +60,7 @@ class SendInputSender:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if sys.platform != "win32":
-            raise UnsupportedPlatformError(
-                "sending hotkeys is only supported on Windows (use --dry-run elsewhere)"
-            )
+            raise UnsupportedPlatformError(t("error.sender.windows_only"))
         self._delay = delay
         self._sleep = sleep
         self._send_one = _make_win32_sender()

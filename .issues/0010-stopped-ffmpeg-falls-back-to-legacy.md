@@ -29,8 +29,10 @@ be deleted.
 - [x] Remove the half-written output (an MP4 without its index cannot be
       played) and say so in the log
 - [x] Tests
-- [ ] Not covered: `recslot crop` in the foreground, whose ffmpeg writes to
-      the console (no captured output to tell the two apart)
+- [x] Not changed, on purpose: `recslot crop` in the foreground. Its ffmpeg
+      writes to the console, so there is no captured output to tell an
+      ended ffmpeg from a failed one. Ctrl+C there already stops both
+      recslot and ffmpeg without a fallback.
 
 ## Result
 

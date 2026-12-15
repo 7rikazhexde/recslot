@@ -288,11 +288,13 @@ class TestRunSession:
         session.wait(15)
         assert finished == [(Outcome.STOPPED, None)]
 
+    @pytest.mark.lang("en")  # the message is checked in English
     def test_bad_margin_names_the_field(self, tmp_path: Path) -> None:
         session, _ = self.make(tmp_path)
         with pytest.raises(FormError, match="invalid margin"):
             session.start(FormValues(duration="82m", margin="2 sec", dry_run=True))
 
+    @pytest.mark.lang("en")  # the message is checked in English
     def test_invalid_input_is_a_form_error(self, tmp_path: Path) -> None:
         session, _ = self.make(tmp_path)
         with pytest.raises(FormError, match="duration"):

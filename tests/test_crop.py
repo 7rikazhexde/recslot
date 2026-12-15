@@ -45,6 +45,7 @@ def test_parse_crop_rejects(text: str) -> None:
         parse_crop(text)
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_resolve_crop_prefers_presets() -> None:
     presets = {"ip": CropRect(826, 462, 0, 665)}
     assert resolve_crop("ip", presets) == CropRect(826, 462, 0, 665)
@@ -72,6 +73,7 @@ def test_align_stays_inside_the_chosen_rectangle() -> None:
     assert aligned.width % 2 == 0 and aligned.height % 2 == 0
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_align_rejects_rectangles_outside_the_video() -> None:
     with pytest.raises(CropError, match="outside the 1920x1080 video"):
         align_crop_for_nvdec(CropRect(826, 462, 0, 665), FHD)
@@ -198,6 +200,7 @@ def test_cropper_without_probe_goes_legacy(tmp_path: Path) -> None:
     assert lines[0] == "gpu: cannot read the video stream with ffprobe"
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_cropper_stops_when_the_crop_is_outside_the_video(tmp_path: Path) -> None:
     # e.g. the preset of the original video applied to an already cropped one
     run = FakeRun()
@@ -219,6 +222,7 @@ def test_cropper_legacy_method(tmp_path: Path) -> None:
     assert "-vf" in run.commands[0]
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_cropper_needs_ffmpeg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("recslot.crop.shutil.which", lambda name: None)
     with pytest.raises(CropError, match="ffmpeg not found"):
@@ -246,6 +250,7 @@ def test_plan_file_next_to_itself(tmp_path: Path) -> None:
     assert plan_outputs(video, None, False) == [(video, tmp_path / "a_crop_2.mp4")]
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_plan_file_refuses_to_overwrite(tmp_path: Path) -> None:
     video = touch(tmp_path / "a.mp4")
     target = touch(tmp_path / "out.mp4")
@@ -265,6 +270,7 @@ def test_plan_folder_goes_to_cropped(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_plan_empty_folder_and_missing_input(tmp_path: Path) -> None:
     with pytest.raises(CropError, match="no mp4/mov"):
         plan_outputs(tmp_path, None, False)
@@ -286,6 +292,7 @@ def test_config_crop_and_resize_sections() -> None:
     assert parse_config({"crop": {"width": 480}, "resize": {"width": 640}}).resize.width == 640
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 @pytest.mark.parametrize(
     ("resize", "message"),
     [
@@ -299,6 +306,7 @@ def test_config_resize_errors(resize: dict[str, object], message: str) -> None:
         parse_config({"resize": resize})
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 @pytest.mark.parametrize(
     ("crop", "message"),
     [
@@ -457,6 +465,7 @@ def test_auto_plan_for_after_recording(tmp_path: Path) -> None:
     assert job.output == tmp_path / "rec_crop_resize.mp4"
 
 
+@pytest.mark.lang("en")  # the message is checked in English
 def test_auto_is_not_a_preset_name() -> None:
     with pytest.raises(ConfigError, match="reserved"):
         parse_config({"crop": {"presets": {"auto": "1:1:0:0"}}})

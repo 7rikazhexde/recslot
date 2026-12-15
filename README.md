@@ -393,8 +393,9 @@ starts, in this order:
 4. The Windows display language: `ja` if it is Japanese, otherwise `en`
 
 A language changed in the GUI settings applies when the GUI is opened again.
-Log lines (`CONFIG`, `VIDEO`, `CROP`, ...) and most error messages from checking values stay in
-English in both languages, so that logs read the same everywhere.
+Error messages from checking values (config.toml, times, hotkeys, crop values) follow the
+language too. Log lines (`CONFIG`, `VIDEO`, `CROP`, ...) stay in English in both languages, so
+that logs read the same everywhere.
 
 ### Editing the settings in the GUI
 

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from recslot.i18n import t
+
 
 class HotkeyError(ValueError):
     pass
@@ -68,16 +70,15 @@ KEYS: dict[str, Key] = _build_keys()
 
 
 def supported_keys_description() -> str:
-    return (
-        "modifiers: ctrl, alt, shift, win; "
-        "keys: f1-f24, a-z, 0-9 (case-insensitive, joined with '+', e.g. alt+f9)"
-    )
+    return t("error.hotkey.supported")
 
 
 def parse_hotkey(text: str) -> Hotkey:
     parts = [part.strip().lower() for part in text.split("+")]
     if not text.strip() or any(not part for part in parts):
-        raise HotkeyError(f"invalid hotkey {text!r}. Supported {supported_keys_description()}")
+        raise HotkeyError(
+            t("error.hotkey.invalid", text=repr(text), supported=supported_keys_description())
+        )
 
     *modifier_names, key_name = parts
     modifiers: list[Key] = []
@@ -86,18 +87,27 @@ def parse_hotkey(text: str) -> Hotkey:
         modifier = MODIFIERS.get(name)
         if modifier is None:
             raise HotkeyError(
-                f"unsupported modifier {name!r} in {text!r}. "
-                f"Supported {supported_keys_description()}"
+                t(
+                    "error.hotkey.modifier",
+                    name=repr(name),
+                    text=repr(text),
+                    supported=supported_keys_description(),
+                )
             )
         if modifier in modifiers:
-            raise HotkeyError(f"duplicate modifier {name!r} in {text!r}")
+            raise HotkeyError(t("error.hotkey.duplicate", name=repr(name), text=repr(text)))
         modifiers.append(modifier)
 
     key = KEYS.get(key_name)
     if key is None:
         if _MODIFIER_ALIASES.get(key_name, key_name) in MODIFIERS:
-            raise HotkeyError(f"hotkey {text!r} has no non-modifier key")
+            raise HotkeyError(t("error.hotkey.no_key", text=repr(text)))
         raise HotkeyError(
-            f"unsupported key {key_name!r} in {text!r}. Supported {supported_keys_description()}"
+            t(
+                "error.hotkey.key",
+                name=repr(key_name),
+                text=repr(text),
+                supported=supported_keys_description(),
+            )
         )
     return Hotkey(modifiers=tuple(modifiers), key=key)

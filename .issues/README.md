@@ -31,3 +31,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [9](0009-progress-of-long-jobs.md) | Show the progress of long crop/resize jobs | done |
 | [10](0010-stopped-ffmpeg-falls-back-to-legacy.md) | Ending the GPU ffmpeg by hand starts the legacy method on the same file | done |
 | [11](0011-cancel-a-crop-job.md) | Cancel a crop/resize job, and stop it when the GUI is closed | done |
+| [12](0012-translate-value-check-errors.md) | Translate the error messages of value checks | done |
