@@ -1,13 +1,13 @@
 # 🎬 recslot
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/img/banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/img/banner-light.png">
-  <img alt="recslot" src="docs/assets/img/banner-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-light.png">
+  <img alt="recslot" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-light.png">
 </picture>
 
 <p align="center">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
+<a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
 <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
 <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Platform: Windows"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
@@ -20,7 +20,7 @@
 <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white" alt="pre-commit"/></a>
 </p>
 
-[日本語版 README](README.ja.md)
+[日本語版 README](https://github.com/7rikazhexde/recslot/blob/main/README.ja.md)
 
 `recslot` is a small Windows command-line tool for scheduled screen recording.
 At the start time it sends NVIDIA App's "start recording" hotkey, and at the stop time
@@ -532,4 +532,4 @@ uv run pre-commit run --all-files   # check everything by hand
 
 ## 📄 License
 
-[MIT](LICENSE)
+[MIT](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)

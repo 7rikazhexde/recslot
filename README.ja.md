@@ -1,13 +1,13 @@
 # 🎬 recslot
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/img/banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/img/banner-light.png">
-  <img alt="recslot" src="docs/assets/img/banner-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-light.png">
+  <img alt="recslot" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/banner-light.png">
 </picture>
 
 <p align="center">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
+<a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
 <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
 <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Platform: Windows"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
@@ -20,7 +20,7 @@
 <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white" alt="pre-commit"/></a>
 </p>
 
-[English README](README.md)
+[English README](https://github.com/7rikazhexde/recslot/blob/main/README.md)
 
 `recslot` は、画面録画を予約するための Windows 向けコマンドラインツールです。
 開始時刻に NVIDIA App の「録画開始」ホットキーを送り、停止時刻（または指定した録画時間の経過後）に「録画停止」ホットキーを送ります。
@@ -516,4 +516,4 @@ uv run pre-commit run --all-files   # 手動ですべてを確認する
 
 ## 📄 ライセンス
 
-[MIT](LICENSE)
+[MIT](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)
