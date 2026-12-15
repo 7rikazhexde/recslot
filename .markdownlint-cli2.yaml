@@ -3,6 +3,16 @@ config:
   # The Japanese README is written one sentence per line, and table cells hold
   # whole sentences, so a line-length limit does not fit either README.
   MD013: false
+  # The READMEs open with HTML: a <picture> banner that follows the dark/light
+  # theme, and a centred row of badges. Allow only those elements.
+  MD033:
+    allowed_elements:
+      - picture
+      - source
+      - img
+      - p
+      - a
+      - br
 
 ignores:
   - ".venv/**"

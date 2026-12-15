@@ -8,7 +8,7 @@ created: 2026-12-16
 
 ## Summary
 
-#4 translated the GUI, notifications and CLI messages, but the errors raised
+Issue #4 translated the GUI, notifications and CLI messages, but the errors raised
 while checking values stayed in English: config.toml, times and durations,
 hotkeys, crop values and presets, the crop/resize inputs, the state file and
 the Discord webhook URL. A Japanese user typing a wrong time got an English
