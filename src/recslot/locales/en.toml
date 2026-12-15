@@ -72,6 +72,8 @@ video_target_hint = "Recorded mp4 / mov"
 video_target_tooltip = "For a folder, all videos directly in it are processed (written to cropped / resized)"
 process = "Process videos"
 process_tooltip = "Runs the checked crop and resize on the chosen videos (independent of the reservation)"
+cancel = "Cancel processing"
+cancel_tooltip = "Cancels the running and queued crop and resize jobs (the unfinished file is removed)"
 crop_hint = "Crops the chosen preset's area in the background (name_crop.mp4, or name_crop_resize.mp4 with resize). Register presets under \"Crop and resize\" in the settings"
 auto_hint = "Detects the moving area of each video and crops it. Assumes a recording with a single video window on screen. Use a preset if the area is not what you want"
 select_hint = "Pick the area by dragging over a video frame and save it as a preset (uses the file in \"Videos to process\" below; asks for a file if it is empty)"
@@ -113,6 +115,7 @@ explorer_failed = "Could not open Explorer: {error}"
 error = "Error: {error}"
 closing_stop = "Stopping because the window is closing"
 close_after = "Closing when crop and resize are done"
+cancelled = "Cancelled {count} crop/resize job(s)"
 
 [gui.log_level]
 warn = "Warnings and errors"
@@ -177,7 +180,7 @@ go = "Continue"
 
 [gui.close]
 title = "Crop and resize are running"
-body = "{count} video(s) left to process.\nIf you close now, the rest are not processed and no completion notification is sent. The file in progress may be left incomplete."
+body = "{count} video(s) left to process.\nIf you close now, processing is cancelled: the rest are not processed and no completion notification is sent. The unfinished file is removed."
 now = "Close now"
 after = "Close when done"
 

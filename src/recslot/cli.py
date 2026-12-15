@@ -91,6 +91,7 @@ from recslot.state import (
 EXIT_ERROR = 1
 STOP_CONFIRM_TIMEOUT = 5.0
 STOP_POLL_INTERVAL = 0.1
+CANCEL_WAIT_SECONDS = 10.0  # for the cancelled crop jobs to end their ffmpeg
 
 
 class UsageError(ValueError):
@@ -415,6 +416,9 @@ def cmd_run(
         try:
             queue.wait()
         except KeyboardInterrupt:
+            # Without this the ffmpeg of the running job outlives recslot.
+            queue.cancel_all()
+            queue.wait(timeout=CANCEL_WAIT_SECONDS)
             return 130
         runner.close_notifications()
     return outcome.exit_code

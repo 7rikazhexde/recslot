@@ -7,6 +7,8 @@ no cuvid decoder, or that ffmpeg run fails, the legacy method is used instead:
 GPU decode, CPU ``crop``/``scale``, upload, NVENC, AAC audio.
 """
 
+import atexit
+import contextlib
 import json
 import queue
 import re
@@ -14,6 +16,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -80,6 +83,7 @@ class VideoInfo:
     codec: str
     width: int
     height: int
+    duration: float | None = None  # seconds, for progress; None if ffprobe did not say
 
 
 @dataclass(frozen=True)
@@ -320,7 +324,7 @@ def probe(path: Path, ffprobe: str | None = None) -> VideoInfo | None:
         "-select_streams",
         "v:0",
         "-show_entries",
-        "stream=codec_name,width,height",
+        "stream=codec_name,width,height:format=duration",
         "-of",
         "json",
         str(path),
@@ -329,10 +333,24 @@ def probe(path: Path, ffprobe: str | None = None) -> VideoInfo | None:
         result = subprocess.run(
             command, capture_output=True, text=True, encoding="utf-8", check=False
         )
-        stream = json.loads(result.stdout)["streams"][0]
-        return VideoInfo(str(stream["codec_name"]), int(stream["width"]), int(stream["height"]))
+        data = json.loads(result.stdout)
+        stream = data["streams"][0]
+        return VideoInfo(
+            str(stream["codec_name"]),
+            int(stream["width"]),
+            int(stream["height"]),
+            _duration(data.get("format", {}).get("duration")),
+        )
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return None
+
+
+def _duration(value: object) -> float | None:
+    try:
+        seconds = float(str(value))
+    except ValueError:
+        return None
+    return seconds if seconds > 0 else None
 
 
 def run_process(command: Sequence[str]) -> int:
@@ -346,31 +364,187 @@ BACKGROUND_FLAGS = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getat
     subprocess, "CREATE_NO_WINDOW", 0
 )
 ERROR_TAIL_LINES = 3
+# Errors only, and machine-readable progress on stdout instead of the stats line.
+BACKGROUND_OPTIONS: tuple[str, ...] = ("-loglevel", "error", "-nostats", "-progress", "pipe:1")
+PROGRESS_INTERVAL = 30.0  # seconds between progress lines
+# A job running slower than real time after this long gets one warning (issue #7 ran
+# at about 0.04x and looked like any other job).
+SLOW_AFTER = 60.0
+SLOW_SPEED = 1.0
+# Exit codes of an ffmpeg ended from outside without an error message of its own:
+# Task Manager's "End task" and Python's kill() give 1, Stop-Process gives 0xFFFFFFFF.
+_STOP_EXIT_CODES = frozenset({1, -1, 0xFFFFFFFF})
 
 
-def background_runner(echo: Printer) -> Runner:
+class JobStopped(CropError):
+    """The ffmpeg of a job was ended: cancelled by recslot, or ended from outside."""
+
+    def __init__(self, cancelled: bool) -> None:
+        self.cancelled = cancelled
+        super().__init__("cancelled" if cancelled else "ffmpeg was ended from outside")
+
+
+def format_duration(seconds: float) -> str:
+    """``m:ss``, or ``h:mm:ss`` from one hour."""
+    total = max(0, int(seconds))
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+class JobControl:
+    """One job's ffmpeg, seen from other threads: cancel it, and report its progress.
+
+    ``attach`` / ``finish`` are called by the runner around each ffmpeg run;
+    ``cancel`` may come from any thread (the GUI, Ctrl+C, interpreter exit).
+    """
+
+    def __init__(
+        self,
+        echo: Printer,
+        clock: Callable[[], float] = time.monotonic,
+        interval: float = PROGRESS_INTERVAL,
+    ) -> None:
+        self._echo = echo
+        self._clock = clock
+        self._interval = interval
+        self._lock = threading.Lock()
+        self._process: subprocess.Popen[str] | None = None
+        self.cancelled = False
+        self.stopped = False  # the last run was ended without an error of its own
+        self._label = ""
+        self._duration: float | None = None
+        self._started = 0.0
+        self._last_report = 0.0
+        self._warned_slow = False
+
+    def begin(self, label: str, duration: float | None) -> None:
+        """Called before each ffmpeg run of the job (the GPU one, then maybe legacy)."""
+        self._label = label
+        self._duration = duration
+        self._started = self._last_report = self._clock()
+        self._warned_slow = False
+        self.stopped = False
+
+    def attach(self, process: "subprocess.Popen[str]") -> None:
+        with self._lock:
+            self._process = process
+            cancelled = self.cancelled
+        if cancelled:  # cancelled between starting ffmpeg and getting here
+            _kill(process)
+
+    def finish(self, returncode: int, had_errors: bool) -> None:
+        with self._lock:
+            self._process = None
+        self.stopped = self.cancelled or (returncode in _STOP_EXIT_CODES and not had_errors)
+
+    def cancel(self) -> None:
+        with self._lock:
+            self.cancelled = True
+            process = self._process
+        if process is not None:
+            _kill(process)
+
+    def progress(self, done: float, speed: float | None) -> None:
+        """``done`` seconds of the video are written, at ``speed`` times real time."""
+        now = self._clock()
+        if (
+            not self._warned_slow
+            and speed is not None
+            and speed < SLOW_SPEED
+            and now - self._started >= SLOW_AFTER
+        ):
+            self._warned_slow = True
+            self._echo(
+                f"[{self._label}] slow: {speed:g}x, slower than real time{self._left(done, speed)}"
+            )
+        if now - self._last_report < self._interval:
+            return
+        self._last_report = now
+        if self._duration:
+            percent = min(100, int(done * 100 / self._duration))
+            position = f"{format_duration(done)} / {format_duration(self._duration)} ({percent} %"
+        else:
+            position = f"{format_duration(done)} ("
+        rate = f"{speed:g}x" if speed is not None else "speed unknown"
+        sep = ", " if self._duration else ""
+        self._echo(f"[{self._label}] progress {position}{sep}{rate}{self._left(done, speed)})")
+
+    def _left(self, done: float, speed: float | None) -> str:
+        if not self._duration or not speed:
+            return ""
+        return f", about {format_duration((self._duration - done) / speed)} left"
+
+
+def _kill(process: "subprocess.Popen[str]") -> None:
+    with contextlib.suppress(OSError):  # it has already exited
+        process.kill()
+
+
+def _parse_speed(value: str) -> float | None:
+    try:
+        return float(value.strip().removesuffix("x"))
+    except ValueError:
+        return None  # "N/A" at the start
+
+
+def background_runner(echo: Printer, control: JobControl | None = None) -> Runner:
     """A runner for background jobs: low priority, no window, ffmpeg's output captured.
 
-    Only the last lines of ffmpeg's output are shown, and only when it fails.
+    Only the last lines of ffmpeg's errors are shown, and only when it fails.
+    ffmpeg's ``-progress`` output goes to ``control``, which logs it at intervals
+    and can end the process.
     """
 
     def run(command: Sequence[str]) -> int:
-        result = subprocess.run(
-            [*command[:1], "-loglevel", "error", *command[1:]],
+        process = subprocess.Popen(
+            [*command[:1], *BACKGROUND_OPTIONS, *command[1:]],
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
             creationflags=BACKGROUND_FLAGS,
-            check=False,
         )
-        if result.returncode != 0:
-            for line in result.stderr.strip().splitlines()[-ERROR_TAIL_LINES:]:
+        errors: deque[str] = deque(maxlen=ERROR_TAIL_LINES)
+        reader = threading.Thread(
+            target=_collect, args=(process.stderr, errors), name="recslot-ffmpeg-err", daemon=True
+        )
+        reader.start()
+        if control is not None:
+            control.attach(process)
+        _read_progress(process.stdout, control)
+        code = process.wait()
+        reader.join()
+        if control is not None:
+            control.finish(code, bool(errors))
+        if code != 0:
+            for line in errors:
                 echo(f"ffmpeg: {line}")
-        return result.returncode
+        return code
 
     return run
+
+
+def _collect(stream: object, lines: "deque[str]") -> None:
+    for line in stream:  # type: ignore[attr-defined]
+        if line.strip():
+            lines.append(line.strip())
+
+
+def _read_progress(stream: object, control: JobControl | None) -> None:
+    """Read ffmpeg's ``key=value`` progress blocks; each ends with ``progress=...``."""
+    done: float | None = None
+    speed: float | None = None
+    for raw in stream:  # type: ignore[attr-defined]
+        key, _, value = raw.strip().partition("=")
+        if key == "out_time_us" and value.strip().lstrip("-").isdigit():
+            done = max(0, int(value)) / 1_000_000
+        elif key == "speed":
+            speed = _parse_speed(value)
+        elif key == "progress" and control is not None and done is not None:
+            control.progress(done, speed)
 
 
 @dataclass
@@ -384,6 +558,9 @@ class Cropper:
     clock: Callable[[], float] = time.perf_counter
     show_commands: bool = True
     detector: Detector = detect_rect
+    # Set by CropQueue for background jobs: cancelling, progress, and telling an ffmpeg
+    # ended from outside from a failed one (no legacy fallback after it, issue #10).
+    control: JobControl | None = None
     # How long the last run() took, and what it detected (auto crop only), for reports.
     last_seconds: float = field(default=0.0, init=False)
     last_detected: DetectedCrop | None = field(default=None, init=False)
@@ -416,14 +593,15 @@ class Cropper:
             # Neither method can crop outside the video; stop with the reason instead
             # of falling back to a legacy run that fails with an ffmpeg error.
             check_inside(job.rect, info)
+        duration = info.duration if info is not None else None
         if method != "legacy":
             command = self._gpu_command(job, info)
-            if command is not None and self._run(command, "gpu"):
+            if command is not None and self._run(command, "gpu", duration):
                 return True
             if method == "gpu":
                 return False
             self.echo("falling back to the legacy method")
-        return self._run(legacy_command(job, self.ffmpeg), "legacy")
+        return self._run(legacy_command(job, self.ffmpeg), "legacy", duration)
 
     def _gpu_command(self, job: CropJob, info: VideoInfo | None) -> list[str] | None:
         if info is None:
@@ -435,12 +613,21 @@ class Cropper:
             self.echo(f"gpu: {exc}")
             return None
 
-    def _run(self, command: list[str], label: str) -> bool:
+    def _run(self, command: list[str], label: str, duration: float | None = None) -> bool:
+        control = self.control
+        if control is not None:
+            if control.cancelled:
+                raise JobStopped(cancelled=True)
+            control.begin(label, duration)
         if self.show_commands:
             self.echo(f"[{label}] {subprocess.list2cmdline(command)}")
         started = self.clock()
         code = self.runner(command)
         elapsed = self.clock() - started
+        if code != 0 and control is not None and control.stopped:
+            stopped = JobStopped(control.cancelled)
+            self.echo(f"[{label}] {stopped} after {elapsed:.1f} s")
+            raise stopped
         result = "done" if code == 0 else f"failed (exit code {code})"
         self.echo(f"[{label}] {result} in {elapsed:.1f} s")
         return code == 0
@@ -561,6 +748,8 @@ class CropResult:
     error: str = ""
     # The rectangle automatic detection chose, for `auto` jobs that got that far.
     detected: DetectedCrop | None = None
+    # Cancelled by recslot or its ffmpeg ended from outside: not a failure to warn about.
+    cancelled: bool = False
 
     def detected_fields(self) -> tuple[tuple[str, str], ...]:
         """The notification field naming the detected rectangle, if there is one."""
@@ -580,14 +769,21 @@ class CropQueue:
     """
 
     def __init__(self, cropper_factory: Callable[[Printer], Cropper] | None = None) -> None:
-        self._factory = cropper_factory or _background_cropper
-        self._jobs: queue.Queue[tuple[CropJob, Printer, ResultHandler]] = queue.Queue()
+        self._factory = cropper_factory  # None: low-priority ffmpeg with progress and cancel
+        self._jobs: queue.Queue[tuple[int, CropJob, Printer, ResultHandler]] = queue.Queue()
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._submitted = 0
+        self._cancel_upto = 0  # jobs numbered up to this are cancelled before they run
+        self._control: JobControl | None = None
+        # The worker is a daemon thread: without this, a closed GUI or a Ctrl+C at exit
+        # left its ffmpeg running on its own (issue #11).
+        atexit.register(self.cancel_all)
 
     def submit(self, job: CropJob, log: Printer, on_result: ResultHandler) -> None:
         with self._lock:
-            self._jobs.put((job, log, on_result))
+            self._submitted += 1
+            self._jobs.put((self._submitted, job, log, on_result))
             if self._worker is None or not self._worker.is_alive():
                 self._worker = threading.Thread(target=self._work, name="recslot-crop", daemon=True)
                 self._worker.start()
@@ -596,6 +792,20 @@ class CropQueue:
     def pending(self) -> int:
         """Jobs queued or running."""
         return self._jobs.unfinished_tasks
+
+    def cancel_all(self) -> int:
+        """Cancel the running job and every queued one; return how many were cancelled.
+
+        The running ffmpeg is ended and its unfinished output removed; queued jobs are
+        reported as cancelled without running. Jobs submitted later run normally.
+        """
+        with self._lock:
+            count = self.pending
+            self._cancel_upto = self._submitted
+            control = self._control
+        if control is not None:
+            control.cancel()
+        return count
 
     def wait(self, timeout: float | None = None, poll: float = 0.2) -> bool:
         """Wait until every job is done; return False if ``timeout`` ran out first."""
@@ -609,25 +819,46 @@ class CropQueue:
     def _work(self) -> None:
         while True:
             try:
-                job, log, on_result = self._jobs.get(timeout=1.0)
+                number, job, log, on_result = self._jobs.get(timeout=1.0)
             except queue.Empty:
                 with self._lock:
                     if self._jobs.empty():
                         self._worker = None
                         return
                 continue
+            control = JobControl(log)
+            with self._lock:
+                cancelled = number <= self._cancel_upto
+                self._control = None if cancelled else control
             try:
-                on_result(self._run(job, log))
+                if cancelled:
+                    log(f"cancelled {job.source.name} (not started)")
+                    result = CropResult(job, False, 0.0, "cancelled", cancelled=True)
+                else:
+                    result = self._run(job, log, control)
+                on_result(result)
             except Exception as exc:  # keep the worker alive for the next job
                 log(f"crop report failed: {type(exc).__name__}: {exc}")
             finally:
+                with self._lock:
+                    self._control = None
                 self._jobs.task_done()
 
-    def _run(self, job: CropJob, log: Printer) -> CropResult:
-        cropper = self._factory(log)
+    def _run(self, job: CropJob, log: Printer, control: JobControl) -> CropResult:
+        if self._factory is None:
+            cropper = _background_cropper(log, control)
+        else:
+            cropper = self._factory(log)
+            if cropper.control is None:
+                cropper.control = control
         log(f"processing {job.source.name} -> {job.output.name} ({job.describe()})")
         try:
             ok = cropper.run(job)
+        except JobStopped as exc:
+            _remove_unfinished(job.output, log)
+            return CropResult(
+                job, False, cropper.last_seconds, str(exc), cropper.last_detected, cancelled=True
+            )
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             return CropResult(job, False, cropper.last_seconds, error, cropper.last_detected)
@@ -635,5 +866,17 @@ class CropQueue:
         return CropResult(job, ok, cropper.last_seconds, error, cropper.last_detected)
 
 
-def _background_cropper(log: Printer) -> Cropper:
-    return Cropper(runner=background_runner(log), echo=log, show_commands=False)
+def _remove_unfinished(output: Path, log: Printer) -> None:
+    """Remove what a stopped ffmpeg wrote: an MP4 without its index cannot be played."""
+    try:
+        output.unlink(missing_ok=True)
+    except OSError as exc:
+        log(f"could not remove the unfinished {output.name}: {exc}")
+        return
+    log(f"removed the unfinished {output.name}")
+
+
+def _background_cropper(log: Printer, control: JobControl) -> Cropper:
+    return Cropper(
+        runner=background_runner(log, control), echo=log, show_commands=False, control=control
+    )

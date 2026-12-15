@@ -71,6 +71,8 @@ video_target_hint = "録画済みの mp4 / mov"
 video_target_tooltip = "フォルダなら、直下の動画をまとめて処理します（cropped / resized に出力）"
 process = "動画処理を開始"
 process_tooltip = "選んだ動画に、チェックした crop処理・resize処理を実行します（予約とは別に動きます）"
+cancel = "処理を取り消す"
+cancel_tooltip = "実行中と順番待ちの crop処理・resize処理をすべて取り消します（途中のファイルは削除します）"
 crop_hint = "選んだプリセットの範囲を裏でクロップします（name_crop.mp4、resize処理と一緒なら name_crop_resize.mp4）。プリセットは設定の「crop処理・resize処理」で登録します"
 auto_hint = "動画ごとに、映像が動いている範囲を解析してクロップします。画面に動画のウィンドウが 1 つだけの録画が前提です。思った範囲にならないときは、プリセットを使ってください"
 select_hint = "動画のフレームを見ながら、ドラッグで範囲を選んでプリセットに保存します（下の「処理する動画」のファイルを使います。空ならファイルを選びます）"
@@ -112,6 +114,7 @@ explorer_failed = "エクスプローラーを開けませんでした: {error}"
 error = "エラー: {error}"
 closing_stop = "ウィンドウを閉じるため停止します"
 close_after = "crop処理・resize処理が終わったら閉じます"
+cancelled = "crop処理・resize処理を {count} 本取り消しました"
 
 [gui.log_level]
 warn = "警告とエラーだけ"
@@ -176,7 +179,7 @@ go = "続ける"
 
 [gui.close]
 title = "crop処理・resize処理の実行中です"
-body = "処理が {count} 本残っています。\n今すぐ閉じると、残りは処理されず、完了の通知も送られません。処理中のファイルは途中で終わることがあります。"
+body = "処理が {count} 本残っています。\n今すぐ閉じると、処理を取り消して閉じます。残りは処理されず、完了の通知も送られません。処理中のファイルは削除します。"
 now = "今すぐ閉じる"
 after = "終わってから閉じる"
 

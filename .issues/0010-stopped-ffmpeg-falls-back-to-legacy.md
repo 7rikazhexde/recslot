@@ -1,7 +1,7 @@
 ---
 id: 10
 title: Ending the GPU ffmpeg by hand starts the legacy method on the same file
-status: open
+status: done
 labels: [bug]
 created: 2026-12-14
 ---
@@ -20,12 +20,31 @@ be deleted.
 
 ## Tasks
 
-- [ ] Tell a killed ffmpeg from a real GPU failure (exit code, or no "error"
-      in its output) and do not fall back in that case
-- [ ] Log that the job was stopped, not that it failed
-- [ ] Remove or keep the half-written output? (decide; at least name it in
-      the log)
-- [ ] Tests
+- [x] Tell a killed ffmpeg from a real GPU failure and do not fall back:
+      exit code 1 or 0xFFFFFFFF with no error output of its own
+      (`JobControl.finish`); a crash code or an error message still falls
+      back
+- [x] Log that the job was stopped, not that it failed; no warning
+      notification
+- [x] Remove the half-written output (an MP4 without its index cannot be
+      played) and say so in the log
+- [x] Tests
+- [ ] Not covered: `recslot crop` in the foreground, whose ffmpeg writes to
+      the console (no captured output to tell the two apart)
+
+## Result
+
+Checked on 2026-12-15 with the 64 min recording of #7 and the real ffmpeg
+(`CropQueue` from a script, two jobs queued):
+
+- Progress after about 50 s: `[gpu] progress 6:52 / 1:04:01 (10 %, 7.99x,
+  about 7:09 left)`.
+- `cancel_all()` 14 s into the first job: `[gpu] cancelled after 13.8 s`,
+  the unfinished output removed, the queued job reported as
+  `cancelled ... (not started)`, no ffmpeg left.
+- `Stop-Process` on the GPU ffmpeg after 70 s: `[gpu] ffmpeg was ended from
+  outside after 70.6 s`, the output removed, no legacy run; the next queued
+  job started normally.
 
 ## Notes
 

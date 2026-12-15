@@ -1,7 +1,7 @@
 ---
 id: 11
 title: Cancel a crop/resize job, and stop it when the GUI is closed
-status: open
+status: done
 labels: [feature]
 created: 2026-12-14
 ---
@@ -17,14 +17,34 @@ running (#6, see also #5's notes).
 
 ## Tasks
 
-- [ ] GUI: a button to cancel the running job (and the queued ones)
-- [ ] End the ffmpeg process tree on cancel; do not fall back to legacy
-- [ ] "Close now" stops recslot's ffmpeg processes before exiting
-- [ ] CLI: Ctrl+C stops the ffmpeg it started
-- [ ] Log and notify a cancelled job as cancelled
-- [ ] Decide what to do with the half-written output (delete it, or keep it
-      and say so)
-- [ ] Tests
+- [x] GUI: "Cancel processing" next to "Process videos" cancels the running
+      job and the queued ones (`CropQueue.cancel_all`); enabled while jobs
+      are pending
+- [x] End the ffmpeg process on cancel (ffmpeg starts no children); no
+      legacy fallback
+- [x] "Close now" cancels the jobs and waits for their ffmpeg before the
+      window closes; the queue also cancels at interpreter exit (`atexit`)
+- [x] CLI: Ctrl+C while waiting for the jobs cancels them
+- [x] Log a cancelled job as cancelled; no notification
+- [x] Delete the half-written output, and log it
+- [x] Tests
+- [x] Check the button and "Close now" in the GUI (2026-12-15: the button
+      cancelled a 64 min job after 10 s and removed its output; after "Close
+      now" no ffmpeg was left and no output remained)
+
+## Result
+
+Checked on 2026-12-15 with the 64 min recording of #7 and the real ffmpeg
+(`CropQueue` from a script, two jobs queued):
+
+- Progress after about 50 s: `[gpu] progress 6:52 / 1:04:01 (10 %, 7.99x,
+  about 7:09 left)`.
+- `cancel_all()` 14 s into the first job: `[gpu] cancelled after 13.8 s`,
+  the unfinished output removed, the queued job reported as
+  `cancelled ... (not started)`, no ffmpeg left.
+- `Stop-Process` on the GPU ffmpeg after 70 s: `[gpu] ffmpeg was ended from
+  outside after 70.6 s`, the output removed, no legacy run; the next queued
+  job started normally.
 
 ## Notes
 

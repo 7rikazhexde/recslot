@@ -56,9 +56,12 @@ class RecordingNotifier:
 class FakeQueue:
     """Runs each job at once with a fixed outcome instead of calling ffmpeg."""
 
-    def __init__(self, ok: bool = True, detected: DetectedCrop | None = None) -> None:
+    def __init__(
+        self, ok: bool = True, detected: DetectedCrop | None = None, cancelled: bool = False
+    ) -> None:
         self.ok = ok
         self.detected = detected
+        self.cancelled = cancelled
         self.jobs: list[CropJob] = []
 
     @property
@@ -71,8 +74,8 @@ class FakeQueue:
             # Like Cropper.run, which creates the output folder (e.g. resized/) first.
             job.output.parent.mkdir(parents=True, exist_ok=True)
             job.output.write_bytes(b"cropped")
-        error = "" if self.ok else "ffmpeg failed"
-        on_result(CropResult(job, self.ok, 4.6, error, self.detected))
+        error = "cancelled" if self.cancelled else "" if self.ok else "ffmpeg failed"
+        on_result(CropResult(job, self.ok, 4.6, error, self.detected, self.cancelled))
 
 
 def record_on_start(harness: Harness, recording: Path) -> None:
@@ -184,6 +187,19 @@ class TestRunnerCrop:
         assert "failed for" in harness.log
         assert notifier.sent[-1].kind == "warn"
         assert notifier.sent[-1].title == "クロップとリサイズできませんでした"
+
+    def test_cancelled_crop_is_not_a_warning(self, harness: Harness, watch: Path) -> None:
+        record_on_start(harness, watch / "Desktop" / "rec.mp4")
+        notifier = RecordingNotifier()
+        harness.runner(
+            schedule(),
+            watch_dir=watch,
+            crop=PLAN,
+            crop_queue=FakeQueue(ok=False, cancelled=True),
+            notifier=notifier,
+        ).run()
+        assert "CROP cancelled: " in harness.log and "failed for" not in harness.log
+        assert [n.kind for n in notifier.sent] == ["start", "complete"]
 
     def test_no_new_recording(self, harness: Harness, watch: Path) -> None:
         queue = FakeQueue()
@@ -561,6 +577,16 @@ class TestProcessVideos:
         assert (failed.kind, failed.title) == ("warn", "リサイズできませんでした")
         assert failed.description == "a.mp4: ffmpeg failed"
         assert any(line.startswith("VIDEO failed:") for line in lines)
+        assert notifier.closed == 1
+
+    def test_session_logs_a_cancelled_video_without_a_warning(self, tmp_path: Path) -> None:
+        (tmp_path / "a.mp4").write_bytes(b"v")
+        notifier = RecordingNotifier()
+        lines: list[str] = []
+        session = self.session(tmp_path, lines, FakeQueue(ok=False, cancelled=True))
+        session.process_videos(str(tmp_path / "a.mp4"), "", "640", notifier)
+        assert [n.kind for n in notifier.sent] == ["start"]
+        assert any(line.startswith("VIDEO cancelled: ") for line in lines)
         assert notifier.closed == 1
 
     def test_session_survives_a_broken_notifier(self, tmp_path: Path) -> None:

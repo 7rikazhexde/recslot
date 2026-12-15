@@ -273,6 +273,13 @@ class RecslotApp:
             tooltip=t("gui.crop.process_tooltip"),
             on_click=self._on_process,
         )
+        self.cancel_crops_button = ft.OutlinedButton(
+            t("gui.crop.cancel"),
+            icon=ft.Icons.CANCEL,
+            tooltip=t("gui.crop.cancel_tooltip"),
+            on_click=self._on_cancel_crops,
+            disabled=True,
+        )
         self._refresh_crop()
         self.notify = ft.Checkbox(label=t("gui.notify.checkbox"), on_change=self._on_checkbox)
         # The test send lives in the right-click menu so it is not pressed by accident.
@@ -352,7 +359,7 @@ class RecslotApp:
                             ),
                         ]
                     ),
-                    ft.Row([self.process_button]),
+                    ft.Row([self.process_button, self.cancel_crops_button]),
                     gap=8,
                 ),
                 ft.Column(
@@ -1036,6 +1043,13 @@ class RecslotApp:
         self._log(t("gui.log.videos_queued", count=count))
         self.page.update()
 
+    def _on_cancel_crops(self, e: ft.Event[ft.OutlinedButton]) -> None:
+        self._event("button: cancel processing")
+        count = self.session.crop_queue.cancel_all()
+        self.cancel_crops_button.disabled = True
+        self._log(t("gui.log.cancelled", count=count))
+        self.page.update()
+
     def _on_stop(self, e: ft.Event[ft.OutlinedButton]) -> None:
         self._event("button: stop")
         if self.session.running:
@@ -1193,6 +1207,7 @@ class RecslotApp:
                 self._log(f"— {label}")
             self._set_running(False)
         self._show_progress(self.session.progress())
+        self.cancel_crops_button.disabled = not self.session.crop_queue.pending
         self.page.update()
 
     def _show_progress(self, progress: Progress) -> None:
@@ -1248,6 +1263,9 @@ class RecslotApp:
 
         async def close_now(e: ft.Event[ft.TextButton]) -> None:
             self.page.pop_dialog()
+            # End the ffmpeg too: it used to keep running after the window closed.
+            crops.cancel_all()
+            await asyncio.to_thread(crops.wait, CLOSE_WAIT_SECONDS)
             await self.page.window.destroy()
 
         async def close_after(e: ft.Event[ft.FilledButton]) -> None:

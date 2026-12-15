@@ -267,10 +267,17 @@ has finished:
   The original is kept.
 - Processing runs in the background at below-normal priority, one file at a time. The run itself
   ends first, so the next reservation can start while a video is still being processed.
-- The CLI waits for the processing before it exits (Ctrl+C quits without waiting). The GUI keeps
-  processing in the background and asks before closing the window while a job is running.
+- The CLI waits for the processing before it exits; Ctrl+C cancels it. The GUI keeps processing in
+  the background and asks before closing the window while a job is running: "Close now" cancels
+  the jobs, "Close when done" waits for them.
+- Every 30 seconds the log shows how far a job is, for example
+  `CROP [gpu] progress 6:52 / 1:04:01 (10 %, 7.99x, about 7:09 left)`. A job still slower than
+  real time after a minute gets one `slow:` warning line.
 - When a job finishes, the log shows it and a "Crop completed" / "Resize completed" /
   "Crop and resize completed" notification is sent (a warning if it fails).
+- Cancelling ends ffmpeg and removes the unfinished output; cancelled jobs are logged, not notified.
+  Ending `ffmpeg.exe` yourself (Task Manager) counts as a cancel too: the job is not retried with
+  the legacy method.
 - With no presets registered, `--crop PRESET` is ignored with a log line; the recording (and a
   resize, if asked for) still runs. An unknown preset name, when presets exist, is an error before
   anything starts.
@@ -300,6 +307,8 @@ The "Crop and resize" group sets what is done:
   same background queue, so this can run while a reservation waits or records.
 - With "Notify Discord" checked, "Process videos" also notifies Discord: when the videos are
   accepted (`start`), when each one is done (`complete`) and when one fails (`warn`).
+- "Cancel processing", next to it, cancels the running job and every queued one, whether they
+  came from "Process videos" or from a reservation.
 
 The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
 

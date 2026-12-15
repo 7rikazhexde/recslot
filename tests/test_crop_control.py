@@ -1,0 +1,306 @@
+"""Progress, cancelling and stopped ffmpeg runs of background crop jobs (#9, #10, #11)."""
+
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from recslot import crop
+from recslot.crop import (
+    CropJob,
+    Cropper,
+    CropQueue,
+    CropRect,
+    CropResult,
+    JobControl,
+    JobStopped,
+    VideoInfo,
+    _duration,
+    _read_progress,
+    background_runner,
+    format_duration,
+)
+from recslot.gui.session import line_level
+
+RECT = CropRect(912, 506, 44, 316)
+FHD = VideoInfo("av1", 1920, 1080, 3840.0)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class FakeProcess:
+    def __init__(self) -> None:
+        self.killed = threading.Event()
+
+    def kill(self) -> None:
+        self.killed.set()
+
+
+# ------------------------------------------------------------------ progress
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"), [(0, "0:00"), (59.9, "0:59"), (754, "12:34"), (3841.7, "1:04:01")]
+)
+def test_format_duration(seconds: float, text: str) -> None:
+    assert format_duration(seconds) == text
+
+
+def test_progress_is_logged_at_intervals() -> None:
+    lines: list[str] = []
+    clock = Clock()
+    control = JobControl(lines.append, clock, interval=30)
+    control.begin("gpu", 3840.0)
+    clock.now = 10
+    control.progress(130, 13.0)
+    assert lines == []  # not 30 s yet
+    clock.now = 30
+    control.progress(390, 13.0)
+    clock.now = 40
+    control.progress(520, 13.0)
+    assert lines == ["[gpu] progress 6:30 / 1:04:00 (10 %, 13x, about 4:25 left)"]
+
+
+def test_progress_without_a_length() -> None:
+    lines: list[str] = []
+    clock = Clock()
+    control = JobControl(lines.append, clock, interval=0)
+    control.begin("legacy", None)
+    control.progress(65, None)
+    assert lines == ["[legacy] progress 1:05 (speed unknown)"]
+
+
+def test_a_slow_job_is_warned_about_once() -> None:
+    # Issue #7 ran at about 0.04x and looked like any other job.
+    lines: list[str] = []
+    clock = Clock()
+    control = JobControl(lines.append, clock, interval=3600)
+    control.begin("gpu", 3840.0)
+    clock.now = 30
+    control.progress(1, 0.04)
+    assert lines == []  # too early to tell
+    clock.now = 60
+    control.progress(2, 0.04)
+    clock.now = 90
+    control.progress(3, 0.04)
+    assert lines == ["[gpu] slow: 0.04x, slower than real time, about 26:39:10 left"]
+    assert line_level(f"CROP {lines[0]}") == "warn"
+    assert line_level("VIDEO [gpu] progress 1:00 (2x)") == "info"
+
+
+def test_read_progress_blocks() -> None:
+    seen: list[tuple[float, float | None]] = []
+
+    class Recorder(JobControl):
+        def progress(self, done: float, speed: float | None) -> None:
+            seen.append((done, speed))
+
+    text = [
+        "frame=1\n",
+        "out_time_us=N/A\n",
+        "speed=N/A\n",
+        "progress=continue\n",  # no time yet: nothing to report
+        "out_time_us=2500000\n",
+        "speed=12.5x\n",
+        "progress=continue\n",
+        "out_time_us=-5\n",
+        "speed= 1.0x\n",
+        "progress=end\n",
+    ]
+    _read_progress(text, Recorder(lambda line: None))
+    assert seen == [(2.5, 12.5), (0.0, 1.0)]
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"), [("3841.72", 3841.72), ("N/A", None), (None, None), ("0", None)]
+)
+def test_probe_duration(value: object, seconds: float | None) -> None:
+    assert _duration(value) == seconds
+
+
+# ------------------------------------------------------------------ stopped runs
+
+
+@pytest.mark.parametrize(
+    ("code", "had_errors", "stopped"),
+    [
+        (1, False, True),  # Task Manager's "End task", Python's kill()
+        (0xFFFFFFFF, False, True),  # Stop-Process
+        (1, True, False),  # a real ffmpeg error says why
+        (0xC0000005, False, False),  # a crash is a failure: try the legacy method
+        (0, False, False),
+    ],
+)
+def test_finish_tells_a_stopped_ffmpeg_from_a_failed_one(
+    code: int, had_errors: bool, stopped: bool
+) -> None:
+    control = JobControl(lambda line: None)
+    control.begin("gpu", None)
+    control.finish(code, had_errors)
+    assert control.stopped is stopped
+
+
+def make_cropper(control: JobControl, finish: tuple[int, bool]) -> tuple[Cropper, list[list[str]]]:
+    commands: list[list[str]] = []
+
+    def run(command: list[str]) -> int:
+        commands.append(command)
+        control.finish(*finish)
+        return finish[0]
+
+    cropper = Cropper(
+        ffmpeg="ffmpeg",
+        prober=lambda path: FHD,
+        runner=run,
+        echo=lambda line: None,
+        control=control,
+    )
+    return cropper, commands
+
+
+def test_an_ffmpeg_ended_from_outside_does_not_fall_back(tmp_path: Path) -> None:
+    # Issue #10: ending the GPU ffmpeg started the legacy method on the same file.
+    control = JobControl(lambda line: None)
+    cropper, commands = make_cropper(control, (1, False))
+    with pytest.raises(JobStopped, match="ended from outside") as stopped:
+        cropper.run(CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", RECT))
+    assert not stopped.value.cancelled
+    assert len(commands) == 1
+
+
+def test_a_failed_gpu_run_still_falls_back(tmp_path: Path) -> None:
+    control = JobControl(lambda line: None)
+    cropper, commands = make_cropper(control, (1, True))
+    assert not cropper.run(CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", RECT))
+    assert len(commands) == 2
+
+
+def test_a_cancelled_job_does_not_start_ffmpeg(tmp_path: Path) -> None:
+    control = JobControl(lambda line: None)
+    control.cancel()
+    cropper, commands = make_cropper(control, (0, False))
+    with pytest.raises(JobStopped, match="cancelled"):
+        cropper.run(CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", RECT))
+    assert commands == []
+
+
+# ------------------------------------------------------------------ the queue
+
+
+def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) -> None:
+    started = threading.Event()
+
+    def factory(log):  # type: ignore[no-untyped-def]
+        cropper = Cropper(ffmpeg="ffmpeg", prober=lambda path: FHD, echo=log)
+
+        def run(command: list[str]) -> int:
+            output = Path(command[-1])
+            if output.stem != "a_crop":
+                return 0  # jobs after the cancel run normally
+            output.write_bytes(b"half")  # an unfinished MP4
+            process = FakeProcess()
+            assert cropper.control is not None
+            cropper.control.attach(process)  # type: ignore[arg-type]
+            started.set()
+            assert process.killed.wait(10)
+            cropper.control.finish(1, False)
+            return 1
+
+        cropper.runner = run
+        return cropper
+
+    queue = CropQueue(factory)
+    results: list[CropResult] = []
+    lines: list[str] = []
+    for name in ("a", "b", "c"):
+        job = CropJob(tmp_path / f"{name}.mp4", tmp_path / f"{name}_crop.mp4", RECT)
+        queue.submit(job, lines.append, results.append)
+    assert started.wait(10)
+    assert queue.cancel_all() == 3
+    assert queue.wait(timeout=10)
+
+    assert [(r.job.source.name, r.cancelled, r.error) for r in results] == [
+        ("a.mp4", True, "cancelled"),
+        ("b.mp4", True, "cancelled"),
+        ("c.mp4", True, "cancelled"),
+    ]
+    assert not (tmp_path / "a_crop.mp4").exists()
+    assert "removed the unfinished a_crop.mp4" in lines
+    assert "cancelled b.mp4 (not started)" in lines
+
+    # A job queued after the cancel runs.
+    queue.submit(
+        CropJob(tmp_path / "d.mp4", tmp_path / "d_crop.mp4", RECT), lines.append, results.append
+    )
+    assert queue.wait(timeout=10)
+    assert results[-1].ok and not results[-1].cancelled
+    assert queue.cancel_all() == 0
+
+
+# ------------------------------------------------------------------ a real process
+
+FAKE_FFMPEG = """
+import sys, time
+print("out_time_us=1000000", flush=True)
+print("speed=2.0x", flush=True)
+print("progress=continue", flush=True)
+mode = sys.argv[-1]
+if mode == "fail":
+    print("Error: no such codec", file=sys.stderr, flush=True)
+    sys.exit(1)
+if mode == "hang":
+    time.sleep(60)
+print("progress=end", flush=True)
+"""
+
+
+@pytest.fixture
+def fake_ffmpeg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    script = tmp_path / "ffmpeg.py"
+    script.write_text(FAKE_FFMPEG, encoding="utf-8")
+    # The runner puts ffmpeg's own options right after the program; Python would
+    # take them as its own.
+    monkeypatch.setattr(crop, "BACKGROUND_OPTIONS", ())
+    return [sys.executable, str(script)]
+
+
+def test_background_options_ask_for_progress() -> None:
+    assert crop.BACKGROUND_OPTIONS == ("-loglevel", "error", "-nostats", "-progress", "pipe:1")
+
+
+def test_background_runner_reads_progress(fake_ffmpeg: list[str]) -> None:
+    lines: list[str] = []
+    control = JobControl(lines.append, interval=0)
+    control.begin("gpu", 4.0)
+    assert background_runner(lines.append, control)([*fake_ffmpeg, "ok"]) == 0
+    assert lines[0] == "[gpu] progress 0:01 / 0:04 (25 %, 2x, about 0:01 left)"
+    assert not control.stopped
+
+
+def test_background_runner_shows_errors_of_a_failed_run(fake_ffmpeg: list[str]) -> None:
+    lines: list[str] = []
+    control = JobControl(lambda line: None)
+    control.begin("gpu", None)
+    assert background_runner(lines.append, control)([*fake_ffmpeg, "fail"]) == 1
+    assert lines == ["ffmpeg: Error: no such codec"]
+    assert not control.stopped  # a failure: the legacy method may still work
+
+
+def test_background_runner_is_ended_by_cancel(fake_ffmpeg: list[str]) -> None:
+    control = JobControl(lambda line: None, interval=3600)
+    control.begin("gpu", None)
+    timer = threading.Timer(0.5, control.cancel)
+    timer.start()
+    try:
+        code = background_runner(lambda line: None, control)([*fake_ffmpeg, "hang"])
+    finally:
+        timer.cancel()
+    assert code != 0
+    assert control.stopped and control.cancelled

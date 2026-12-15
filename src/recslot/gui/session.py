@@ -213,7 +213,10 @@ def describe_watch_dir(
 # Log filter levels, from the fewest lines to the most.
 LOG_LEVELS = ("warn", "info", "debug")
 DEFAULT_LOG_LEVEL = "info"
-_WARN_LINE = re.compile(r"^(?:\[[^\]]*\] )?(?:WARN|ERROR|VIDEO failed|VIDEO notification)\b")
+_WARN_LINE = re.compile(
+    r"^(?:\[[^\]]*\] )?(?:(?:WARN|ERROR|VIDEO failed|VIDEO notification)\b"
+    r"|(?:CROP|VIDEO) \[\w+\] slow:)"
+)
 
 
 def line_level(line: str) -> str:
@@ -554,6 +557,8 @@ class _VideoBatch:
                     (t("notify.field.time"), t("notify.seconds", seconds=f"{result.seconds:.1f}")),
                 ),
             )
+        elif result.cancelled:
+            self._on_line(f"VIDEO cancelled: {job.source} ({result.error})")
         else:
             self._on_line(f"VIDEO failed: {job.source}: {result.error}")
             self._notify(

@@ -343,6 +343,9 @@ class Runner:
                     (t("notify.field.time"), t("notify.seconds", seconds=f"{result.seconds:.1f}")),
                 ),
             )
+        elif result.cancelled:
+            # Asked for by the user (cancel, Ctrl+C, or ending ffmpeg): no warning.
+            self._log.event("CROP", f"cancelled: {job.source} ({result.error})")
         else:
             self._warn(
                 f"{job.describe()} failed for {job.source}: {result.error}",
