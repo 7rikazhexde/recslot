@@ -23,12 +23,12 @@
 [日本語版 README](README.ja.md)
 
 `recslot` is a small Windows command-line tool for scheduled screen recording.
-At the start time it sends your recorder's "start recording" hotkey, and at the stop time
+At the start time it sends NVIDIA App's "start recording" hotkey, and at the stop time
 (or after a given duration) it sends the "stop recording" hotkey.
 
-The default hotkey is `Alt+F9`, the start/stop toggle used by common GPU-vendor recording
-overlays, but any hotkey can be configured. recslot does not depend on any particular
-recording product.
+recslot currently works with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/)
+only: it sends NVIDIA App's record hotkey (`Alt+F9` by default, the hotkey can be changed to
+match NVIDIA App's setting) and watches NVIDIA App's gallery folder for the recordings.
 
 Features:
 
@@ -44,6 +44,11 @@ Only the Python standard library is used (`ctypes` for the Win32 API, `tomllib` 
 - Windows 10 / 11
 - Python 3.12 or later
 - [uv](https://docs.astral.sh/uv/)
+- [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) with its recording hotkey
+  enabled (so an NVIDIA GPU). recslot sends that hotkey and reads NVIDIA App's gallery location
+  to find the recordings (see [Recording folder](#-recording-folder)).
+- For crop and resize only: `ffmpeg` (5.1 or later) and `ffprobe` with NVENC/CUDA support on
+  `PATH`
 
 ## 📦 Installation
 
@@ -357,8 +362,7 @@ The folder is chosen in this order:
 1. `--watch-dir`
 2. The NVIDIA App gallery location (Settings > Files and disk space > Gallery location),
    read automatically from the registry
-3. `watch_dir` in the configuration file (for other recorders, or when the NVIDIA App setting
-   cannot be read)
+3. `watch_dir` in the configuration file (when the NVIDIA App setting cannot be read)
 
 The log shows which folder is used and where it came from.
 
@@ -494,8 +498,9 @@ not sent, only file names. In the GUI, use the "Notify Discord" checkbox; right-
 
 ## 💬 Disclaimer
 
-recslot is an unofficial tool. It is not affiliated with, endorsed by, or supported by any GPU
-vendor or recording software vendor. Product names and trademarks belong to their owners.
+recslot is an unofficial tool. It is not affiliated with, endorsed by, or supported by NVIDIA.
+NVIDIA and NVIDIA App are trademarks of NVIDIA Corporation; other product names and trademarks
+belong to their owners.
 
 Automatic crop detection (`detect-crop`, `auto`) assumes one video window on an otherwise still
 screen. It may not find the area you want, or may find a different one; check the preview, and use
