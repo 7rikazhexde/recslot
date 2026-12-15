@@ -1,0 +1,12 @@
+{
+    "os": [
+        "windows-latest"
+    ],
+    "versions": {
+        "python": [
+            "3.12",
+            "3.13",
+            "3.14"
+        ]
+    }
+}

@@ -2,8 +2,9 @@ name: CI
 
 # Runs on every pull request to main and on pushes to main.
 # - lint: the pre-commit hooks (ruff format, ruff check, markdownlint, file checks)
-# - test: pytest on Windows, the only platform recslot supports, for every Python
-#   version it claims (requires-python >= 3.12)
+# - test: pytest for each OS and Python version in
+#   .github/json2vars-setter/matrix.json (read by json2vars-setter). recslot
+#   supports Windows only, so the file lists windows-latest alone.
 # The tests need no ffmpeg, GPU or NVIDIA App: they use fakes for all of them.
 
 on:
@@ -43,12 +44,31 @@ jobs:
       - name: Run pre-commit hooks
         run: uv run pre-commit run --all-files --show-diff-on-failure
 
+  set_variables:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.json2vars.outputs.os }}
+      versions_python: ${{ steps.json2vars.outputs.versions_python }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the test matrix from JSON
+        id: json2vars
+        uses: 7rikazhexde/json2vars-setter@4fd4ded10ce1ba52a8190a8c19228bb774928c2f # v2.3.0
+        with:
+          json-file: .github/json2vars-setter/matrix.json
+
   test:
-    runs-on: windows-latest
+    needs: set_variables
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13", "3.14"]
+        os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,15 +90,16 @@ jobs:
   # One stable check name to require in branch protection, whatever the matrix.
   ci-ok:
     if: always()
-    needs: [lint, test]
+    needs: [lint, set_variables, test]
     runs-on: ubuntu-latest
     steps:
       - name: Check the results
         env:
           LINT: ${{ needs.lint.result }}
+          MATRIX: ${{ needs.set_variables.result }}
           TEST: ${{ needs.test.result }}
         run: |
-          echo "lint: ${LINT}, test: ${TEST}"
-          if [ "${LINT}" != "success" ] || [ "${TEST}" != "success" ]; then
+          echo "lint: ${LINT}, matrix: ${MATRIX}, test: ${TEST}"
+          if [ "${LINT}" != "success" ] || [ "${MATRIX}" != "success" ] || [ "${TEST}" != "success" ]; then
             exit 1
           fi
