@@ -1,0 +1,50 @@
+name: Dependabot Metadata
+
+# Labels each Dependabot PR by its semver bump, so the risk is visible at a
+# glance: patch/minor bumps are routine, a major bump deserves a closer look.
+# It never merges anything and never checks out or runs the PR's code; it only
+# reads Dependabot's metadata and calls the labels API.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Label the PR by update type
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+        run: |
+          gh label create "dependencies"     --color "0366d6" --description "Dependency updates"                  --force
+          gh label create "dependency:patch" --color "0e8a16" --description "Patch/minor bump (routine, low risk)" --force
+          gh label create "dependency:major" --color "b60205" --description "Major bump (review carefully)"        --force
+
+          gh pr edit "${PR}" --add-label "dependencies"
+          case "${UPDATE_TYPE}" in
+            version-update:semver-patch|version-update:semver-minor)
+              gh pr edit "${PR}" --add-label "dependency:patch"
+              ;;
+            version-update:semver-major)
+              gh pr edit "${PR}" --add-label "dependency:major"
+              ;;
+            *)
+              echo "Unknown update type: '${UPDATE_TYPE}' (no risk label)"
+              ;;
+          esac

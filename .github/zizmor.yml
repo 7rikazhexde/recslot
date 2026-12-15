@@ -1,0 +1,8 @@
+# zizmor (GitHub Actions security audit) configuration, read by the zizmor job in
+# quality.yml. Every action is pinned to a commit hash; Dependabot keeps the
+# hashes and their version comments up to date.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin

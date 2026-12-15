@@ -1,0 +1,42 @@
+version: 2
+
+# Update policy
+# - Python dependencies (uv.lock) and GitHub Actions are checked weekly; each
+#   ecosystem's updates come as one grouped PR.
+# - `cooldown` waits until a release has been public for a few days, so a
+#   freshly published (possibly compromised) version is not pulled at once.
+# - Merging stays manual: CI, Dependency Review and the bump labels
+#   (dependabot-metadata.yml) inform the decision.
+# - The ":arrow_up:" gitmoji prefix matches the project's commit style.
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      dependencies:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ":arrow_up:"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # The github-actions ecosystem accepts only the flat default-days window.
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ":arrow_up:"
+    open-pull-requests-limit: 10
