@@ -20,25 +20,31 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from "@astrojs/starlight/components";
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 recslot sends NVIDIA App's record hotkey at the start time and again at the stop time (or after a
 given duration), and can crop and resize each recording when it ends.
 It currently works with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) only.
 
 <CardGrid>
-  <Card title="Scheduled recording" icon="seti:clock">
-    A start time and a stop time or a duration. Before starting, recslot checks whether a
-    recording is already running.
-  </Card>
-  <Card title="Crop and resize on the GPU" icon="seti:image">
-    Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and
-    resize, decoded and encoded on the GPU.
-  </Card>
-  <Card title="GUI and command line" icon="laptop">
-    A window with a form, or the `recslot` command. Both share the same settings.
-  </Card>
-  <Card title="Discord notifications" icon="comment">
-    Optional messages when a recording starts and ends, and when processing is done.
-  </Card>
+  <LinkCard
+    title="Scheduled recording"
+    description="Set a start time and a stop time or a duration in the window. Before starting, recslot checks whether a recording is already running."
+    href="/recslot/gui/overview/"
+  />
+  <LinkCard
+    title="Crop and resize on the GPU"
+    description="Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and resize. Decoding and encoding run on the GPU."
+    href="/recslot/gui/crop-and-resize/"
+  />
+  <LinkCard
+    title="Command line"
+    description="Everything the window does is also a recslot command, with the same settings."
+    href="/recslot/cli/run/"
+  />
+  <LinkCard
+    title="Discord notifications"
+    description="Optional messages when a recording starts and ends, and when processing is done."
+    href="/recslot/settings/notifications/"
+  />
 </CardGrid>
