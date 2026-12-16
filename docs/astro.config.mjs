@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import starlightImageZoom from "starlight-image-zoom";
 
 // Published with GitHub Pages at https://7rikazhexde.github.io/recslot/
 export default defineConfig({
@@ -9,6 +10,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "recslot",
+      // Click an image (a screenshot) to see it full size.
+      plugins: [starlightImageZoom()],
       description:
         "Schedule screen recordings on Windows, then crop and resize them on the GPU.",
       logo: { src: "./src/assets/recslot.png" },
