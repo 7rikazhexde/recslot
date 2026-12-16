@@ -4,6 +4,8 @@ title: The GUI log
 
 The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
 
+![The log after processing one video. The output path in the last line is a link.](../../../assets/screenshots/gui-en.png)
+
 At startup (and after saving the settings) the log lists the settings in effect as `CONFIG` lines:
 the config file, hotkeys, margin, recording folder, crop presets, resize width and the masked
 Discord target. The drop-down next to "Log" filters what is shown:

@@ -7,6 +7,8 @@ GUI は任意の機能で、`gui` のオプション依存（[Flet](https://flet
 コマンドラインは、これがなくても動きます。
 `recslot-gui`（または `recslot gui`）で開きます（[インストール](/recslot/ja/getting-started/installation/)を参照）。
 
+![recslot のウィンドウ。左にフォーム、右に残り時間とログがある。](../../../../assets/screenshots/gui-ja.png)
+
 - フォームの項目は `recslot run` のオプションと同じです。空欄の項目には `config.toml` の値か既定値を使います。NVIDIA App から読み取った録画の保存先は、どこから決めたかと合わせて表示します。
 - 右側のパネルには、開始まで、続いて停止までの残り時間と、ログを表示します。
 - 「停止」ボタンは、予約または録画を止めます（`recslot stop` と同じ動作）。GUI で始めた予約も、`recslot status` と `recslot stop` で確認したり止めたりできます。

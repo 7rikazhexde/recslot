@@ -22,3 +22,24 @@ The "Crop and resize" group sets what is done:
   accepted (`start`), when each one is done (`complete`) and when one fails (`warn`).
 - "Cancel processing", next to it, cancels the running job and every queued one, whether they
   came from "Process videos" or from a reservation.
+
+## Example: keep only the video of a VLC window
+
+A recording of VLC playing a video also shows its menu bar and controls. Here the video area is
+saved as the preset "VLC" (`1280:720:0:22`), and the video is cropped to it, then resized to a
+width of 640.
+
+"Select area" shows the preset's rectangle in red:
+
+![The crop area dialog. The video area of VLC is in a red frame.](../../../assets/screenshots/crop-select-en.png)
+
+"Process videos" saves the result next to the original, with `_crop_resize` added to its name.
+The same frame before and after:
+
+**Before** (1280×794):
+
+![The frame before processing, with the menu bar on top and the controls at the bottom.](../../../assets/screenshots/crop-before.png)
+
+**After** (640×360):
+
+![The frame after processing: only the video is left.](../../../assets/screenshots/crop-after.png)
