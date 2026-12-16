@@ -34,6 +34,7 @@ from recslot.crop import (
     plan_outputs,
     preset_label,
 )
+from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
@@ -200,12 +201,16 @@ def _duration_text(value: object) -> str:
 def describe_watch_dir(
     watch_dir_text: str, config: Config, gallery_reader: GalleryReader
 ) -> tuple[str, str]:
-    """Return (folder, where it came from) for display; ("", "") if unknown."""
+    """Return (folder, where it came from) for display; ("", "") if unknown.
+
+    The home folder is shown as %USERPROFILE%, so a screenshot of the window
+    does not show the Windows user name (NVIDIA App saves under it by default).
+    """
     cli = Path(watch_dir_text.strip()) if watch_dir_text.strip() else None
     path, source = resolve_watch_dir(cli, config, gallery_reader)
     if cli is not None:
         source = "manual"
-    return (str(path), source) if path is not None else ("", "")
+    return (hide_home(str(path)), source) if path is not None else ("", "")
 
 
 # ----------------------------------------------------------------- output

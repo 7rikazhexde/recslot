@@ -201,6 +201,17 @@ class TestDescribeWatchDir:
     def test_unknown(self) -> None:
         assert describe_watch_dir(" ", Config(), lambda: None) == ("", "")
 
+    def test_home_is_shown_as_variable(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
+        gallery = Path(r"C:\Users\someone\Videos")
+        path, source = describe_watch_dir("", Config(), lambda: gallery)
+        assert (path, source) == (r"%USERPROFILE%\Videos", "NVIDIA App gallery location")
+
+    def test_other_folders_are_shown_as_they_are(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
+        path, _ = describe_watch_dir(r"D:\Recordings", Config(), lambda: None)
+        assert path == str(Path(r"D:\Recordings"))
+
 
 def test_line_sink_splits_lines() -> None:
     lines: list[str] = []
