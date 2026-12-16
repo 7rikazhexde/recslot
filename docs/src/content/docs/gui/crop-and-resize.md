@@ -34,6 +34,10 @@ width of 640.
 ![The crop area dialog. The video area of VLC is in a red frame.](../../../assets/screenshots/crop-select-en.png)
 
 "Process videos" saves the result next to the original, with `_crop_resize` added to its name.
+The video below runs from pressing "Process videos" to the done line in the log.
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-en.jpg" width="984" height="922" src="/recslot/videos/process-videos-en.mp4"></video>
+
 On the GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
 corner to an even position (see [Crop and resize videos](/recslot/cli/crop-and-resize/)), so the
 output here is 640×358 rather than 640×360. The same frame before and after:

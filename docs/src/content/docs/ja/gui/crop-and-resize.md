@@ -28,6 +28,10 @@ VLC で再生している画面を録画すると、メニューバーと再生�
 
 「動画処理を開始」を押すと、処理した動画が元の動画と同じフォルダーに保存されます。
 ファイル名は、元の名前に `_crop_resize` を付けたものです。
+次の動画は、「動画処理を開始」を押してから、ログに完了の行が出るまでです。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-ja.jpg" width="984" height="922" src="/recslot/videos/process-videos-ja.mp4"></video>
+
 GPU で処理するときは、範囲の左上を 4 の倍数に、右下を偶数に、範囲の内側へ寄せます（[動画の crop処理と resize処理](/recslot/ja/cli/crop-and-resize/)を参照）。
 そのため、この例の出力は 640×360 ではなく 640×358 になります。
 処理の前後で、同じ時刻のフレームを比べると次のとおりです。
