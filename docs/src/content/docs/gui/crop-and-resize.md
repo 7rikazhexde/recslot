@@ -26,7 +26,7 @@ The "Crop and resize" group sets what is done:
 ## Example: keep only the video of a VLC window
 
 A recording of VLC playing a video also shows its menu bar and controls. Here the video area is
-saved as the preset "VLC" (`1280:720:0:22`), and the video is cropped to it, then resized to a
+saved as the preset "VLC" (`1280:720:0:21`), and the video is cropped to it, then resized to a
 width of 640.
 
 "Select area" shows the preset's rectangle in red:
@@ -34,12 +34,14 @@ width of 640.
 ![The crop area dialog. The video area of VLC is in a red frame.](../../../assets/screenshots/crop-select-en.png)
 
 "Process videos" saves the result next to the original, with `_crop_resize` added to its name.
-The same frame before and after:
+On the GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
+corner to an even position (see [Crop and resize videos](/recslot/cli/crop-and-resize/)), so the
+output here is 640×358 rather than 640×360. The same frame before and after:
 
 **Before** (1280×794):
 
 ![The frame before processing, with the menu bar on top and the controls at the bottom.](../../../assets/screenshots/crop-before.png)
 
-**After** (640×360):
+**After** (640×358):
 
 ![The frame after processing: only the video is left.](../../../assets/screenshots/crop-after.png)
