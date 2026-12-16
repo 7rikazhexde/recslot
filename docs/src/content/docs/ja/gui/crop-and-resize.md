@@ -26,6 +26,12 @@ VLC で再生している画面を録画すると、メニューバーと再生�
 
 ![crop範囲を選ぶ画面。VLC の映像の部分が赤枠で囲まれている。](../../../../assets/screenshots/crop-select-ja.png)
 
+範囲は、映像の上をドラッグして選べます。
+次の動画では、映像の部分の左上から右下までドラッグし、右の拡大表示で左下の角を確かめてから、「player」という名前でプリセットに保存しています。
+保存するとダイアログが閉じ、メイン画面のプリセットが「player」になります。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/select-area-ja.jpg" width="1424" height="922" src="/recslot/videos/select-area-ja.mp4"></video>
+
 「動画処理を開始」を押すと、処理した動画が元の動画と同じフォルダーに保存されます。
 ファイル名は、元の名前に `_crop_resize` を付けたものです。
 次の動画は、「動画処理を開始」を押してから、ログに完了の行が出るまでです。

@@ -33,6 +33,13 @@ width of 640.
 
 ![The crop area dialog. The video area of VLC is in a red frame.](../../../assets/screenshots/crop-select-en.png)
 
+You can also drag over the frame to pick the area. In the video below, the drag runs from the
+top-left to the bottom-right of the video area, the magnifier on the right checks the bottom-left
+corner, and the area is saved as the preset "player". The dialog closes, and the main window's
+preset becomes "player".
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/select-area-en.jpg" width="1424" height="922" src="/recslot/videos/select-area-en.mp4"></video>
+
 "Process videos" saves the result next to the original, with `_crop_resize` added to its name.
 The video below runs from pressing "Process videos" to the done line in the log.
 
