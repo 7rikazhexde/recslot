@@ -16,3 +16,16 @@ GUI は任意の機能で、`gui` のオプション依存（[Flet](https://flet
 - 録画中にウィンドウを閉じると、停止キーを送ってから閉じます。
 - 画面は日本語か英語で表示します（[表示言語](/recslot/ja/settings/config-file/#表示言語)を参照）。
   `recslot --lang en gui` のように指定すると英語で開きます。
+
+## 予約から処理の完了までの例
+
+次の動画では、VLC でサンプル動画を再生している画面を、NVIDIA App で実際に録画しています。
+
+- **予約**：開始時刻を 24 秒後に、録画時間を 10 秒にします。移動先は `C:\recslot-demo\out` です。
+- **処理**：プリセット「desktop-vlc」（`896:504:18:212`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、録画の中の VLC の映像の部分です。
+- **流れ**：残り時間が減って録画が始まり、10 秒後に止まります。そのあと、録画を移動先に移して crop処理と resize処理をし、ログに完了の行が出ます。
+
+右上に一時的に出る四角は、NVIDIA App の録画の開始と停止の通知です。
+動画は、VLC と recslot のウィンドウの部分だけを切り出して並べたものです。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/reserve-flow-ja.jpg" width="1280" height="674" src="/recslot/videos/reserve-flow-ja.mp4"></video>

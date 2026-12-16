@@ -17,3 +17,19 @@ it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/g
 - Closing the window during a recording sends the stop hotkey before the window closes.
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
   `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.
+
+## Example: from the reservation to the processed video
+
+In this video, NVIDIA App really records a screen where VLC plays a sample video.
+
+- **Reservation**: start in 24 seconds and record for 10 seconds, then move the recording to
+  `C:\recslot-demo\out`.
+- **Processing**: crop with the preset "desktop-vlc" (`896:504:18:212`, the VLC video area in the
+  recording), then resize to a width of 640.
+- **What happens**: the countdown runs out and the recording starts, then stops 10 seconds later.
+  The recording is moved, cropped and resized, and the log ends with the done line.
+
+The box that shows up at the top right for a moment is NVIDIA App's notice that recording started
+or stopped. The video shows only the VLC and recslot windows, cut out and placed side by side.
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/reserve-flow-en.jpg" width="1280" height="674" src="/recslot/videos/reserve-flow-en.mp4"></video>
