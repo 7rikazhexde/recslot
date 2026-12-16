@@ -18,6 +18,16 @@ it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/g
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
   `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.
 
+## Light and dark mode
+
+The window first opens in light or dark mode, following the Windows setting. The moon button at
+the top right switches between light and dark mode. The choice is not saved, so the next time the
+window opens it follows the Windows setting again.
+
+![The recslot window in light mode.](../../../assets/screenshots/gui-light-en.png)
+
+![The recslot window in dark mode.](../../../assets/screenshots/gui-dark-en.png)
+
 ## Example: from the reservation to the processed video
 
 In this video, NVIDIA App really records a screen where VLC plays a sample video.

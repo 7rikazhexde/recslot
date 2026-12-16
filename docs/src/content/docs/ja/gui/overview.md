@@ -17,6 +17,16 @@ GUI は任意の機能で、`gui` のオプション依存（[Flet](https://flet
 - 画面は日本語か英語で表示します（[表示言語](/recslot/ja/settings/config-file/#表示言語)を参照）。
   `recslot --lang en gui` のように指定すると英語で開きます。
 
+## ライトモードとダークモード
+
+ウィンドウは、初めは Windows の設定に合わせて、ライトモードかダークモードで開きます。
+右上の月のボタンを押すと、ライトモードとダークモードを切り替えます。
+切り替えた結果は保存しないので、次に開いたときは Windows の設定に合わせた表示に戻ります。
+
+![ライトモードの recslot のウィンドウ。](../../../../assets/screenshots/gui-light-ja.png)
+
+![ダークモードの recslot のウィンドウ。](../../../../assets/screenshots/gui-dark-ja.png)
+
 ## 予約から処理の完了までの例
 
 次の動画では、VLC でサンプル動画を再生している画面を、NVIDIA App で実際に録画しています。
