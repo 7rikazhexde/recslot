@@ -1,7 +1,6 @@
 ---
 // A Starlight Card (icon, title, text) that links to a page: the title link
-// covers the whole card, as in Starlight's LinkCard, and an arrow shows that it
-// leads somewhere. Use it inside <CardGrid>.
+// covers the whole card, as in Starlight's LinkCard. Use it inside <CardGrid>.
 import { Icon } from "@astrojs/starlight/components";
 import type { ComponentProps } from "astro/types";
 
@@ -20,7 +19,6 @@ const { title, href, icon } = Astro.props;
   <p class="title sl-flex">
     <Icon name={icon} class="icon" size="1.333em" />
     <a href={href}><span set:html={title} /></a>
-    <Icon name="right-arrow" class="arrow rtl:flip" size="1.333em" />
   </p>
   <div class="body"><slot /></div>
 </article>
@@ -75,10 +73,6 @@ const { title, href, icon } = Astro.props;
       border-radius: 0.25rem;
       flex-shrink: 0;
     }
-    .arrow {
-      color: var(--sl-color-gray-3);
-      flex-shrink: 0;
-    }
     .body {
       margin: 0;
       color: var(--sl-color-gray-2);
@@ -87,9 +81,6 @@ const { title, href, icon } = Astro.props;
     .icon-link-card:hover {
       background-color: var(--sl-color-gray-7, var(--sl-color-gray-6));
       border-color: var(--sl-color-gray-2);
-    }
-    .icon-link-card:hover .arrow {
-      color: var(--sl-color-white);
     }
     .icon-link-card:has(a:focus-visible) {
       outline: 2px solid var(--sl-color-text-accent);
