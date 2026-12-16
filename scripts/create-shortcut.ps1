@@ -10,15 +10,24 @@ if (-not $command) {
 }
 $target = $command.Source
 
-# Prefer the icon installed with the tool, so the shortcut keeps working if the
-# project folder moves; fall back to the copy in this repository.
-$icon = $null
+# Take the icon installed with the tool (or, failing that, the copy in this
+# repository) and copy it to %LOCALAPPDATA%\recslot. `uv tool install --force`
+# deletes and recreates the tool folder, and an icon read while it is gone stays
+# blank in Explorer's cache; the copy is never touched by uv.
+$source = $null
 $toolDir = (& uv tool dir 2>$null)
 $candidates = @()
 if ($toolDir) { $candidates += Join-Path $toolDir "recslot\Lib\site-packages\recslot\gui\assets\recslot.ico" }
 $candidates += Join-Path $PSScriptRoot "..\src\recslot\gui\assets\recslot.ico"
 foreach ($candidate in $candidates) {
-    if (Test-Path $candidate) { $icon = (Resolve-Path $candidate).Path; break }
+    if (Test-Path $candidate) { $source = (Resolve-Path $candidate).Path; break }
+}
+$icon = $null
+if ($source) {
+    $iconDir = Join-Path $env:LOCALAPPDATA "recslot"
+    New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
+    $icon = Join-Path $iconDir "recslot.ico"
+    Copy-Item -Path $source -Destination $icon -Force
 }
 
 $places = @([Environment]::GetFolderPath("Programs"))
