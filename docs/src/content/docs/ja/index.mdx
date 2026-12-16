@@ -20,31 +20,27 @@ hero:
       variant: minimal
 ---
 
-import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import { CardGrid } from "@astrojs/starlight/components";
+import IconLinkCard from "../../../components/IconLinkCard.astro";
 
 recslot は、開始時刻と停止時刻（または指定した録画時間の経過後）に NVIDIA App の録画のホットキーを送ります。
 録画が終わったら、続けてクロップとリサイズもできます。
 現在、対応している録画ソフトは [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) だけです。
 
 <CardGrid>
-  <LinkCard
-    title="予約録画"
-    description="ウィンドウで、開始時刻と、停止時刻または録画時間を指定します。開始の前に、すでに録画中でないかを確認します。"
-    href="/recslot/ja/gui/overview/"
-  />
-  <LinkCard
-    title="GPU でのクロップとリサイズ"
-    description="プリセット、フレームを見ながら選んだ範囲、自動で解析した範囲のどれかでクロップし、リサイズします。デコードとエンコードは GPU で行います。"
-    href="/recslot/ja/gui/crop-and-resize/"
-  />
-  <LinkCard
-    title="コマンドライン"
-    description="ウィンドウでできることは、recslot コマンドでもできます。設定は共通です。"
-    href="/recslot/ja/cli/run/"
-  />
-  <LinkCard
-    title="Discord への通知"
-    description="録画の開始と終了、動画処理の完了を、必要なら Discord に通知します。"
-    href="/recslot/ja/settings/notifications/"
-  />
+  <IconLinkCard title="予約録画" icon="seti:clock" href="/recslot/ja/gui/overview/">
+    ウィンドウで、開始時刻と、停止時刻または録画時間を指定します。
+    開始の前に、すでに録画中でないかを確認します。
+  </IconLinkCard>
+  <IconLinkCard title="GPU でのクロップとリサイズ" icon="seti:image" href="/recslot/ja/gui/crop-and-resize/">
+    プリセット、フレームを見ながら選んだ範囲、自動で解析した範囲のどれかでクロップし、リサイズします。
+    デコードとエンコードは GPU で行います。
+  </IconLinkCard>
+  <IconLinkCard title="コマンドライン" icon="laptop" href="/recslot/ja/cli/run/">
+    ウィンドウでできることは、recslot コマンドでもできます。
+    設定は共通です。
+  </IconLinkCard>
+  <IconLinkCard title="Discord への通知" icon="comment" href="/recslot/ja/settings/notifications/">
+    録画の開始と終了、動画処理の完了を、必要なら Discord に通知します。
+  </IconLinkCard>
 </CardGrid>

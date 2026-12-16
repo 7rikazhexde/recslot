@@ -20,31 +20,24 @@ hero:
       variant: minimal
 ---
 
-import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import { CardGrid } from "@astrojs/starlight/components";
+import IconLinkCard from "../../components/IconLinkCard.astro";
 
 recslot sends NVIDIA App's record hotkey at the start time and again at the stop time (or after a
 given duration), and can crop and resize each recording when it ends.
 It currently works with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) only.
 
 <CardGrid>
-  <LinkCard
-    title="Scheduled recording"
-    description="Set a start time and a stop time or a duration in the window. Before starting, recslot checks whether a recording is already running."
-    href="/recslot/gui/overview/"
-  />
-  <LinkCard
-    title="Crop and resize on the GPU"
-    description="Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and resize. Decoding and encoding run on the GPU."
-    href="/recslot/gui/crop-and-resize/"
-  />
-  <LinkCard
-    title="Command line"
-    description="Everything the window does is also a recslot command, with the same settings."
-    href="/recslot/cli/run/"
-  />
-  <LinkCard
-    title="Discord notifications"
-    description="Optional messages when a recording starts and ends, and when processing is done."
-    href="/recslot/settings/notifications/"
-  />
+  <IconLinkCard title="Scheduled recording" icon="seti:clock" href="/recslot/gui/overview/">
+    Set a start time and a stop time or a duration in the window. Before starting, recslot checks whether a recording is already running.
+  </IconLinkCard>
+  <IconLinkCard title="Crop and resize on the GPU" icon="seti:image" href="/recslot/gui/crop-and-resize/">
+    Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and resize. Decoding and encoding run on the GPU.
+  </IconLinkCard>
+  <IconLinkCard title="Command line" icon="laptop" href="/recslot/cli/run/">
+    Everything the window does is also a recslot command, with the same settings.
+  </IconLinkCard>
+  <IconLinkCard title="Discord notifications" icon="comment" href="/recslot/settings/notifications/">
+    Optional messages when a recording starts and ends, and when processing is done.
+  </IconLinkCard>
 </CardGrid>
