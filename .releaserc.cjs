@@ -58,6 +58,13 @@ module.exports = {
           },
           helpers: {
             trim: (text) => String(text ?? "").trim(),
+            // The commits of one gitmoji, looked up by the emoji itself. The
+            // template names most sections ("bug"), but the plugin's node-emoji
+            // has no name for a plain 👷, so that section uses this. The commits
+            // map is a Proxy that only answers names, so read past it.
+            gitmoji: function (emoji) {
+              return Object.getOwnPropertyDescriptor(this, emoji)?.value;
+            },
           },
         },
       },
