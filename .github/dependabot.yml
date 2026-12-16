@@ -26,6 +26,24 @@ updates:
       prefix: ":arrow_up:"
     open-pull-requests-limit: 10
 
+  # The documentation site (docs/, Starlight).
+  - package-ecosystem: "npm"
+    directory: "/docs"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      docs:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ":arrow_up:"
+    open-pull-requests-limit: 10
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

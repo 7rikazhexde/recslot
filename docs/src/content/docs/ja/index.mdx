@@ -1,0 +1,41 @@
+---
+title: recslot
+description: Windows で画面録画を予約し、録画を GPU でクロップとリサイズします。
+template: splash
+hero:
+  tagline: 指定した時刻に録画を開始と停止し、録画が終わったら GPU でクロップとリサイズをします。
+  image:
+    file: ../../../assets/recslot.png
+  actions:
+    - text: はじめに
+      link: /recslot/ja/getting-started/requirements/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/7rikazhexde/recslot
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+recslot は、開始時刻と停止時刻（または指定した録画時間の経過後）に NVIDIA App の録画のホットキーを送ります。
+録画が終わったら、続けてクロップとリサイズもできます。
+現在、対応している録画ソフトは [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) だけです。
+
+<CardGrid>
+  <Card title="予約録画" icon="seti:clock">
+    開始時刻と、停止時刻または録画時間を指定します。
+    開始の前に、すでに録画中でないかを確認します。
+  </Card>
+  <Card title="GPU でのクロップとリサイズ" icon="seti:image">
+    プリセット、フレームを見ながら選んだ範囲、自動で解析した範囲のどれかでクロップします。
+    デコードとエンコードは GPU で行います。
+  </Card>
+  <Card title="GUI とコマンドライン" icon="laptop">
+    フォームで操作するウィンドウと、`recslot` コマンドのどちらでも使えます。
+    設定は共通です。
+  </Card>
+  <Card title="Discord への通知" icon="comment">
+    録画の開始と終了、動画処理の完了を、必要なら Discord に通知します。
+  </Card>
+</CardGrid>

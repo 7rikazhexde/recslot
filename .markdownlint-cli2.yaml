@@ -16,5 +16,8 @@ config:
 
 ignores:
   - ".venv/**"
+  - "docs/node_modules/**"
+  - "docs/dist/**"
+  - "docs/.astro/**"
   - "test/sst/**"
   - "test-report.md"

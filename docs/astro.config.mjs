@@ -1,0 +1,67 @@
+// @ts-check
+import { defineConfig } from "astro/config";
+import starlight from "@astrojs/starlight";
+
+// Published with GitHub Pages at https://7rikazhexde.github.io/recslot/
+export default defineConfig({
+  site: "https://7rikazhexde.github.io",
+  base: "/recslot",
+  integrations: [
+    starlight({
+      title: "recslot",
+      description:
+        "Schedule screen recordings on Windows, then crop and resize them on the GPU.",
+      logo: { src: "./src/assets/recslot.png" },
+      favicon: "/favicon.ico",
+      social: [
+        { icon: "github", label: "GitHub", href: "https://github.com/7rikazhexde/recslot" },
+      ],
+      editLink: {
+        baseUrl: "https://github.com/7rikazhexde/recslot/edit/main/docs/",
+      },
+      defaultLocale: "root",
+      locales: {
+        root: { label: "English", lang: "en" },
+        ja: { label: "日本語", lang: "ja" },
+      },
+      sidebar: [
+        {
+          label: "Getting started",
+          translations: { ja: "はじめに" },
+          items: [
+            { slug: "getting-started/requirements" },
+            { slug: "getting-started/installation" },
+          ],
+        },
+        {
+          label: "GUI",
+          items: [{ slug: "gui/overview" }, { slug: "gui/crop-and-resize" }, { slug: "gui/log" }],
+        },
+        {
+          label: "Command line",
+          translations: { ja: "コマンドライン" },
+          items: [
+            { slug: "cli/run" },
+            { slug: "cli/stop-and-status" },
+            { slug: "cli/crop-and-resize" },
+            { slug: "cli/detect-crop" },
+          ],
+        },
+        {
+          label: "Settings",
+          translations: { ja: "設定" },
+          items: [
+            { slug: "settings/recording-folder" },
+            { slug: "settings/config-file" },
+            { slug: "settings/notifications" },
+          ],
+        },
+        {
+          label: "Reference",
+          translations: { ja: "リファレンス" },
+          items: [{ slug: "reference/notes" }, { slug: "reference/development" }],
+        },
+      ],
+    }),
+  ],
+});

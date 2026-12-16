@@ -22,3 +22,5 @@ wheels/
 # Local sample recordings for trying `recslot crop` (private, often large)
 /sample/
 
+docs/node_modules/
+docs/.astro/
