@@ -1,0 +1,72 @@
+name: semantic-release
+
+# Gitmoji-driven releases, adapted from 7rikazhexde/json2vars-setter.
+#
+# semantic-release-gitmoji reads the gitmoji of the commits since the last tag
+# to choose the next version (:boom: major, :sparkles: minor, fixes such as
+# :bug: and :lock: patch; see .releaserc.cjs). It then:
+#   - sets the version in pyproject.toml and src/recslot/__init__.py, and re-locks uv.lock,
+#   - adds the release notes to CHANGELOG.md,
+#   - commits those to main, and
+#   - creates the vX.Y.Z tag and the GitHub release.
+#
+# Publishing to PyPI stays a local step (scripts/publish_to_pypi.py), run after
+# this workflow on the tagged commit.
+#
+# Run it by hand (Actions > semantic-release > Run workflow, or
+# `gh workflow run semantic-release.yml`). No workflow runs on tags here, so the
+# default GITHUB_TOKEN is enough to push the commit and the tag.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: show the next version and the release notes in the log, without committing, tagging or releasing."
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: semantic-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # semantic-release@25 needs Node ^22.14.0 || >= 24.10.0
+          node-version: 22
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx --yes \
+            -p semantic-release@25.0.3 \
+            -p semantic-release-gitmoji@1.6.9 \
+            -p @semantic-release/exec@7.1.0 \
+            -p @semantic-release/git@10.0.1 \
+            -p @semantic-release/changelog@6.0.3 \
+            semantic-release ${{ inputs.dry_run && '--dry-run' || '' }}

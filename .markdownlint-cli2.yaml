@@ -17,6 +17,8 @@ config:
       - video
 
 ignores:
+  # Written by semantic-release: one "#" heading per release.
+  - "CHANGELOG.md"
   - ".venv/**"
   - "docs/node_modules/**"
   - "docs/dist/**"
