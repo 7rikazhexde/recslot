@@ -1,7 +1,9 @@
 """Draw the README banner (dark and light) and save it under docs/assets/img/.
 
-The icon on the left is the app icon from src/recslot/gui/assets/recslot.png
-(drawn by make_icon.py). The text uses fonts that come with Windows.
+The icon on the left is the app icon, drawn at full size by make_icon.py (the
+same drawing as src/recslot/gui/assets/recslot.png). As on the documentation
+site it stands on its own: no tile behind it, only a soft shadow of its shape.
+The text uses fonts that come with Windows.
 
 Run: uv run --with pillow python scripts/make_banner.py
 """
@@ -9,10 +11,10 @@ Run: uv run --with pillow python scripts/make_banner.py
 from dataclasses import dataclass
 from pathlib import Path
 
+from make_icon import draw as draw_icon  # scripts/ is on sys.path when run as a script
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-ICON = ROOT / "src" / "recslot" / "gui" / "assets" / "recslot.png"
 OUT = ROOT / "docs" / "assets" / "img"
 FONTS = Path("C:/Windows/Fonts")
 
@@ -33,8 +35,6 @@ class Theme:
     name: str
     background_left: tuple[int, int, int]
     background_right: tuple[int, int, int]
-    tile: tuple[int, int, int]
-    tile_border: tuple[int, int, int]
     shadow: tuple[int, int, int, int]
     accent: tuple[int, int, int]
     title: tuple[int, int, int]
@@ -47,8 +47,6 @@ DARK = Theme(
     "dark",
     background_left=(13, 15, 24),
     background_right=(24, 28, 56),  # toward the GUI's indigo
-    tile=(24, 27, 38),
-    tile_border=(48, 54, 74),
     shadow=(0, 0, 0, 150),
     accent=(229, 57, 53),  # the record dot of the icon
     title=(240, 242, 248),
@@ -60,8 +58,6 @@ LIGHT = Theme(
     "light",
     background_left=(250, 250, 253),
     background_right=(228, 232, 250),
-    tile=(255, 255, 255),
-    tile_border=(214, 218, 232),
     shadow=(40, 53, 147, 60),
     accent=(211, 47, 47),
     title=(22, 26, 40),
@@ -92,21 +88,16 @@ def draw(theme: Theme) -> Image.Image:
     size = (WIDTH * s, HEIGHT * s)
     image = gradient(theme, size).convert("RGBA")
 
-    # Icon tile with a soft shadow.
-    tile = (140 * s, 175 * s, 430 * s, 465 * s)
+    # The app icon with a soft shadow of its own shape.
+    icon_size = 290 * s
+    icon = draw_icon(icon_size)
+    left, top = 140 * s, 175 * s
     shadow = Image.new("RGBA", size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle(
-        (tile[0], tile[1] + 14 * s, tile[2], tile[3] + 14 * s), radius=56 * s, fill=theme.shadow
-    )
+    silhouette = Image.new("RGBA", icon.size, theme.shadow)
+    silhouette.putalpha(icon.getchannel("A").point(lambda a: a * theme.shadow[3] // 255))
+    shadow.alpha_composite(silhouette, (left, top + 14 * s))
     image = Image.alpha_composite(image, shadow.filter(ImageFilter.GaussianBlur(22 * s)))
-    d = ImageDraw.Draw(image)
-    d.rounded_rectangle(
-        tile, radius=56 * s, fill=theme.tile, outline=theme.tile_border, width=2 * s
-    )
-    icon_size = 190 * s
-    icon = Image.open(ICON).convert("RGBA").resize((icon_size, icon_size), Image.Resampling.LANCZOS)
-    cx, cy = (tile[0] + tile[2]) // 2, (tile[1] + tile[3]) // 2
-    image.alpha_composite(icon, (cx - icon_size // 2, cy - icon_size // 2))
+    image.alpha_composite(icon, (left, top))
 
     # Text column.
     d = ImageDraw.Draw(image)
