@@ -5,23 +5,46 @@ title: Discord notifications
 recslot can post to a Discord channel through an incoming webhook when a recording starts and
 when it is finished (with the recorded length and the moved file).
 
-**The webhook URL is a secret**: anyone who has it can post to the channel. Never put it in the
-project folder or commit it. recslot reads it from one of these places (the first one found wins):
+:::caution[The webhook URL is a secret]
+Anyone who has it can post to the channel. Never put it in the project folder or commit it.
+:::
+
+## Set the webhook URL
+
+recslot reads the URL from one of these places (the first one found wins):
 
 1. The environment variable `RECSLOT_DISCORD_WEBHOOK_URL`
 2. `webhook_url` under `[notify.discord]` in `%APPDATA%\recslot\config.toml`
+
+To set the environment variable, run this in PowerShell, with `<id>` and `<token>` from the
+webhook you made in Discord:
+
+```powershell
+[Environment]::SetEnvironmentVariable("RECSLOT_DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/<id>/<token>", "User")
+```
+
+It applies to terminals opened after that. The GUI settings screen can set the same variable (see
+[Configuration file](/recslot/settings/config-file/#editing-the-settings-in-the-gui)).
 
 Wherever recslot shows the URL (log, `recslot status`, GUI, error messages), it is masked like
 `https://discord.com/api/webhooks/****/****`. Only `https://discord.com/api/webhooks/...` URLs
 are accepted.
 
+## What is posted
+
+The name, the events and a mention can be changed under `[notify.discord]` in the configuration
+file.
+
 ```toml
 [notify.discord]
-webhook_url = "https://discord.com/api/webhooks/<id>/<token>"  # or use the environment variable
-username = "recslot notify bot"       # name shown in Discord
-events = ["start", "complete"]        # also "warn" and "error"
-mention = ""                          # optional, e.g. "<@your user id>"
+username = "recslot notify bot"
+events = ["start", "complete"]
+mention = ""
 ```
+
+- **`username`**: the name shown in Discord.
+- **`events`**: which events are posted; `"warn"` and `"error"` can be added.
+- **`mention`**: a mention posted with each notification, such as `"<@your user id>"`.
 
 | Event | When |
 | --- | --- |
@@ -30,12 +53,25 @@ mention = ""                          # optional, e.g. "<@your user id>"
 | `warn` | Reservation cancelled because a recording seemed to be running, recorder out of sync, file not moved |
 | `error` | An unexpected error |
 
+## Try it
+
+Send a test message to check the settings:
+
 ```powershell
-recslot notify test   # send a test message
-recslot status        # shows the masked target ("Notifications: ...")
+recslot notify test
 ```
+
+`recslot status` shows the masked target on its `Notifications:` line:
+
+```powershell
+recslot status
+```
+
+In the GUI, use the "Notify Discord" checkbox; right-click it and choose "Send a test" to send a
+test message after a confirmation.
+
+## How it is sent
 
 Notifications are sent in the background with a 5-second timeout; a failed notification is
 logged as a warning and never stops the recording. With `--dry-run` nothing is sent. Full paths are
-not sent, only file names. In the GUI, use the "Notify Discord" checkbox; right-click it and choose
-"Send a test" to send a test message after a confirmation.
+not sent, only file names.

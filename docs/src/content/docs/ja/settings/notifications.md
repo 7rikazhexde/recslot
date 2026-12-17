@@ -4,24 +4,47 @@ title: Discord への通知
 
 録画を開始したときと、録画が終わったとき（録画時間と移動したファイルを含む）に、Webhook を使って Discord のチャンネルに通知できます。
 
-**Webhook URL は秘密の情報です。**
+:::caution[Webhook URL は秘密の情報です]
 URL を知っている人は誰でも、そのチャンネルに投稿できます。
 プロジェクトのフォルダに置いたり、コミットしたりしないでください。
+:::
+
+## Webhook URL の設定
+
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
 1. 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`
 2. `%APPDATA%\recslot\config.toml` の `[notify.discord]` にある `webhook_url`
 
+環境変数に設定するには、PowerShell で次のコマンドを実行します。
+`<id>` と `<token>` は、Discord で作った Webhook の URL に合わせて置き換えてください。
+
+```powershell
+[Environment]::SetEnvironmentVariable("RECSLOT_DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/<id>/<token>", "User")
+```
+
+設定したあとに開いたターミナルから有効になります。
+GUI の設定画面でも、同じ環境変数を設定できます（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
+
 recslot が URL を表示する場所（ログ、`recslot status`、GUI、エラーメッセージ）では、`https://discord.com/api/webhooks/****/****` のように伏せて表示します。
 `https://discord.com/api/webhooks/...` 以外の URL は受け付けません。
 
+## 通知の内容
+
+名前、通知するイベント、メンションは、設定ファイルの `[notify.discord]` で変えられます。
+
 ```toml
 [notify.discord]
-webhook_url = "https://discord.com/api/webhooks/<id>/<token>"  # 環境変数で指定してもよい
-username = "recslot notify bot"       # Discord に表示する名前
-events = ["start", "complete"]        # "warn"、"error" も指定できる
-mention = ""                          # 任意。たとえば "<@自分のユーザー ID>"
+username = "recslot notify bot"
+events = ["start", "complete"]
+mention = ""
 ```
+
+- **`username`**：Discord に表示する名前です。
+- **`events`**：通知するイベントです。
+  `"warn"`、`"error"` も指定できます。
+- **`mention`**：通知の先頭に付けるメンションです。
+  たとえば `"<@自分のユーザー ID>"` と書きます。
 
 | イベント | 通知するとき |
 | --- | --- |
@@ -30,14 +53,26 @@ mention = ""                          # 任意。たとえば "<@自分のユー
 | `warn` | 録画中の可能性があって予約を取り消したとき、録画ソフトとの食い違い、ファイルを移動できなかったとき |
 | `error` | 予期しないエラー |
 
+## 通知を試す
+
+設定できたかは、テストメッセージを送って確かめます。
+
 ```powershell
-recslot notify test   # テストメッセージを送る
-recslot status        # 伏せ字の通知先を表示する（"Notifications: ..."）
+recslot notify test
 ```
+
+通知先は、`recslot status` の `Notifications:` の行に伏せ字で表示されます。
+
+```powershell
+recslot status
+```
+
+GUI では「Discord に通知」のチェックボックスを使います。
+チェックボックスを右クリックして「テスト送信」を選ぶと、確認のあとにテストメッセージを送ります。
+
+## 送り方
 
 通知は裏で送り、タイムアウトは 5 秒です。
 送れなかった場合はログに警告を出すだけで、録画は止めません。
 `--dry-run` のときは送りません。
 フルパスは送らず、ファイル名だけを送ります。
-GUI では「Discord に通知」のチェックボックスを使います。
-チェックボックスを右クリックして「テスト送信」を選ぶと、確認のあとにテストメッセージを送ります。

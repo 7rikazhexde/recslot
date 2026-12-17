@@ -63,11 +63,28 @@ for the Start menu shortcut, updates and antivirus notes.
 
 ## 🚀 Quick start
 
+Open the GUI window:
+
 ```powershell
-recslot-gui                                     # open the window
-recslot run --start 21:00 --duration 90m        # or schedule from the command line
-recslot stop                                    # stop early
-recslot crop video.mp4 -c auto -w 640           # detect the area, crop and resize
+recslot-gui
+```
+
+Or schedule from the command line with `recslot run`. This records for 90 minutes from 21:00:
+
+```powershell
+recslot run --start 21:00 --duration 90m
+```
+
+To stop a reservation or a recording early, run this in another terminal:
+
+```powershell
+recslot stop
+```
+
+To find the video area in a recording, crop to it and resize to a width of 640:
+
+```powershell
+recslot crop video.mp4 -c auto -w 640
 ```
 
 The [documentation](https://7rikazhexde.github.io/recslot/) covers the [GUI](https://7rikazhexde.github.io/recslot/gui/overview/), every

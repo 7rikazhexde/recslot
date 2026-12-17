@@ -2,18 +2,69 @@
 title: Crop and resize videos
 ---
 
+`recslot crop` keeps part of a video (crop), and `recslot resize` makes it narrower while keeping
+the aspect ratio (resize). They work on any video, recorded by recslot or not: a single file, or
+every mp4/mov directly inside a folder.
+
+:::note[What you need]
+Both use ffmpeg on an NVIDIA GPU. `ffmpeg` (5.1 or later) and `ffprobe` with NVENC/CUDA support
+must be on `PATH`.
+:::
+
+## Examples
+
+### Crop to a rectangle
+
+Give the area to keep with `-c` as `width:height:left:top`. This keeps the 912×509 area 44 pixels
+from the left and 314 from the top of `video.mp4`, and writes `video_crop.mp4`.
+
 ```powershell
-recslot crop video.mp4 -c 912:509:44:314          # crop only
-recslot crop video.mp4 -c ip -w 640               # crop and resize in one pass
-recslot crop video.mp4 -c auto                    # detect the rectangle, then crop
-recslot resize "C:\Videos\today" -w 640           # resize only
+recslot crop video.mp4 -c 912:509:44:314
 ```
 
-These work on any video, recorded by recslot or not: a single file, or every mp4/mov directly
-inside a folder. They use ffmpeg on an NVIDIA GPU; `ffmpeg` (5.1 or later) and `ffprobe` with
-NVENC/CUDA support must be on `PATH`.
-The output keeps each frame's timestamp (`-fps_mode passthrough`): recordings have a variable frame
-rate, and turning a long one into a constant rate could repeat frames up to 90000 times a second.
+### Crop and resize in one pass
+
+`-c` also takes the name of a preset from the configuration file, and `-w` resizes to that width
+after the crop. This keeps the preset `ip`'s area, resizes it to a width of 640, and writes
+`video_crop_resize.mp4`.
+
+```powershell
+recslot crop video.mp4 -c ip -w 640
+```
+
+See [Presets and the resize width](#presets-and-the-resize-width) for how to register a preset.
+
+### Detect the rectangle, then crop
+
+`-c auto` looks for the part of the video that changes, then crops to it.
+
+```powershell
+recslot crop video.mp4 -c auto
+```
+
+:::caution
+Detection assumes one video window on an otherwise still screen. It may not find the area you
+want, so check the preview image of [`recslot detect-crop`](/recslot/cli/detect-crop/).
+:::
+
+### Resize every video in a folder
+
+With a folder as the input, every mp4/mov directly inside it is processed. This resizes the
+videos in `C:\Videos\today` to a width of 640 and writes them to `C:\Videos\today\resized\`.
+
+```powershell
+recslot resize "C:\Videos\today" -w 640
+```
+
+### Choose the output
+
+`-o` names the output file, or the output folder for a folder input.
+
+```powershell
+recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4
+```
+
+## Options
 
 | Option | Meaning |
 | --- | --- |
@@ -24,11 +75,15 @@ rate, and turning a long one into a constant rate could repeat frames up to 9000
 | `--method` | `auto` (default), `gpu` or `legacy`; see below |
 | `-y`, `--overwrite` | overwrite existing outputs |
 
+## Where the output goes
+
 Without `-o`, `crop` writes a file next to the input as `name_crop.mp4` (`name_crop_resize.mp4`
-with `-w`) and a folder's videos to
-`<folder>\cropped\`; `resize` writes to `resized\name_resize.mp4` in the input's folder (for a
-folder input, `<folder>\resized\`). Existing files are not overwritten: `_2`, `_3`, ... is
-appended instead.
+with `-w`) and a folder's videos to `<folder>\cropped\`; `resize` writes to
+`resized\name_resize.mp4` in the input's folder (for a folder input, `<folder>\resized\`).
+Existing files are not overwritten: `_2`, `_3`, ... is appended instead. The original video is
+kept.
+
+## GPU and legacy processing
 
 By default (`auto`) decoding, cropping, resizing and encoding all run on the GPU: the NVDEC
 decoder (`h264_cuvid`, `hevc_cuvid`, `av1_cuvid`, ...) crops and resizes, NVENC encodes, and the
@@ -40,6 +95,11 @@ method is used: GPU decode, CPU crop/scale, NVENC, AAC 128k audio.
 
 On a 60-second 1080p 120 fps AV1 recording the GPU method took 4.6 s against 14.5 s for the
 legacy method.
+
+The output keeps each frame's timestamp (`-fps_mode passthrough`): recordings have a variable frame
+rate, and turning a long one into a constant rate could repeat frames up to 90000 times a second.
+
+## Presets and the resize width
 
 Crop presets and the resize width can be kept in `config.toml`:
 
@@ -56,8 +116,15 @@ Both can also be set in the GUI's settings screen (the "Crop and resize" section
 `width` under `[crop]` (where it used to be) is still read; saving the settings screen moves it to
 `[resize]`.
 
-`recslot run --crop ip`, `--resize-width 640`, or both, process each new recording once the run
-has finished:
+## Process recordings after a run
+
+`recslot run` with `--crop`, `--resize-width`, or both, processes each new recording once the run
+has finished. This records for 30 minutes from 21:00, then crops the recording to the preset `ip`
+and resizes it to a width of 640.
+
+```powershell
+recslot run --start 21:00 --duration 30m --crop ip --resize-width 640
+```
 
 - The output is written next to the recording as `name_crop.mp4` (crop), `name_crop_resize.mp4`
   (crop and resize) or to `resized\name_resize.mp4` beside it (resize only), after the move if

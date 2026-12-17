@@ -14,7 +14,9 @@ The folder is chosen in this order:
 The log shows which folder is used and where it came from.
 
 The NVIDIA App writes a recording into a subfolder of the gallery location (for example
-`Desktop`) while it is being recorded, so a running recording can be detected there.
+`Desktop`) while it is being recorded, so a running recording can be detected there. See
+[Important notes](/recslot/reference/notes/#estimating-whether-a-recording-is-in-progress)
+for what counts as a recording.
 
 `--output DIR` moves the recording made by this run (a video file that appeared after the start
 hotkey) to `DIR` once the recorder has finished writing it. recslot cannot change where the
@@ -25,5 +27,9 @@ recordings, and each recording is moved and processed once.
 
 After the stop hotkey, recslot checks the folder again. If a video file is still growing, it warns
 that the recorder may be out of sync (for example, a recording that was already running was
-toggled off by the start hotkey and the stop hotkey started a new one). Run `recslot stop --force`
-to send the stop hotkey once in that case.
+toggled off by the start hotkey and the stop hotkey started a new one). In that case, make sure a
+recording is running, then send the stop hotkey once:
+
+```powershell
+recslot stop --force
+```

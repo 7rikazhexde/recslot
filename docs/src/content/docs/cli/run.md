@@ -2,14 +2,107 @@
 title: Schedule a recording (recslot run)
 ---
 
+`recslot run` sends the recorder's hotkey at the time you give to start recording, and sends it
+again at the end time, or after the duration, to stop. With NVIDIA App the default hotkey
+(`Alt+F9`) works as it is.
+
+:::caution[The hotkey is a toggle]
+recslot cannot read the recorder's state. If a recording is already running when the start
+hotkey is sent, that recording stops instead of starting. So right before the start, recslot
+estimates whether a recording is in progress and, if one seems to be, asks whether to continue.
+See [Important notes](/recslot/reference/notes/) for how the estimate works.
+:::
+
+## Examples
+
+### Give a start and an end time
+
+Start recording at 21:00 and stop at 22:30.
+
 ```powershell
 recslot run --start 21:00 --end 22:30
+```
+
+### Give a start time and a duration
+
+Record for 90 minutes from 21:00. Write the duration as `90m`, `1h30m`, `45s` or `2h`.
+
+```powershell
 recslot run --start 21:00 --duration 90m
+```
+
+### Start now
+
+`--now` starts recording without waiting. This records for 1 hour 30 minutes from now.
+
+```powershell
 recslot run --now --duration 1h30m
-recslot run --start 23:30 --end 01:00          # the end is taken as the next day
+```
+
+### Record past midnight
+
+An end time before the start time is taken as the next day. This records from 23:30 to 1:00 the
+next day.
+
+```powershell
+recslot run --start 23:30 --end 01:00
+```
+
+### Match the recorder's hotkey
+
+If you changed the recorder's hotkey, give the same key with `--hotkey`. This starts and stops
+with `Ctrl+Shift+F9`.
+
+```powershell
 recslot run --start 21:00 --duration 30m --hotkey ctrl+shift+f9
+```
+
+Add `--stop-hotkey` if the recorder stops with a different key. To use the same key every time,
+put it in `hotkey` in the configuration file (see [Configuration file](/recslot/settings/config-file/)).
+
+### Try it without sending keys
+
+`--dry-run` sends no keys and logs when they would have been sent, so you can check the times and
+settings without recording.
+
+```powershell
 recslot run --start 21:00 --duration 30m --dry-run
 ```
+
+### Leave a margin around the recording
+
+`--margin` sends the start hotkey that much earlier and the stop hotkey that much later. A
+recorder takes a moment to react to a hotkey; in testing, a recording came out about 0.25 seconds
+shorter than asked. A margin of about `1s`, as below, records the whole period.
+
+```powershell
+recslot run --start 21:00 --end 22:30 --margin 1s
+```
+
+With `--now` the start cannot move earlier, so only the stop is delayed.
+
+### Move the recording and process it
+
+`--output` moves this run's recording to a folder once it has finished. `--crop` and
+`--resize-width` then crop and resize the moved recording. This moves the recording to
+`D:\recordings`, crops it to the preset `ip`, then resizes it to a width of 640.
+
+```powershell
+recslot run --start 21:00 --duration 30m --output D:\recordings --crop ip --resize-width 640
+```
+
+See [Crop and resize videos](/recslot/cli/crop-and-resize/) for how to register presets and how
+the outputs are named.
+
+### Keep the log in a file
+
+`--log-file` appends the console log to a file as well.
+
+```powershell
+recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.log"
+```
+
+## Options
 
 | Option | Description |
 | --- | --- |
@@ -18,39 +111,57 @@ recslot run --start 21:00 --duration 30m --dry-run
 | `--end HH:MM[:SS]` | Stop time. Mutually exclusive with `--duration` |
 | `--duration` | Recording length: `90m`, `1h30m`, `45s`, `2h` |
 | `--hotkey` | Hotkey used for start and stop (default `alt+f9`) |
-| `--stop-hotkey` | A different hotkey for stopping (default: same as `--hotkey`) |
-| `--watch-dir PATH` | The folder the recorder saves to (see [Recording folder](/recslot/settings/recording-folder/)) |
-| `--output DIR` | After recording, move the new recording file from the recorder's folder to `DIR` |
+| `--stop-hotkey` | Use a different hotkey for stopping (defaults to `--hotkey`) |
+| `--watch-dir PATH` | Recording folder of your recorder (see [Recording folder](/recslot/settings/recording-folder/)) |
+| `--output DIR` | After the run, move this run's recordings from the recording folder to `DIR` |
 | `--yes` | Continue without asking even if a recording seems to be in progress |
 | `--dry-run` | Do not send keys; only log when they would be sent |
-| `--lead` | Seconds before the start at which the countdown appears (default 10) |
-| `--margin DURATION` | Send the start hotkey this much earlier and the stop hotkey this much later: seconds (`2`, `1.5`) or a duration (`2s`); default `0` |
+| `--lead` | Seconds of countdown shown before the start (default 10) |
+| `--margin DURATION` | Send the start hotkey this much earlier and the stop hotkey this much later: seconds (`2`, `1.5`) or a duration (`2s`). Default `0` |
 | `--log-file PATH` | Also append the log to a file |
 | `--no-notify` | Do not send Discord notifications for this run |
-| `--crop PRESET` | After recording, crop the new recordings with a preset from `[crop.presets]` (see [Crop and resize videos](/recslot/cli/crop-and-resize/)), or `auto` to detect the rectangle in each recording (see [Find the crop area](/recslot/cli/detect-crop/)). With no presets registered, a preset name is ignored |
-| `--resize-width PIXELS` | After recording, resize the new recordings to this width, keeping the aspect ratio. Works alone or together with `--crop` (one pass) |
+| `--crop PRESET` | After the run, crop each new recording to a preset from `[crop.presets]` (see [Crop and resize videos](/recslot/cli/crop-and-resize/)), or `auto` to detect the rectangle in each recording (see [Find the crop area](/recslot/cli/detect-crop/)). Ignored when no presets are registered |
+| `--resize-width PIXELS` | After the run, resize each new recording to this width, keeping the aspect ratio. Works alone or together with `--crop` (one pass) |
 
-Time rules:
+## How times are handled
 
-- A `--start` time in the past is an error. A start time up to 60 seconds in the past starts immediately.
-- An `--end` time at or before the start time is taken as the next day.
-- The recording length must be greater than zero and at most 24 hours.
-- With `--duration`, the length is measured from the moment the start hotkey is actually sent,
-  so waiting for a confirmation does not shorten the recording. With `--end`, the stop time is fixed.
-- `--margin` widens the recording on both sides. Recorders need a moment to react to the hotkey
-  (a recording measured on a test machine was about 0.25 s shorter than requested), so a margin
-  such as `1s` makes sure the requested time range is fully covered. With `--now` the start cannot
-  be moved earlier, so only the end is extended.
+- A `--start` in the past is an error, unless it is at most 60 seconds ago, in which case
+  recording starts immediately.
+- An `--end` at or before the start is taken as the next day.
+- A recording length of zero or less, or over 24 hours, is an error.
+- With `--duration`, the length counts from when the start hotkey is actually sent, so waiting for
+  a confirmation does not shorten the recording. With `--end`, the stop time is fixed.
 
-The log looks like this:
+:::caution[Keep the PC and the terminal running]
+Closing the terminal running `recslot run` during a recording does not send the stop hotkey, so
+the recording goes on. To end a run early, use [`recslot stop`](/recslot/cli/stop-and-status/).
+:::
+
+## Where the log goes
+
+`recslot run` writes its log to the console, like this:
 
 ```text
 [2026-12-11 21:00:00] START hotkey sent (alt+f9)
 [2026-12-11 22:30:00] STOP hotkey sent (alt+f9)
 ```
 
-While waiting, a countdown is shown, and while recording, the remaining time is shown on one line.
-Windows is kept from sleeping (and the display from turning off) for the whole run.
+While waiting it shows a countdown, and while recording the remaining time, on one updating line.
+While `run` is active, Windows sleep and display power-off are prevented.
 
-Exit codes: `0` finished (or stopped by `recslot stop` while recording), `1` error,
-`2` invalid arguments, `3` cancelled before recording (no hotkey sent), `130` Ctrl+C.
+The log is kept in a file only with `--log-file`; without it, the log is gone when the terminal
+closes. Each run appends to the `--log-file` file.
+
+:::note[You can delete the log file at any time]
+recslot never reads the `--log-file` file back, and never deletes or trims it. Delete it by hand
+whenever no `recslot run` is running. For the other files recslot makes, and whether they can be
+deleted, see [Files recslot makes](/recslot/settings/config-file/#files-recslot-makes).
+:::
+
+## Exit codes
+
+- **0**: the recording finished (including when stopped with `recslot stop` while recording)
+- **1**: error
+- **2**: invalid arguments
+- **3**: cancelled before the recording started (no key was sent)
+- **130**: interrupted with Ctrl+C

@@ -2,29 +2,55 @@
 title: Stop and show the state
 ---
 
+## `recslot stop`: stop a run
+
+To stop a running `recslot run`, run this in another terminal:
+
 ```powershell
-recslot stop            # ask the running recslot to stop
-recslot stop --force    # send the stop hotkey once even if no recslot run is active
+recslot stop
 ```
 
-- If the run is still **waiting**, the reservation is cancelled and no key is sent.
-- If it is **recording**, the run sends the stop hotkey and exits.
-- `stop` waits up to 5 seconds for the run to finish and prints the result.
-- `--force` sends the stop hotkey (from the config file, or `alt+f9`) directly
-  when no run is active. Use it to stop a recording you started by hand.
+- If `run` is **waiting**, the reservation is cancelled without sending a key.
+- If `run` is recording, `run` sends the stop hotkey and then exits.
+- `stop` waits up to 5 seconds for `run` to exit and reports the result.
 
-Pressing Ctrl+C in the `run` terminal behaves the same way: before recording nothing is sent;
-during recording the stop hotkey is sent once so the recording is not left running.
+Ctrl+C in the terminal running `run` does the same: before the recording starts nothing is sent,
+and during a recording the stop hotkey is sent once so the recording is not left running.
+
+### Stop a recording started by hand
+
+`--force` sends the stop hotkey (from the configuration file, otherwise `alt+f9`) once, when no
+`run` is running. Use it for a recording started outside recslot, or when the recorder's state
+got out of step.
+
+```powershell
+recslot stop --force
+```
+
+:::caution[Do not use `--force` when nothing is recording]
+The hotkey is a toggle: sent while nothing records, it starts a recording. Make sure a recording
+is running first.
+:::
 
 ## `recslot status`: show the state
 
+Show whether a `run` is active and what it is doing:
+
 ```powershell
 recslot status
+```
+
+It shows the state (`waiting`, `recording`, `stopping`), the planned start and stop times, the
+remaining time and the PID. If the recording folder is known, it also shows the recording state
+estimated from growing files (`recording_likely`, `not_detected`); see
+[Important notes](/recslot/reference/notes/) for how that works.
+
+To check another folder, give it with `--watch-dir`:
+
+```powershell
 recslot status --watch-dir "$env:USERPROFILE\Videos"
 ```
 
-Shows whether a run is active, its status (`waiting` / `recording` / `stopping`), the start and
-stop times, the remaining time and the PID. If a watch folder is configured, the estimated
-recording state is shown as well.
-
-Only one `recslot run` can be active at a time.
+:::note
+Only one `recslot run` can run at a time.
+:::

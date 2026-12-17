@@ -16,14 +16,18 @@ uv tool install recslot
 ```
 
 `pip install "recslot[gui]"` works too.
-Check the installation:
+Check the installation by showing the version:
 
 ```powershell
 recslot --version
+```
+
+Open the GUI with this command; it opens the window without a console:
+
+```powershell
 recslot-gui
 ```
 
-`recslot-gui` opens the window without a console.
 The first start downloads the Flet desktop client once.
 
 ## Start menu shortcut
@@ -38,19 +42,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File create-shortcut.ps1
 
 ## Update and uninstall
 
+To update to a new version:
+
 ```powershell
 uv tool upgrade recslot
+```
+
+To uninstall:
+
+```powershell
 uv tool uninstall recslot
 ```
 
-Uninstalling keeps the settings in `%APPDATA%\recslot`.
+Uninstalling keeps the settings in `%APPDATA%\recslot`. Delete the folder if you no longer need
+them (see [Files recslot makes](/recslot/settings/config-file/#files-recslot-makes)).
 
 ## Run from a clone
 
-To run the code in a clone without installing it:
+To run the code in a clone without installing it, run the command line like this:
 
 ```powershell
 uv run recslot --help
+```
+
+Open the GUI with the `gui` extra:
+
+```powershell
 uv run --extra gui recslot gui
 ```
 

@@ -57,11 +57,29 @@ uv tool install "recslot[gui]"
 
 ## 🚀 クイックスタート
 
+GUI のウィンドウを開くには、次のコマンドを実行します。
+
 ```powershell
-recslot-gui                                     # ウィンドウを開く
-recslot run --start 21:00 --duration 90m        # コマンドラインで予約する
-recslot stop                                    # 途中で止める
-recslot crop video.mp4 -c auto -w 640           # 範囲を解析して、クロップとリサイズをする
+recslot-gui
+```
+
+コマンドラインで予約するには、`recslot run` を使います。
+次の例では、21:00 から 90 分録画します。
+
+```powershell
+recslot run --start 21:00 --duration 90m
+```
+
+予約や録画を途中で止めるには、別のターミナルで次のコマンドを実行します。
+
+```powershell
+recslot stop
+```
+
+録画の中の動画の範囲を解析して crop処理をし、幅 640 に resize処理をするには、次のようにします。
+
+```powershell
+recslot crop video.mp4 -c auto -w 640
 ```
 
 [GUI](https://7rikazhexde.github.io/recslot/ja/gui/overview/)、各[コマンド](https://7rikazhexde.github.io/recslot/ja/cli/run/)、[録画の保存先](https://7rikazhexde.github.io/recslot/ja/settings/recording-folder/)、[設定ファイル](https://7rikazhexde.github.io/recslot/ja/settings/config-file/)、[Discord への通知](https://7rikazhexde.github.io/recslot/ja/settings/notifications/)は、[ドキュメント](https://7rikazhexde.github.io/recslot/ja/)で説明しています。
