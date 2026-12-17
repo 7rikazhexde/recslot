@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
+from recslot.capture import decode_path
+from recslot.capture import read_gallery_dir as real_read_gallery_dir
 from recslot.cli import resolve_watch_dir
 from recslot.config import Config
-from recslot.nvidia import decode_path
-from recslot.nvidia import read_gallery_dir as real_read_gallery_dir
 
 
 class TestDecodePath:

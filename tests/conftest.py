@@ -166,7 +166,7 @@ class Harness:
 @pytest.fixture(autouse=True)
 def no_nvidia_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep tests independent of the NVIDIA App settings of the machine running them."""
-    monkeypatch.setattr("recslot.nvidia.read_gallery_dir", lambda: None)
+    monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: None)
 
 
 @pytest.fixture(autouse=True)

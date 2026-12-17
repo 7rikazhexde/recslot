@@ -10,7 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TextIO
 
-from recslot import __version__, nvidia
+from recslot import __version__, capture
 from recslot.clock import Clock, SystemClock
 from recslot.config import (
     DEFAULT_HOTKEY,
@@ -313,7 +313,7 @@ def build_runner(
     if lead < 0:
         raise UsageError(t("cli.error.lead"))
     watch_dir, watch_dir_source = resolve_watch_dir(
-        args.watch_dir, config, gallery_reader or nvidia.read_gallery_dir
+        args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     if args.output is not None and watch_dir is None:
         raise UsageError(t("cli.error.output_needs_watch_dir"))
@@ -521,7 +521,7 @@ def cmd_status(
         _echo(_describe_state(state, clock))
 
     watch_dir, source = resolve_watch_dir(
-        args.watch_dir, config, gallery_reader or nvidia.read_gallery_dir
+        args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     if watch_dir is not None:
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detector(watch_dir)))

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import flet as ft
 
-from recslot import nvidia
+from recslot import capture
 from recslot.config import (
     DEFAULT_HOTKEY,
     DEFAULT_LEAD,
@@ -600,7 +600,7 @@ class RecslotApp:
 
     def _refresh_watch_dir(self) -> None:
         path, source = describe_watch_dir(
-            self.watch_dir.value or "", self.config, nvidia.read_gallery_dir
+            self.watch_dir.value or "", self.config, capture.read_gallery_dir
         )
         badge: ft.Text = self.watch_dir_badge.content  # type: ignore[assignment]
         if path:
