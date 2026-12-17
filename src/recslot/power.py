@@ -1,7 +1,7 @@
 """Keeping Windows awake while a reservation is active."""
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 ES_CONTINUOUS = 0x80000000
@@ -10,7 +10,7 @@ ES_DISPLAY_REQUIRED = 0x00000002
 
 
 @contextmanager
-def prevent_sleep() -> Iterator[None]:
+def prevent_sleep() -> Generator[None, None, None]:
     """Prevent system sleep and display power-off until the block exits.
 
     Does nothing on platforms other than Windows.
