@@ -15,9 +15,56 @@ hotkey is sent, that recording is *stopped* instead.
 
 :::caution[The hotkey also reaches the foreground window]
 If the active application reacts to the same key combination (for example `Alt+F9`), it may do
-something unintended. Also, Windows does not deliver simulated keys while an application running
-as administrator is in the foreground, unless recslot itself is elevated. Keep administrator
-applications out of the foreground at the start and stop times.
+something unintended.
+:::
+
+## When the hotkey cannot be sent
+
+While an application running as administrator (Task Manager, a terminal run as administrator,
+...) is in the foreground, Windows does not deliver key input from recslot, unless recslot itself
+runs as administrator.
+
+:::caution[Keep administrator applications out of the foreground at the start and stop times]
+If the hotkey cannot be sent, the recording does not start, or a running recording does not stop.
+:::
+
+Right before sending, recslot checks whether the foreground window runs with higher privileges
+than recslot. If it does, no key is sent at all. If the privileges cannot be read, recslot tries
+to send and treats a refusal from Windows the same way. Keys already pressed (such as `Alt`) are
+released so that they are not left held down.
+
+When the hotkey cannot be sent, recslot stops right there and does not send it again: there is no
+telling when it could be sent, and a key that arrives late could leave the recorder in the
+opposite state from the one expected. What happens next:
+
+| Hotkey not sent | What recslot does | What you do |
+| --- | --- | --- |
+| Start | Cancels the reservation. Nothing was recorded | Move the administrator application out of the foreground and reserve again |
+| Stop | Ends with the recording still running. Recordings are not moved, cropped or resized | Stop the recording in the recorder |
+
+Either way `recslot run` exits with code 1 and logs an `ERROR` line:
+
+```text
+[2026-12-17 22:30:00] ERROR stop hotkey not sent: Taskmgr.exe is in front and runs with higher privileges (as administrator), so Windows does not deliver key input; the recording is still running: stop it in the recorder (alt+f9), or run `recslot stop --force` once no administrator window is in front. Recordings are not moved or processed.
+```
+
+With Discord notifications set up, a notification is sent even if `error` is not chosen: a start
+that failed is sent when `start` is chosen, a stop that failed when `complete` is chosen (see
+[Discord notifications](/recslot/settings/notifications/)). The GUI shows it as an error on the
+screen and in the log.
+
+To send the stop hotkey from recslot again, move the administrator application out of the
+foreground, then run this once:
+
+```powershell
+recslot stop --force
+```
+
+:::caution[When part of the hotkey went out]
+If Windows refused the key input after the main key (`F9` in `Alt+F9`) was sent, the recorder may
+have received the hotkey. The log and the notification then say that part of the hotkey went out.
+Check whether the recorder is recording before running `recslot stop --force`: sent while nothing
+records, the stop hotkey starts a recording.
 :::
 
 :::caution[Keep the PC and the terminal running]

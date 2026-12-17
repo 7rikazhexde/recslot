@@ -36,6 +36,7 @@ completed = "Recording finished"
 stopped = "Stopped"
 cancelled = "Cancelled"
 interrupted = "Interrupted"
+failed = "Stopped: the hotkey could not be sent"
 
 [gui.form]
 start = "Start"
@@ -272,6 +273,7 @@ stopped = "Recording stopped"
 completed = "Finished as scheduled"
 stopped = "Stopped early (recslot stop)"
 interrupted = "Interrupted (Ctrl+C)"
+failed = "Stopped: the hotkey could not be sent"
 
 [notify.crop]
 started = "{action} started"
@@ -291,6 +293,16 @@ body = "A recording may already be running, and the start hotkey would stop it, 
 
 [notify.error]
 title = "recslot ran into an error"
+
+[notify.blocked]
+start_title = "The recording could not start"
+start_body = "The start hotkey could not be sent, so the reservation was cancelled. Nothing was recorded."
+start_partly = "Part of the start hotkey went out. Check whether the recorder started recording, and stop it by hand if it did."
+stop_title = "The recording could not be stopped"
+stop_body = "The stop hotkey could not be sent, so the recording is still running. Stop it in the recorder. Recordings are not moved or processed."
+stop_partly = "Part of the stop hotkey went out. Check whether the recorder stopped. Recordings are not moved or processed."
+reason = "Reason"
+summary = "{title}: {reason}. {body}"
 
 [notify.still_recording]
 title = "The recording seems to continue after the stop hotkey"
@@ -327,6 +339,9 @@ requested = "Stop requested (PID {pid}, status {status}). Waiting for it to fini
 cancelled = "Reservation cancelled before recording; no hotkey was sent."
 stopped = "Recording stopped; stop hotkey sent ({hotkey})."
 timeout = "recslot (PID {pid}) did not finish within {seconds} seconds. It may still be busy; check with `recslot status`."
+blocked = "The stop hotkey could not be sent: {reason}."
+blocked_hint = "To stop the recording, stop it in the recorder, or move the administrator window out of the front and run recslot stop --force again."
+partly_sent = "Part of the hotkey went out. Check whether the recorder stopped."
 
 [cli.status]
 stale = "(A stale state file from PID {pid} exists; the next run will remove it.)"
@@ -481,6 +496,8 @@ past = "start time {start} is in the past (now {now})"
 
 [error.sender]
 windows_only = "sending hotkeys is only supported on Windows (use --dry-run elsewhere)"
+elevated = "the window in front ({program}) runs as administrator, so Windows does not deliver key input to it"
+refused = "Windows refused the key input ({error})"
 
 [error.state]
 malformed = "malformed state file: {error}"

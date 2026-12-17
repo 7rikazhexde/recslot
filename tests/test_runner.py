@@ -6,9 +6,11 @@ import pytest
 
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey
+from recslot.notify import Notification
 from recslot.prompt import Answer
 from recslot.runner import ALREADY_RECORDING_WARNING, Outcome
 from recslot.schedule import Schedule
+from recslot.sender import HotkeyBlockedError
 from recslot.state import AlreadyRunningError, RunState, Status
 from tests.conftest import T0, Harness
 
@@ -418,3 +420,102 @@ class TestAfterStop:
         harness.runner(schedule(), watch_dir=watch, output_dir=output, dry_run=True).run()
         assert "dry-run: new recordings would be moved" in harness.log
         assert not output.exists()
+
+
+class BlockingSender:
+    """Sends like the harness sender, but refuses the hotkey numbered ``block_at``."""
+
+    def __init__(self, harness: Harness, block_at: int, *, key_reached: bool = False) -> None:
+        self.harness = harness
+        self.block_at = block_at
+        self.key_reached = key_reached
+        self.calls = 0
+
+    def __call__(self, hotkey: Hotkey) -> None:
+        index = self.calls
+        self.calls += 1
+        if index == self.block_at:
+            if self.key_reached:
+                raise HotkeyBlockedError(hotkey, error="[WinError 5]", key_reached=True)
+            raise HotkeyBlockedError(hotkey, program="Taskmgr.exe")
+        self.harness.sender.sent.append((self.harness.clock.now(), hotkey.text))
+
+
+class RecordingNotifier:
+    def __init__(self) -> None:
+        self.sent: list[Notification] = []
+
+    def send(self, notification: Notification) -> None:
+        self.sent.append(notification)
+
+    def close(self, timeout: float) -> None:
+        pass
+
+
+class TestBlockedHotkey:
+    def test_blocked_start_cancels_and_records_nothing(self, harness: Harness) -> None:
+        harness.sender.send = BlockingSender(harness, 0)  # type: ignore[method-assign]
+        notifier = RecordingNotifier()
+        runner = harness.runner(schedule(), watch_dir=WATCH, notifier=notifier)
+
+        outcome = runner.run()
+
+        assert outcome is Outcome.FAILED
+        assert outcome.exit_code == 1
+        assert harness.sender.sent == []  # no stop hotkey to "undo" anything
+        assert "start hotkey not sent: Taskmgr.exe is in front" in harness.log
+        assert "nothing was recorded" in harness.log
+        assert harness.store.read() is None
+        (sent,) = notifier.sent
+        assert sent.kind == "error" and sent.also_for == frozenset({"start"})
+        assert sent.title == "録画を開始できませんでした"
+        assert runner.failure is not None and "管理者権限" in runner.failure
+
+    def test_partly_sent_start_says_to_check_the_recorder(self, harness: Harness) -> None:
+        harness.sender.send = BlockingSender(harness, 0, key_reached=True)  # type: ignore[method-assign]
+        outcome = harness.runner(schedule()).run()
+        assert outcome is Outcome.FAILED
+        assert "check whether the recorder started recording" in harness.log
+        assert harness.sender.sent == []
+
+    def test_blocked_stop_leaves_the_recording_and_skips_move(
+        self, harness: Harness, tmp_path: Path
+    ) -> None:
+        harness.sender.send = BlockingSender(harness, 1)  # type: ignore[method-assign]
+        notifier = RecordingNotifier()
+        output = tmp_path / "out"
+        runner = harness.runner(schedule(), watch_dir=WATCH, output_dir=output, notifier=notifier)
+
+        outcome = runner.run()
+
+        assert outcome is Outcome.FAILED
+        assert harness.sender.sent == [(START, "alt+f9")]  # tried once, not retried
+        assert "stop hotkey not sent" in harness.log
+        assert "the recording is still running" in harness.log
+        assert "recslot stop --force" in harness.log
+        assert "MOVE" not in harness.log
+        assert not output.exists()
+        assert harness.store.read() is None
+        kinds = [(n.kind, n.also_for) for n in notifier.sent]
+        assert kinds == [("start", frozenset()), ("error", frozenset({"complete"}))]
+        assert notifier.sent[-1].title == "録画を停止できませんでした"
+
+    def test_partly_sent_stop_does_not_suggest_sending_again(self, harness: Harness) -> None:
+        harness.sender.send = BlockingSender(harness, 1, key_reached=True)  # type: ignore[method-assign]
+        outcome = harness.runner(schedule()).run()
+        assert outcome is Outcome.FAILED
+        assert "check whether the recorder stopped" in harness.log
+        assert "stop --force" not in harness.log
+
+    def test_blocked_stop_after_ctrl_c(self, harness: Harness) -> None:
+        sender = BlockingSender(harness, 1)
+        harness.sender.send = sender  # type: ignore[method-assign]
+
+        def interrupt() -> None:
+            raise KeyboardInterrupt
+
+        harness.clock.at(START + timedelta(minutes=5), interrupt)
+        outcome = harness.runner(schedule()).run()
+        assert outcome is Outcome.FAILED
+        assert sender.calls == 2
+        assert "stop hotkey not sent" in harness.log

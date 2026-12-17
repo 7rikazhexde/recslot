@@ -25,8 +25,10 @@ from recslot.gui.session import (
     shows,
     split_link,
 )
+from recslot.hotkey import Hotkey
 from recslot.prompt import Answer
 from recslot.runner import Outcome
+from recslot.sender import DryRunSender, HotkeyBlockedError
 from recslot.state import RunState, StateStore, Status
 from tests.conftest import T0, FakeClock
 
@@ -283,6 +285,22 @@ class TestRunSession:
         session.wait(15)
         assert finished == [(Outcome.COMPLETED, None)]
         assert not session.running
+
+    def test_blocked_hotkey_is_reported_as_an_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def blocked(self: object, hotkey: Hotkey) -> None:
+            raise HotkeyBlockedError(hotkey, program="Taskmgr.exe")
+
+        monkeypatch.setattr(DryRunSender, "send", blocked)
+        session, finished = self.make(tmp_path)
+        session.start(FormValues(duration="1s", dry_run=True))
+        session.wait(15)
+        ((outcome, error),) = finished
+        assert outcome is Outcome.FAILED
+        assert error is not None
+        assert error.startswith("録画を開始できませんでした")
+        assert "Taskmgr.exe" in error and "\n" not in error
 
     def test_stop_button_cancels_waiting(self, tmp_path: Path) -> None:
         session, finished = self.make(tmp_path)

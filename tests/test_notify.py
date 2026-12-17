@@ -433,3 +433,19 @@ class TestCli:
 def test_recorded_length_is_rounded_to_nearest_second(seconds: float, text: str) -> None:
     # Reported: a 30 s recording was shown as 0:00:31 because the time was rounded up.
     assert format_length(timedelta(seconds=seconds)) == text
+
+
+class TestAlsoFor:
+    def test_sent_for_a_related_event_even_without_error(self) -> None:
+        post = FakePost()
+        notifier = DiscordNotifier(DiscordSettings(URL), post=post)  # start and complete only
+        notifier.send(Notification("error", "plain error"))
+        notifier.send(Notification("error", "could not stop", also_for=frozenset({"complete"})))
+        notifier.close(5)
+        titles = [call[1]["embeds"][0]["title"] for call in post.calls]  # type: ignore[index]
+        assert titles == ["could not stop"]
+
+    def test_not_sent_when_neither_event_is_chosen(self) -> None:
+        settings = DiscordSettings(URL, events=frozenset({"warn"}))
+        assert not Notification("error", "x", also_for=frozenset({"start"})).wanted(settings.events)
+        assert Notification("error", "x").wanted(frozenset({"error"}))

@@ -64,7 +64,7 @@ def _holders(path: Path) -> list[str]:
             )
             if code == 0:
                 found = (infos or [])[: count.value]
-                return [_image_name(info.Process.dwProcessId) for info in found]
+                return [image_name(info.Process.dwProcessId) for info in found]
             if code != ERROR_MORE_DATA:
                 raise OSError(f"RmGetList failed ({code})")
             size = needed.value
@@ -73,7 +73,7 @@ def _holders(path: Path) -> list[str]:
         rstrtmgr.RmEndSession(session)
 
 
-def _image_name(pid: int) -> str:
+def image_name(pid: int) -> str:
     """The executable name of process ``pid``, or "pid N" if it cannot be read."""
     from ctypes import wintypes
 

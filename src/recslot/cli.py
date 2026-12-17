@@ -77,7 +77,12 @@ from recslot.schedule import (
     parse_time_of_day,
     resolve_schedule,
 )
-from recslot.sender import KeySender, UnsupportedPlatformError, create_sender
+from recslot.sender import (
+    HotkeyBlockedError,
+    KeySender,
+    UnsupportedPlatformError,
+    create_sender,
+)
 from recslot.settings import save_crop_preset
 from recslot.state import (
     AlreadyRunningError,
@@ -461,7 +466,13 @@ def cmd_stop(
             return EXIT_ERROR
         _, stop_hotkey = resolve_hotkeys(None, None, config)
         sender = sender_factory() if sender_factory else create_sender(dry_run=False)
-        sender.send(stop_hotkey)
+        try:
+            sender.send(stop_hotkey)
+        except HotkeyBlockedError as exc:
+            # Not retried: a second toggle could start the recording again.
+            _print_err(t("cli.stop.blocked", reason=exc.reason()))
+            _print_err(t("cli.stop.partly_sent" if exc.key_reached else "cli.stop.blocked_hint"))
+            return EXIT_ERROR
         _echo(t("cli.stop.sent", hotkey=stop_hotkey.text))
         return 0
 

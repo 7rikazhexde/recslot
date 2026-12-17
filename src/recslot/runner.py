@@ -18,7 +18,7 @@ from recslot.mover import find_new_recordings, list_videos, move_new_recordings
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer, Prompter
 from recslot.schedule import Schedule, format_timedelta
-from recslot.sender import KeySender
+from recslot.sender import HotkeyBlockedError, KeySender
 from recslot.state import ProcessChecker, RunState, StateStore, Status
 
 Detector = Callable[[Path | None], Detection]
@@ -48,6 +48,10 @@ class Outcome(Enum):
     STOPPED = "stopped"  # recording stopped early by `recslot stop`
     CANCELLED = "cancelled"  # nothing was sent (stop request or declined confirmation)
     INTERRUPTED = "interrupted"  # Ctrl+C
+    # A hotkey could not be sent. Nothing is retried: before the recording the
+    # reservation is cancelled; during it the recording is left as it is and
+    # is neither moved nor processed.
+    FAILED = "failed"
 
     @property
     def exit_code(self) -> int:
@@ -56,6 +60,7 @@ class Outcome(Enum):
             Outcome.STOPPED: 0,
             Outcome.CANCELLED: 3,
             Outcome.INTERRUPTED: 130,
+            Outcome.FAILED: 1,
         }[self]
 
 
@@ -129,6 +134,8 @@ class Runner:
         self._recording = False
         self._stop_sent = False
         self._unknown_reported = False
+        # What went wrong when the outcome is FAILED, for the GUI to show.
+        self.failure: str | None = None
 
     # ----------------------------------------------------------------- public
 
@@ -158,7 +165,10 @@ class Runner:
             self._log.clear_status()
             if self._recording and not self._stop_sent:
                 self._log.event("INTERRUPT", "Ctrl+C received while recording")
-                self._send_stop()
+                try:
+                    self._send_stop()
+                except HotkeyBlockedError as exc:
+                    return self._stop_blocked(exc)
                 self._notify_complete(Outcome.INTERRUPTED)
             else:
                 self._log.event("CANCEL", "Ctrl+C received before recording; no hotkey sent")
@@ -169,8 +179,12 @@ class Runner:
             if self._recording and not self._stop_sent:
                 # Leaving the recorder running unattended is worse than a
                 # possibly redundant stop attempt.
-                with contextlib.suppress(Exception):
+                try:
                     self._send_stop()
+                except HotkeyBlockedError as blocked:
+                    self._stop_blocked(blocked)
+                except Exception:
+                    pass
             self._notify(
                 "error",
                 t("notify.error.title"),
@@ -237,7 +251,10 @@ class Runner:
             # Remember what already exists so that only this recording is moved later.
             self._videos_before = list_videos(opts.watch_dir)
         started_at = self._clock.now()
-        self._send(self.options.hotkey, "START")
+        try:
+            self._send(self.options.hotkey, "START")
+        except HotkeyBlockedError as exc:
+            return self._start_blocked(exc)
         self._recording = True
         self._started_at = started_at
         stop_at = schedule.stop_at_for(started_at)
@@ -250,7 +267,10 @@ class Runner:
         if not reached:
             self._log.event("STOP_REQUEST", "stop requested while recording")
         self._update_state(status=Status.STOPPING)
-        self._send_stop()
+        try:
+            self._send_stop()
+        except HotkeyBlockedError as exc:
+            return self._stop_blocked(exc)
         self._after_stop()
         outcome = Outcome.COMPLETED if reached else Outcome.STOPPED
         self._notify_complete(outcome)
@@ -496,6 +516,53 @@ class Runner:
         else:
             self._log.event(kind, f"hotkey sent ({hotkey.text})")
 
+    def _start_blocked(self, exc: HotkeyBlockedError) -> Outcome:
+        if exc.key_reached:
+            detail = (
+                "part of the hotkey went out: check whether the recorder started recording, "
+                "and stop it by hand if it did"
+            )
+            body = t("notify.blocked.start_partly")
+        else:
+            detail = "nothing was recorded, and the reservation is cancelled"
+            body = t("notify.blocked.start_body")
+        self._log.event("ERROR", f"start hotkey not sent: {exc.reason_en()}; {detail}")
+        self._report_blocked(t("notify.blocked.start_title"), body, exc, "start")
+        return Outcome.FAILED
+
+    def _stop_blocked(self, exc: HotkeyBlockedError) -> Outcome:
+        # Sending again could toggle the recorder the wrong way, so leave it as
+        # it is; a recording that may still be written is not moved or processed.
+        if exc.key_reached:
+            detail = "part of the hotkey went out: check whether the recorder stopped"
+            body = t("notify.blocked.stop_partly")
+        else:
+            detail = (
+                f"the recording is still running: stop it in the recorder "
+                f"({self.options.stop_hotkey.text}), or run `recslot stop --force` "
+                "once no administrator window is in front"
+            )
+            body = t("notify.blocked.stop_body")
+        self._log.event(
+            "ERROR",
+            f"stop hotkey not sent: {exc.reason_en()}; {detail}. "
+            "Recordings are not moved or processed.",
+        )
+        self._report_blocked(t("notify.blocked.stop_title"), body, exc, "complete")
+        return Outcome.FAILED
+
+    def _report_blocked(
+        self, title: str, body: str, exc: HotkeyBlockedError, also_for: str
+    ) -> None:
+        self.failure = t("notify.blocked.summary", title=title, reason=exc.reason(), body=body)
+        self._notify(
+            "error",
+            title,
+            ((t("notify.blocked.reason"), exc.reason()),),
+            description=body,
+            also_for=frozenset({also_for}),
+        )
+
     def _send_stop(self) -> None:
         # Mark first: a second Ctrl+C during sending must not toggle recording again.
         self._stop_sent = True
@@ -512,12 +579,20 @@ class Runner:
         title: str,
         fields: tuple[tuple[str, str], ...] = (),
         description: str = "",
+        also_for: frozenset[str] = frozenset(),
     ) -> None:
         if self._notifier is None:
             return
         try:
             self._notifier.send(
-                Notification(kind, title, fields, description, timestamp=self._clock.now())
+                Notification(
+                    kind,
+                    title,
+                    fields,
+                    description,
+                    timestamp=self._clock.now(),
+                    also_for=also_for,
+                )
             )
         except Exception as exc:  # a notification must never break the recording
             self._log.event("WARN", f"notification not sent: {type(exc).__name__}: {exc}")
@@ -581,6 +656,7 @@ OUTCOME_KEYS = {
     Outcome.COMPLETED: "notify.outcome.completed",
     Outcome.STOPPED: "notify.outcome.stopped",
     Outcome.INTERRUPTED: "notify.outcome.interrupted",
+    Outcome.FAILED: "notify.outcome.failed",
 }
 
 

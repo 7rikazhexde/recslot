@@ -94,6 +94,12 @@ class Notification:
     fields: tuple[tuple[str, str], ...] = ()
     description: str = ""
     timestamp: datetime | None = None
+    # Also sent when one of these events is chosen: a run that could not start
+    # or stop is reported to whoever wanted to hear about the start or the end.
+    also_for: frozenset[str] = frozenset()
+
+    def wanted(self, events: frozenset[str]) -> bool:
+        return self.kind in events or bool(self.also_for & events)
 
 
 def build_payload(settings: DiscordSettings, notification: Notification) -> dict[str, object]:
@@ -167,7 +173,7 @@ class DiscordNotifier:
     _worker: threading.Thread | None = None
 
     def send(self, notification: Notification) -> None:
-        if notification.kind not in self.settings.events:
+        if not notification.wanted(self.settings.events):
             return
         if self._worker is None:
             self._worker = threading.Thread(target=self._work, name="recslot-notify", daemon=True)
@@ -218,7 +224,7 @@ class DryRunNotifier:
     log: Callable[[str], None]
 
     def send(self, notification: Notification) -> None:
-        if notification.kind in self.settings.events:
+        if notification.wanted(self.settings.events):
             self.log(f"dry-run: would send '{notification.title}' to {self.settings.masked_url}")
 
     def close(self, timeout: float) -> None:

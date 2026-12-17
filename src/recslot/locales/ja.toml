@@ -35,6 +35,7 @@ completed = "録画が終わりました"
 stopped = "停止しました"
 cancelled = "取り消しました"
 interrupted = "中断しました"
+failed = "キーを送れなかったため止めました"
 
 [gui.form]
 start = "開始"
@@ -271,6 +272,7 @@ stopped = "録画を停止しました"
 completed = "予定どおり終了"
 stopped = "途中で停止（recslot stop）"
 interrupted = "中断（Ctrl+C）"
+failed = "キーを送れなかったため止めました"
 
 [notify.crop]
 started = "{action}を開始しました"
@@ -290,6 +292,16 @@ body = "すでに録画中の可能性があり、開始キーを送ると今の
 
 [notify.error]
 title = "recslot でエラーが発生しました"
+
+[notify.blocked]
+start_title = "録画を開始できませんでした"
+start_body = "開始キーを送れなかったため、予約を取り消しました。録画はしていません。"
+start_partly = "開始キーの一部は送られています。録画ソフトが録画を始めていないか確かめ、始めていたら手動で止めてください。"
+stop_title = "録画を停止できませんでした"
+stop_body = "停止キーを送れなかったため、録画は続いています。録画ソフトで止めてください。録画ファイルの移動と処理はしません。"
+stop_partly = "停止キーの一部は送られています。録画ソフトが止まったか確かめてください。録画ファイルの移動と処理はしません。"
+reason = "理由"
+summary = "{title}：{reason}。{body}"
 
 [notify.still_recording]
 title = "停止キーのあとも録画が続いているようです"
@@ -326,6 +338,9 @@ requested = "停止を要求しました（PID {pid}、状態 {status}）。終�
 cancelled = "録画の前に予約を取り消しました。キーは送っていません。"
 stopped = "録画を停止しました。停止キーを送りました（{hotkey}）。"
 timeout = "recslot（PID {pid}）が {seconds} 秒以内に終わりませんでした。まだ処理中かもしれないので、`recslot status` で確かめてください。"
+blocked = "停止キーを送れませんでした：{reason}。"
+blocked_hint = "録画を止めるには、録画ソフトで止めるか、管理者権限のウィンドウを前面から外してから、もう一度 recslot stop --force を実行してください。"
+partly_sent = "キーの一部は送られています。録画ソフトが止まったかを確かめてください。"
 
 [cli.status]
 stale = "（PID {pid} の古い状態ファイルがあります。次の実行で削除されます）"
@@ -480,6 +495,8 @@ past = "開始時刻 {start} は過ぎています（現在 {now}）"
 
 [error.sender]
 windows_only = "ホットキーの送信は Windows でだけ使えます（ほかの環境では --dry-run を使ってください）"
+elevated = "前面のウィンドウ（{program}）が管理者権限で動いているため、Windows はキー入力を届けません"
+refused = "Windows がキー入力を受け付けませんでした（{error}）"
 
 [error.state]
 malformed = "状態ファイルが壊れています: {error}"

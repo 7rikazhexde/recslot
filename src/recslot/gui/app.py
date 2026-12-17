@@ -98,6 +98,7 @@ OUTCOME_KEYS = {
     Outcome.STOPPED: "gui.outcome.stopped",
     Outcome.CANCELLED: "gui.outcome.cancelled",
     Outcome.INTERRUPTED: "gui.outcome.interrupted",
+    Outcome.FAILED: "gui.outcome.failed",
 }
 
 

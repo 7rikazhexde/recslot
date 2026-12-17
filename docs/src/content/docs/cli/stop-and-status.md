@@ -32,6 +32,10 @@ The hotkey is a toggle: sent while nothing records, it starts a recording. Make 
 is running first.
 :::
 
+If the stop hotkey cannot be sent because an administrator application is in front, nothing is
+sent, nothing is retried, and the command exits with code 1 (see
+[When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)).
+
 ## `recslot status`: show the state
 
 Show whether a `run` is active and what it is doing:

@@ -13,6 +13,7 @@ from recslot.config import Config
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey
 from recslot.prompt import Answer, ConsolePrompter, interpret
+from recslot.sender import HotkeyBlockedError
 from recslot.state import RunState, StateStore, Status
 from tests.conftest import T0, FakeClock
 
@@ -151,6 +152,33 @@ class TestStopCommand:
         )
         assert code == 0
         assert sender.sent == ["ctrl+f10"]
+
+    @pytest.mark.parametrize(
+        ("key_reached", "hint"),
+        [(False, "run recslot stop --force again"), (True, "Check whether the recorder stopped")],
+    )
+    def test_force_blocked_explains_and_fails(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        key_reached: bool,
+        hint: str,
+    ) -> None:
+        calls: list[str] = []
+
+        class Blocked:
+            def send(self, hotkey: Hotkey) -> None:
+                calls.append(hotkey.text)
+                raise HotkeyBlockedError(hotkey, program="Taskmgr.exe", key_reached=key_reached)
+
+        code = cmd_stop(
+            parse("stop", "--force"), Config(), store=StateStore(tmp_path), sender_factory=Blocked
+        )
+        err = capsys.readouterr().err
+        assert code == 1
+        assert calls == ["alt+f9"]  # not retried
+        assert "could not be sent" in err and "Taskmgr.exe" in err
+        assert hint in err
 
     @pytest.mark.parametrize(
         ("status", "message"),
