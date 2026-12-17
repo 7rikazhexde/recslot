@@ -93,6 +93,9 @@ STATUS_KEYS = {
     Status.RECORDING: ("gui.status.recording", ft.Icons.FIBER_MANUAL_RECORD),
     Status.STOPPING: ("gui.status.stopping", ft.Icons.STOP),
 }
+# Room on the right of a scrolling dialog, so that its scrollbar does not cover the fields.
+SCROLLBAR_GUTTER = 16
+
 OUTCOME_KEYS = {
     Outcome.COMPLETED: "gui.outcome.completed",
     Outcome.STOPPED: "gui.outcome.stopped",
@@ -812,57 +815,68 @@ class RecslotApp:
             self._log_config("settings saved")
             self.page.update()
 
+        settings_controls: list[ft.Control] = [
+            ft.Text(
+                t("gui.settings.file", path=self.config_path),
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+                selectable=True,
+            ),
+            ft.Text(t("gui.settings.blank_default"), size=12),
+            _section(t("gui.settings.display"), ft.Row([language])),
+            _section(
+                t("gui.settings.recording"),
+                ft.Row([hotkey, stop_hotkey], spacing=8),
+                ft.Row([watch_dir]),
+                ft.Row([lead, margin], spacing=8),
+            ),
+            _section(
+                t("gui.settings.discord"),
+                ft.Text(url_status(), size=12, selectable=False),
+                new_url,
+                remove_env,
+                ft.Row([username, mention], spacing=8),
+                ft.Text(t("gui.settings.events"), size=12),
+                ft.Row(list(events.values()), wrap=True, spacing=4),
+            ),
+            _section(
+                t("gui.settings.crop"),
+                ft.Text(t("gui.settings.crop_help"), size=12),
+                ft.Row([crop_width]),
+                preset_list,
+                ft.Row(
+                    [
+                        ft.TextButton(
+                            t("gui.settings.add_preset"),
+                            icon=ft.Icons.ADD,
+                            on_click=add_preset,
+                        )
+                    ]
+                ),
+            ),
+            error,
+        ]
         self.page.show_dialog(
             ft.AlertDialog(
                 modal=True,
                 title=ft.Text(t("gui.settings.title")),
                 content=ft.Container(
-                    width=600,
+                    width=600 + SCROLLBAR_GUTTER,
                     height=max(320, (self.page.window.height or 800) - 230),
+                    # Always visible: the lower sections are below the fold, and a
+                    # scrollbar that appears only on hover hides that there is more.
                     content=ft.Column(
                         [
-                            ft.Text(
-                                t("gui.settings.file", path=self.config_path),
-                                size=12,
-                                color=ft.Colors.ON_SURFACE_VARIANT,
-                                selectable=True,
-                            ),
-                            ft.Text(t("gui.settings.blank_default"), size=12),
-                            _section(t("gui.settings.display"), ft.Row([language])),
-                            _section(
-                                t("gui.settings.recording"),
-                                ft.Row([hotkey, stop_hotkey], spacing=8),
-                                ft.Row([watch_dir]),
-                                ft.Row([lead, margin], spacing=8),
-                            ),
-                            _section(
-                                t("gui.settings.discord"),
-                                ft.Text(url_status(), size=12, selectable=False),
-                                new_url,
-                                remove_env,
-                                ft.Row([username, mention], spacing=8),
-                                ft.Text(t("gui.settings.events"), size=12),
-                                ft.Row(list(events.values()), wrap=True, spacing=4),
-                            ),
-                            _section(
-                                t("gui.settings.crop"),
-                                ft.Text(t("gui.settings.crop_help"), size=12),
-                                ft.Row([crop_width]),
-                                preset_list,
-                                ft.Row(
-                                    [
-                                        ft.TextButton(
-                                            t("gui.settings.add_preset"),
-                                            icon=ft.Icons.ADD,
-                                            on_click=add_preset,
-                                        )
-                                    ]
+                            ft.Container(
+                                padding=ft.Padding.only(right=SCROLLBAR_GUTTER),
+                                content=ft.Column(
+                                    settings_controls,
+                                    spacing=12,
+                                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                                 ),
-                            ),
-                            error,
+                            )
                         ],
-                        spacing=12,
-                        scroll=ft.ScrollMode.AUTO,
+                        scroll=ft.ScrollMode.ALWAYS,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                 ),

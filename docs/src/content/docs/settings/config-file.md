@@ -50,7 +50,8 @@ The file is rewritten, so comments in it are not kept.
 This example sets the margin, the events to notify, the resize width and the preset "player":
 the VLC video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
 screen is taller than the window, so the lower sections (such as Crop and resize) appear when
-you scroll. The picture joins two scrolled views to show the whole screen.
+you scroll; the scrollbar on the right is always shown, so that you can see there is more. The
+picture joins two scrolled views to show the whole screen, without the scrollbar.
 
 ### Display
 
