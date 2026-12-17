@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from recslot.cli import resolve_hotkeys
-from recslot.config import Config, ConfigError, load_config
+from recslot.config import Config, ConfigError, load_config, parse_config
+from recslot.detect import NVIDIA_RECORDER
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -87,3 +88,36 @@ class TestHotkeyPrecedence:
 def test_margin_as_seconds(tmp_path: Path) -> None:
     assert load_config(write(tmp_path, "margin = 1.5")).margin == timedelta(seconds=1.5)
     assert load_config(write(tmp_path, 'margin = "2"')).margin == timedelta(seconds=2)
+
+
+def test_detect_defaults_to_nvidia_app() -> None:
+    recorder = parse_config({}).detect.recorder()
+    assert recorder == NVIDIA_RECORDER
+
+
+def test_detect_can_be_set_for_another_recorder() -> None:
+    config = parse_config({"detect": {"name_pattern": "", "processes": ["OBS64.exe"]}})
+    recorder = config.detect.recorder()
+    assert recorder.name_pattern is None
+    assert recorder.processes == frozenset({"obs64.exe"})
+
+
+def test_detect_empty_processes_turns_the_lookup_off() -> None:
+    recorder = parse_config({"detect": {"processes": []}}).detect.recorder()
+    assert recorder.processes == frozenset()
+    assert recorder.name_pattern is not None
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        {"name_pattern": "("},
+        {"name_pattern": 3},
+        {"processes": "nvcontainer.exe"},
+        {"processes": [""]},
+        {"process": ["x.exe"]},
+    ],
+)
+def test_detect_rejects_bad_values(table: dict[str, object]) -> None:
+    with pytest.raises(ConfigError, match=r"\[detect\]"):
+        parse_config({"detect": table})

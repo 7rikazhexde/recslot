@@ -432,6 +432,8 @@ resize_width = "{source}: {table} の width は 2 以上の整数で指定して
 margin = "{source}: margin は \"1s\" のような時間か、秒数で指定してください"
 events_not_list = "{source}: events は文字列のリストで指定してください"
 unknown_events = "{source}: 不明なイベントがあります: {events}（{choices} から選んでください）"
+detect_pattern = "{source}: [detect] の name_pattern が正規表現として正しくありません: {error}"
+detect_processes = "{source}: [detect] の processes は \"nvcontainer.exe\" のようなプログラム名のリストで指定してください"
 
 [error.crop]
 format = "crop は 912:509:44:314 のように W:H:X:Y で指定してください（指定: {value}）"

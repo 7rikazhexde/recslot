@@ -1,12 +1,14 @@
 """Loading of the optional ``config.toml`` file."""
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
+from recslot.detect import NVIDIA_NAME_PATTERN, NVIDIA_PROCESSES, Recorder
 from recslot.i18n import LanguageError, check_language, t
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
@@ -34,6 +36,26 @@ class ResizeConfig:
 
 
 @dataclass(frozen=True)
+class DetectConfig:
+    """The ``[detect]`` table: which growing videos the recording check counts.
+
+    None means "not set", which gives the NVIDIA App defaults; an empty pattern or
+    an empty list turns that part of the check off (for other recorders).
+    """
+
+    name_pattern: str | None = None
+    processes: tuple[str, ...] | None = None
+
+    def recorder(self) -> Recorder:
+        pattern = NVIDIA_NAME_PATTERN if self.name_pattern is None else self.name_pattern
+        processes = NVIDIA_PROCESSES if self.processes is None else self.processes
+        return Recorder(
+            re.compile(pattern) if pattern else None,
+            frozenset(name.lower() for name in processes),
+        )
+
+
+@dataclass(frozen=True)
 class Config:
     """Values from the config file; ``None`` means "not set" so that defaults can be applied."""
 
@@ -45,6 +67,7 @@ class Config:
     discord: DiscordConfig | None = None
     crop: CropConfig = field(default_factory=CropConfig)
     resize: ResizeConfig = field(default_factory=ResizeConfig)
+    detect: DetectConfig = field(default_factory=DetectConfig)
     language: str | None = None
 
 
@@ -79,6 +102,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         "notify",
         "crop",
         "resize",
+        "detect",
         "language",
     }
     unknown = sorted(set(data) - known)
@@ -113,6 +137,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         discord=_parse_notify(data.get("notify"), source),
         crop=_parse_crop(data.get("crop"), source),
         resize=_parse_resize(data.get("resize"), data.get("crop"), source),
+        detect=_parse_detect(data.get("detect"), source),
         language=language,
     )
 
@@ -149,6 +174,43 @@ def _parse_crop(value: object, source: str) -> CropConfig:
         except CropError as exc:
             raise ConfigError(f"{source}: [crop.presets] {name}: {exc}") from None
     return CropConfig(presets=presets)
+
+
+def _parse_detect(value: object, source: str) -> DetectConfig:
+    if value is None:
+        return DetectConfig()
+    if not isinstance(value, dict):
+        raise ConfigError(t("error.config.not_table", source=source, table="[detect]"))
+    unknown = sorted(set(value) - {"name_pattern", "processes"})
+    if unknown:
+        raise ConfigError(
+            t(
+                "error.config.unknown_keys_in",
+                source=source,
+                table="[detect]",
+                keys=", ".join(unknown),
+            )
+        )
+    pattern = value.get("name_pattern")
+    if pattern is not None:
+        if not isinstance(pattern, str):
+            raise ConfigError(
+                t("error.config.not_string", source=source, key="[detect] name_pattern")
+            )
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ConfigError(t("error.config.detect_pattern", source=source, error=exc)) from None
+    processes = value.get("processes")
+    if processes is not None and (
+        not isinstance(processes, list)
+        or not all(isinstance(name, str) and name.strip() for name in processes)
+    ):
+        raise ConfigError(t("error.config.detect_processes", source=source))
+    return DetectConfig(
+        name_pattern=pattern,
+        processes=None if processes is None else tuple(name.strip() for name in processes),
+    )
 
 
 def _parse_resize(value: object, crop: object, source: str) -> ResizeConfig:

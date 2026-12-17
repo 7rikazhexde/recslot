@@ -1,11 +1,20 @@
 import os
+import re
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from recslot.detect import Detection, detect_recording, is_recslot_output
+from recslot.detect import (
+    NVIDIA_RECORDER,
+    Detection,
+    Recorder,
+    detect_recording,
+    is_recslot_output,
+)
+from recslot.holders import file_holders
 
 INTERVAL = 0.3
 
@@ -141,3 +150,94 @@ def test_growing_recording_next_to_an_output_is_detected(tmp_path: Path) -> None
 )
 def test_is_recslot_output(tmp_path: Path, name: str, expected: bool) -> None:
     assert is_recslot_output(tmp_path / name, tmp_path) is expected
+
+
+# The recorder filter: which growing videos count as the recorder's.
+
+NVIDIA_NAME = "Desktop 2026.12.17 - 22.11.46.01.mp4"
+
+
+def _grow(path: Path) -> Callable[[float], None]:
+    def sleep(seconds: float) -> None:
+        with path.open("ab") as file:
+            file.write(b"\0" * 100)
+
+    return sleep
+
+
+def test_nvidia_recorder_ignores_other_file_names(tmp_path: Path) -> None:
+    other = tmp_path / "export.mp4"
+    other.write_bytes(b"\0")
+    result = detect_recording(
+        tmp_path, interval=0, sleep=_grow(other), recorder=NVIDIA_RECORDER, holders=lambda p: []
+    )
+    assert result is Detection.NOT_DETECTED
+
+
+def test_nvidia_recorder_counts_a_file_nvcontainer_writes(tmp_path: Path) -> None:
+    video = tmp_path / "Desktop" / NVIDIA_NAME
+    video.parent.mkdir()
+    video.write_bytes(b"\0")
+    result = detect_recording(
+        tmp_path,
+        interval=0,
+        sleep=_grow(video),
+        recorder=NVIDIA_RECORDER,
+        holders=lambda p: ["NVContainer.exe"],  # names compare case-insensitively
+    )
+    assert result is Detection.RECORDING_LIKELY
+
+
+def test_nvidia_recorder_ignores_a_file_another_program_writes(tmp_path: Path) -> None:
+    video = tmp_path / NVIDIA_NAME
+    video.write_bytes(b"\0")
+    ignored: list[tuple[str, list[str]]] = []
+    result = detect_recording(
+        tmp_path,
+        interval=0,
+        sleep=_grow(video),
+        recorder=NVIDIA_RECORDER,
+        holders=lambda p: ["ffmpeg.exe"],
+        on_ignore=lambda path, writers: ignored.append((path.name, writers)),
+    )
+    assert result is Detection.NOT_DETECTED
+    assert ignored == [(NVIDIA_NAME, ["ffmpeg.exe"])]
+
+
+def test_unknown_writers_still_count(tmp_path: Path) -> None:
+    video = tmp_path / NVIDIA_NAME
+    video.write_bytes(b"\0")
+    result = detect_recording(
+        tmp_path, interval=0, sleep=_grow(video), recorder=NVIDIA_RECORDER, holders=lambda p: None
+    )
+    assert result is Detection.RECORDING_LIKELY
+
+
+def test_recorder_without_processes_skips_the_lookup(tmp_path: Path) -> None:
+    video = tmp_path / "clip.mkv"
+    video.write_bytes(b"\0")
+
+    def holders(path: Path) -> list[str] | None:
+        raise AssertionError("no lookup without processes")
+
+    recorder = Recorder(re.compile("clip"))
+    result = detect_recording(
+        tmp_path, interval=0, sleep=_grow(video), recorder=recorder, holders=holders
+    )
+    assert result is Detection.RECORDING_LIKELY
+
+
+def test_instant_replay_name_matches() -> None:
+    assert NVIDIA_RECORDER.takes_name(Path("Game 2026.12.17 - 22.11.46.01.DVR.mp4"))
+    assert not NVIDIA_RECORDER.takes_name(Path("2026-12-17 22-11-46.mkv"))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Restart Manager is Windows only")
+def test_file_holders_finds_this_process(tmp_path: Path) -> None:
+    path = tmp_path / "open.bin"
+    with path.open("wb") as file:
+        file.write(b"x")
+        holders = file_holders(path)
+    assert holders is not None
+    assert any(name.lower().startswith("python") for name in holders)
+    assert file_holders(path) == []

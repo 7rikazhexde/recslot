@@ -433,6 +433,8 @@ resize_width = "{source}: {table} width must be an integer of 2 or more"
 margin = "{source}: margin must be a duration such as \"1s\" or seconds"
 events_not_list = "{source}: events must be a list of strings"
 unknown_events = "{source}: unknown event(s): {events} (choose from {choices})"
+detect_pattern = "{source}: [detect] name_pattern is not a valid regular expression: {error}"
+detect_processes = "{source}: [detect] processes must be a list of program names such as \"nvcontainer.exe\""
 
 [error.crop]
 format = "crop must be W:H:X:Y such as 912:509:44:314, got {value}"

@@ -1,6 +1,7 @@
 """Command-line entry point: ``recslot run``, ``recslot stop`` and ``recslot status``."""
 
 import argparse
+import functools
 import os
 import sys
 import time
@@ -42,7 +43,7 @@ from recslot.crop import (
 )
 from recslot.cropdetect import METHODS as DETECT_METHODS
 from recslot.cropdetect import CropDetector, DetectError
-from recslot.detect import Detection, detect_recording
+from recslot.detect import Detection, IgnoreReporter, detect_recording
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
 from recslot.i18n import (
@@ -262,6 +263,15 @@ USER_ERRORS = (
 )
 
 
+def recording_detector(
+    config: Config, on_ignore: IgnoreReporter | None = None
+) -> Callable[[Path | None], Detection]:
+    """The recording check with the ``[detect]`` settings (NVIDIA App by default)."""
+    return functools.partial(
+        detect_recording, recorder=config.detect.recorder(), on_ignore=on_ignore
+    )
+
+
 def build_runner(
     args: argparse.Namespace,
     config: Config,
@@ -348,7 +358,14 @@ def build_runner(
         store=store,
         logger=logger,
         prompter=prompter if prompter is not None else ConsolePrompter(stream=stdout),
-        detector=detect_recording,
+        detector=recording_detector(
+            config,
+            lambda path, writers: logger.event(
+                "DETECT",
+                f"ignored {path.name}: it grows, but {', '.join(writers) or 'no program'}"
+                " writes it, not the recorder",
+            ),
+        ),
         is_alive=is_process_alive,
         pid=os.getpid(),
         keep_awake=prevent_sleep,
@@ -472,11 +489,12 @@ def cmd_status(
     clock: Clock | None = None,
     store: StateStore | None = None,
     is_alive: ProcessChecker = is_process_alive,
-    detector: Callable[[Path | None], Detection] = detect_recording,
+    detector: Callable[[Path | None], Detection] | None = None,
     gallery_reader: GalleryReader | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> int:
     clock = clock or SystemClock()
+    detector = detector or recording_detector(config)
     store = store or StateStore()
     try:
         raw = store.read()
