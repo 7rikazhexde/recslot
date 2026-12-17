@@ -74,19 +74,23 @@ the recording folder (`watch_dir`) to match it.
 
 ## Files recslot makes
 
-These are the files recslot makes, and whether they can be deleted. Within the conditions in the
-table, recslot keeps working whichever you delete; it makes the state file and the stop request
-again when it needs them.
+The files recslot makes, grouped by whether you can delete them:
 
-| File | Where | What it is, and whether to delete it |
-| --- | --- | --- |
-| Configuration | `%APPDATA%\recslot\config.toml` | Written by you or by the GUI settings screen. Without it, the defaults apply |
-| Settings backup | `%APPDATA%\recslot\config.toml.bak` | The settings before the GUI last saved them. Delete it at any time |
-| State file | `%LOCALAPPDATA%\recslot\state.json` | Exists only while `recslot run` runs, and is removed when it ends. Delete it if it is left while no `run` runs |
-| Stop request | `%LOCALAPPDATA%\recslot\stop.request` | Made by `recslot stop`, read and removed by `run`. Delete it if it is left while no `run` runs |
-| Log file | where `--log-file` says | Appended to on each run. recslot never reads it back, so delete it whenever no `run` runs |
-| Processed videos | next to the original, or as set | Outputs such as `name_crop.mp4`. The original is kept (see [Crop and resize videos](/recslot/cli/crop-and-resize/)) |
-| Preview images | next to the analysed video | `name_detect.png` and the like from `recslot detect-crop`. Delete them once checked |
+### Delete at any time
+
+- **`%APPDATA%\recslot\config.toml.bak`**: a backup of the settings before the GUI last saved them
+- **Processed videos**: `name_crop.mp4` and the like (the originals are kept)
+- **Preview images**: `name_detect.png` and the like, from `recslot detect-crop`
+
+### Delete when no scheduled recording is running
+
+- **Log file**: the file given with `--log-file`
+- **`%LOCALAPPDATA%\recslot\state.json`** and **`stop.request`**: `recslot run` normally removes
+  them itself
+
+### Deleting it resets the settings
+
+- **`%APPDATA%\recslot\config.toml`**: the configuration file
 
 The GUI log lives only in the window and is never saved to a file. To keep it, use "Copy all"
 (see [The GUI log](/recslot/gui/log/)).
