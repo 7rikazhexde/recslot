@@ -3,6 +3,8 @@ title: The GUI log
 ---
 
 The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
+"Clear" empties the log view. On a narrow window both buttons, and "Select area", show only
+their icons; hover over one to see what it does.
 
 ![The log after processing one video. The output path in the last line is a link.](../../../assets/screenshots/gui-en.png)
 

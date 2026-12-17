@@ -95,6 +95,10 @@ STATUS_KEYS = {
 }
 # Room on the right of a scrolling dialog, so that its scrollbar does not cover the fields.
 SCROLLBAR_GUTTER = 16
+# Below this page width some buttons lose their labels (see _fit_to_width): the
+# labelled log buttons need about 400 px of the right-hand column, which gets 10/21
+# of the width.
+BUTTON_LABELS_MIN_WIDTH = 900
 
 OUTCOME_KEYS = {
     Outcome.COMPLETED: "gui.outcome.completed",
@@ -246,9 +250,22 @@ class RecslotApp:
         self.crop_preset = ft.Dropdown(
             label=t("gui.crop.preset"),
             dense=True,
-            width=200,
+            # Shares the row with the button: a fixed width pushed it off a narrow window.
+            expand=True,
             text_size=13,
             on_select=lambda e: self._event(f"{t('gui.crop.preset')}: {self.crop_preset.value}"),
+        )
+        self.crop_select_button = ft.TextButton(
+            t("gui.crop.select"),
+            icon=ft.Icons.CROP,
+            tooltip=t("gui.crop.select_hint"),
+            on_click=self._open_crop_select,
+        )
+        self.crop_select_icon_button = ft.IconButton(
+            ft.Icons.CROP,
+            tooltip=t("gui.crop.select_hint"),
+            on_click=self._open_crop_select,
+            visible=False,
         )
         self.crop_width = ft.TextField(
             label=t("gui.crop.width"),
@@ -291,7 +308,7 @@ class RecslotApp:
         self._refresh_notify()
         self.error = ft.Text("", color=ft.Colors.ERROR, size=13, visible=False)
 
-        form = ft.Column(
+        form_fields = ft.Column(
             [
                 # The segmented buttons get the same gap as the form rows below them.
                 _section(t("gui.form.start"), self.start_mode, self.start_time, gap=16),
@@ -333,12 +350,8 @@ class RecslotApp:
                         [
                             self.crop,
                             self.crop_preset,
-                            ft.TextButton(
-                                t("gui.crop.select"),
-                                icon=ft.Icons.CROP,
-                                tooltip=t("gui.crop.select_hint"),
-                                on_click=self._open_crop_select,
-                            ),
+                            self.crop_select_button,
+                            self.crop_select_icon_button,
                         ],
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -376,7 +389,13 @@ class RecslotApp:
                 ),
             ],
             spacing=16,
-            scroll=ft.ScrollMode.AUTO,
+        )
+        # Always visible, as in the settings screen: on a short window the lower part
+        # of the form is below the fold.
+        form = ft.Column(
+            [ft.Container(content=form_fields, padding=ft.Padding.only(right=SCROLLBAR_GUTTER))],
+            scroll=ft.ScrollMode.ALWAYS,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
         self.status_icon = ft.Icon(ft.Icons.SCHEDULE, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -434,6 +453,32 @@ class RecslotApp:
             text_size=12,
             on_select=self._on_log_level,
         )
+        # A narrow window has no room for the button labels: the icon buttons take over
+        # (see _fit_to_width), so that "Clear" does not end up off the right edge.
+        self.copy_button = ft.TextButton(
+            t("gui.log.copy"),
+            icon=ft.Icons.CONTENT_COPY,
+            tooltip=t("gui.log.copy_tooltip"),
+            on_click=self._copy_log,
+        )
+        self.clear_button = ft.TextButton(
+            t("gui.log.clear"),
+            icon=ft.Icons.CLEAR_ALL,
+            tooltip=t("gui.log.clear_tooltip"),
+            on_click=self._clear_log,
+        )
+        self.copy_icon_button = ft.IconButton(
+            ft.Icons.CONTENT_COPY,
+            tooltip=t("gui.log.copy_tooltip"),
+            on_click=self._copy_log,
+            visible=False,
+        )
+        self.clear_icon_button = ft.IconButton(
+            ft.Icons.CLEAR_ALL,
+            tooltip=t("gui.log.clear_tooltip"),
+            on_click=self._clear_log,
+            visible=False,
+        )
         self.clipboard = ft.Clipboard()
         log_box = ft.Container(
             # The selection area lets a drag select across several lines.
@@ -453,18 +498,10 @@ class RecslotApp:
                         ft.Text(t("gui.log.title"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                         self.log_level_select,
                         ft.Container(expand=True),
-                        ft.TextButton(
-                            t("gui.log.copy"),
-                            icon=ft.Icons.CONTENT_COPY,
-                            tooltip=t("gui.log.copy_tooltip"),
-                            on_click=self._copy_log,
-                        ),
-                        ft.TextButton(
-                            t("gui.log.clear"),
-                            icon=ft.Icons.CLEAR_ALL,
-                            tooltip=t("gui.log.clear_tooltip"),
-                            on_click=self._clear_log,
-                        ),
+                        self.copy_button,
+                        self.clear_button,
+                        self.copy_icon_button,
+                        self.clear_icon_button,
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
@@ -507,6 +544,8 @@ class RecslotApp:
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         page.add(header, body)
+        page.on_resize = self._on_resize
+        self._fit_to_width(page.width or page.window.width)
         self.field_values: dict[int, str] = {}
         self._track_fields(
             self.start_time,
@@ -973,7 +1012,9 @@ class RecslotApp:
             self.video_target.value = files[0].path
             self._field_changed(self.video_target)
 
-    async def _open_crop_select(self, e: ft.Event[ft.TextButton]) -> None:
+    async def _open_crop_select(
+        self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton] | None
+    ) -> None:
         self._event("button: select crop")
         target = Path((self.video_target.value or "").strip())
         if not (target.is_file() and target.suffix.lower() in (".mp4", ".mov")):
@@ -1163,13 +1204,15 @@ class RecslotApp:
         self._show_log()
         self.page.update()
 
-    def _clear_log(self, e: ft.Event[ft.TextButton] | None = None) -> None:
+    def _clear_log(
+        self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton] | None = None
+    ) -> None:
         """Empty the log view; the run itself is not touched."""
         self.log_entries.clear()
         self._show_log()
         self.page.update()
 
-    async def _copy_log(self, e: ft.Event[ft.TextButton]) -> None:
+    async def _copy_log(self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton]) -> None:
         """Copy what the filter shows, with CRLF so every paste target keeps the breaks."""
         lines = self._visible_log()
         await self.clipboard.set("\r\n".join(lines))
@@ -1254,6 +1297,22 @@ class RecslotApp:
             )
 
     # --------------------------------------------------------------- closing
+
+    def _on_resize(self, e: ft.PageResizeEvent) -> None:
+        self._fit_to_width(e.width)
+        self.page.update()
+
+    def _fit_to_width(self, width: float | None) -> None:
+        """On a narrow window, show icon buttons in place of the labelled ones."""
+        compact = width is not None and width < BUTTON_LABELS_MIN_WIDTH
+        for labelled, icon in (
+            (self.copy_button, self.copy_icon_button),
+            (self.clear_button, self.clear_icon_button),
+            # The preset dropdown gets the room instead: it shrank to show no name.
+            (self.crop_select_button, self.crop_select_icon_button),
+        ):
+            labelled.visible = not compact
+            icon.visible = compact
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
         if e.type is not ft.WindowEventType.CLOSE or self.closing:
