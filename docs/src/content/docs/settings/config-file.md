@@ -45,10 +45,55 @@ The gear button (Settings) at the top of the GUI opens a settings screen. It sho
 default". Before saving, every value is checked; the previous file is kept as `config.toml.bak`.
 The file is rewritten, so comments in it are not kept.
 
-The same screen can set or remove the `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable.
-The URL field hides what you type, and the URL is never shown: only a masked form such as
+![The settings screen: Display, Recording, Discord notifications, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
+
+This example sets the margin, the events to notify, the resize width and two presets. The screen
+is taller than the window, so the picture joins two scrolled views.
+
+### Display
+
+- **Display language**: the language of the GUI, notifications and messages (`language`).
+  "Automatic" follows the Windows display language (see [Display language](#display-language)).
+
+### Recording
+
+- **Start hotkey**: the hotkey that starts recording (`hotkey`). Empty means `alt+f9`.
+- **Stop hotkey**: the hotkey that stops recording (`stop_hotkey`). Empty means the start hotkey.
+- **Recording folder**: where the recorder saves recordings (`watch_dir`). Empty means it is read
+  from the NVIDIA App settings (see [Recording folder](/recslot/settings/recording-folder/)).
+- **Pre-check (s)**: how many seconds before the start the countdown is shown (`lead`). Empty
+  means 10.
+- **Margin**: send the start hotkey this much earlier and the stop hotkey this much later
+  (`margin`), such as `1s` or `1.5`. Empty means 0.
+
+### Discord notifications
+
+- **Environment variable**: the current webhook URL, masked. If `config.toml` also has a
+  `webhook_url`, that line is shown too.
+- **New webhook URL**: fill it in only to change the URL. Saving writes it to the
+  `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable. What you type is hidden.
+- **Remove the RECSLOT_DISCORD_WEBHOOK_URL environment variable**: tick it and save to delete the
+  user environment variable. It is shown only when the variable exists.
+- **Display name**: the name shown in Discord (`username`). Empty means `recslot notify bot`.
+- **Mention (optional)**: a mention put at the start of each notification (`mention`), such as
+  `<@user ID>`.
+- **Events to notify**: the events that send a notification (`events`). See
+  [Discord notifications](/recslot/settings/notifications/#what-is-posted) for each event.
+
+The webhook URL itself is never shown on this screen: only a masked form such as
 `https://discord.com/api/webhooks/****/****`. A `webhook_url` already in `config.toml` is kept
 as it is.
+
+### Crop and resize
+
+- **Resize width (px)**: the default width for resize (`width` in `[resize]`). Empty means no
+  resize.
+- **Name** and **Area W:H:X:Y**: crop presets (`[crop.presets]`). An area is in the original
+  video's coordinates: width, height, left X and top Y joined by `:`. The bin button deletes a
+  row, and "Add preset" adds one.
+
+You can also pick an area while watching the video, in the
+[crop area dialog](/recslot/gui/crop-and-resize/), and save it as a preset.
 
 ## Which files the recording check counts
 
