@@ -598,7 +598,7 @@ class Cropper:
             if method == "gpu":
                 return False
             self.echo("falling back to the legacy method")
-        return self._run(legacy_command(job, self.ffmpeg), "legacy", duration)
+        return self._run(legacy_command(job, self.ffmpeg or "ffmpeg"), "legacy", duration)
 
     def _gpu_command(self, job: CropJob, info: VideoInfo | None) -> list[str] | None:
         if info is None:

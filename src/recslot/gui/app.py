@@ -774,7 +774,7 @@ class RecslotApp:
             self.page.pop_dialog()
             self.page.update()
 
-        def save(e: ft.Event[ft.FilledButton]) -> None:
+        def save(e: ft.Event[ft.Button]) -> None:
             self._event("button: settings save")
             form = SettingsForm(
                 hotkey=hotkey.value or "",
@@ -907,7 +907,7 @@ class RecslotApp:
         def cancel(e: ft.Event[ft.TextButton]) -> None:
             self.page.pop_dialog()
 
-        async def send(e: ft.Event[ft.FilledButton]) -> None:
+        async def send(e: ft.Event[ft.Button]) -> None:
             self._event("button: test notification")
             self.page.pop_dialog()
             await self._send_test_notification()
@@ -1010,7 +1010,7 @@ class RecslotApp:
 
     # ---------------------------------------------------------------- actions
 
-    def _on_start(self, e: ft.Event[ft.FilledButton]) -> None:
+    def _on_start(self, e: ft.Event[ft.Button]) -> None:
         self._event("button: start")
         self._show_error(None)
         try:
@@ -1020,7 +1020,7 @@ class RecslotApp:
             return
         self._set_running(True)
 
-    def _on_process(self, e: ft.Event[ft.FilledTonalButton]) -> None:
+    def _on_process(self, e: ft.Event[ft.Button]) -> None:
         """Crop/resize existing videos; independent of the reservation."""
         self._event("button: process videos")
         self._show_error(None)
@@ -1085,6 +1085,8 @@ class RecslotApp:
     def _append_spans(self, line: str) -> None:
         """Add a line as spans; an output path becomes a link that shows it in Explorer."""
         spans = self.log_text.spans
+        if spans is None:
+            spans = self.log_text.spans = []
         if spans:
             spans.append(ft.TextSpan("\n"))
         link = split_link(line)
@@ -1214,14 +1216,14 @@ class RecslotApp:
     def _show_progress(self, progress: Progress) -> None:
         if progress.status is None or not self.session.running:
             self.status_label.value = t("gui.status.idle")
-            self.status_icon.name = ft.Icons.SCHEDULE
+            self.status_icon.icon = ft.Icons.SCHEDULE
             self.status_icon.color = ft.Colors.ON_SURFACE_VARIANT
             self.countdown.value = "--:--:--"
             self.times.value = ""
             return
         key, icon = STATUS_KEYS[progress.status]
         self.status_label.value = t(key)
-        self.status_icon.name = icon
+        self.status_icon.icon = icon
         self.status_icon.color = (
             ft.Colors.RED if progress.status is Status.RECORDING else ft.Colors.PRIMARY
         )
@@ -1269,7 +1271,7 @@ class RecslotApp:
             await asyncio.to_thread(crops.wait, CLOSE_WAIT_SECONDS)
             await self.page.window.destroy()
 
-        async def close_after(e: ft.Event[ft.FilledButton]) -> None:
+        async def close_after(e: ft.Event[ft.Button]) -> None:
             self.page.pop_dialog()
             self._log(t("gui.log.close_after"))
             self.page.update()

@@ -2,6 +2,7 @@
 
 import sys
 import threading
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -150,8 +151,8 @@ def test_finish_tells_a_stopped_ffmpeg_from_a_failed_one(
 def make_cropper(control: JobControl, finish: tuple[int, bool]) -> tuple[Cropper, list[list[str]]]:
     commands: list[list[str]] = []
 
-    def run(command: list[str]) -> int:
-        commands.append(command)
+    def run(command: Sequence[str]) -> int:
+        commands.append(list(command))
         control.finish(*finish)
         return finish[0]
 
@@ -200,7 +201,7 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
     def factory(log):  # type: ignore[no-untyped-def]
         cropper = Cropper(ffmpeg="ffmpeg", prober=lambda path: FHD, echo=log)
 
-        def run(command: list[str]) -> int:
+        def run(command: Sequence[str]) -> int:
             output = Path(command[-1])
             if output.stem != "a_crop":
                 return 0  # jobs after the cancel run normally

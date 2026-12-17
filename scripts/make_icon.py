@@ -6,7 +6,7 @@ Run: uv run --with pillow python scripts/make_icon.py
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw  # pyright: ignore[reportMissingImports]
 
 ASSETS = Path(__file__).resolve().parents[1] / "src" / "recslot" / "gui" / "assets"
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]

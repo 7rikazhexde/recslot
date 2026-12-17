@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
@@ -151,7 +151,7 @@ class FakeRun:
         self.codes = list(codes)
         self.commands: list[list[str]] = []
 
-    def __call__(self, command: list[str]) -> int:
+    def __call__(self, command: Sequence[str]) -> int:
         self.commands.append(list(command))
         return self.codes.pop(0)
 

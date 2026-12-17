@@ -26,7 +26,6 @@ from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, Config
 from recslot.crop import (
     BATCH_FOLDER,
     RESIZE_FOLDER,
-    CropError,
     CropJob,
     CropPlan,
     CropQueue,
@@ -134,9 +133,7 @@ def plan_video_jobs(
             folder,
             file_in_folder=not plan.cropping,
         )
-    except USER_ERRORS as exc:
-        raise FormError(str(exc)) from exc
-    except CropError as exc:
+    except USER_ERRORS as exc:  # CropError is one of them
         raise FormError(str(exc)) from exc
     return [
         CropJob(source, output, plan.rect, plan.width, plan.crf, plan.nvenc_preset, plan.auto)

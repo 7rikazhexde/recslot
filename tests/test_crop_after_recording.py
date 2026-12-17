@@ -318,6 +318,7 @@ class TestCliCrop:
         assert "no presets are registered" in skipped and "not cropping" in skipped
         # A resize asked for alongside still runs.
         plan, skipped = resolve_crop_plan("ip", parse_config({}), 640)
+        assert plan is not None
         assert plan == CropPlan(width=640) and "not cropping" in skipped
         assert plan.action == "Resize"
         assert plan.job_for(Path("a.mp4")).output == Path("resized", "a_resize.mp4")
@@ -330,6 +331,7 @@ class TestCliCrop:
         plan, _ = resolve_crop_plan("ip", parse_config(CONFIG), 480)
         assert plan is not None and plan.width == 480
         plan, _ = resolve_crop_plan(None, parse_config(CONFIG), 480)
+        assert plan is not None
         assert plan == CropPlan(width=480)
         assert plan.describe() == "resize to width 480"
 

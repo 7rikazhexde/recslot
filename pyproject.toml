@@ -57,6 +57,19 @@ dev = [
     "ruff>=0.17.7",
 ]
 
+[tool.pyright]
+# Read by Pylance too. Pillow is not a dependency: the scripts that need it
+# are run with `uv run --with pillow` and mark that import.
+include = ["src", "tests", "scripts"]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+reportDeprecated = "warning"
+executionEnvironments = [
+    { root = "scripts", extraPaths = ["scripts"] },
+    { root = "." },
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

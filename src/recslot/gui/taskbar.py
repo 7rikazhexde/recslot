@@ -22,6 +22,7 @@ from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 APP_ID = "recslot.gui"
 DISPLAY_NAME = "recslot"
@@ -190,7 +191,7 @@ def _property_store(hwnd: int) -> ctypes.c_void_p:
     return store
 
 
-def _method(store: ctypes.c_void_p, index: int, *argtypes: object) -> Callable[..., int]:
+def _method(store: ctypes.c_void_p, index: int, *argtypes: Any) -> Callable[..., int]:
     vtable = ctypes.cast(store, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
     prototype = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *argtypes)
     return prototype(vtable[index])

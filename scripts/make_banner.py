@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from make_icon import draw as draw_icon  # scripts/ is on sys.path when run as a script
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont  # pyright: ignore[reportMissingImports]
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "assets" / "img"

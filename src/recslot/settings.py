@@ -9,6 +9,7 @@ import contextlib
 import json
 import os
 import tomllib
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -55,23 +56,23 @@ def read_raw(path: Path) -> dict[str, object]:
         raise ConfigError(t("error.config.unreadable", path=path, error=exc)) from exc
 
 
-def _discord_table(raw: dict[str, object]) -> dict[str, object]:
+def _discord_table(raw: Mapping[str, object]) -> dict[str, object]:
     notify = raw.get("notify")
     table = notify.get("discord") if isinstance(notify, dict) else None
     return table if isinstance(table, dict) else {}
 
 
-def _crop_table(raw: dict[str, object]) -> dict[str, object]:
+def _crop_table(raw: Mapping[str, object]) -> dict[str, object]:
     crop = raw.get("crop")
     return crop if isinstance(crop, dict) else {}
 
 
-def _resize_table(raw: dict[str, object]) -> dict[str, object]:
+def _resize_table(raw: Mapping[str, object]) -> dict[str, object]:
     resize = raw.get("resize")
     return resize if isinstance(resize, dict) else {}
 
 
-def _apply_resize(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+def _apply_resize(raw: Mapping[str, object], form: SettingsForm) -> dict[str, object]:
     """The new ``[resize]`` table (empty if nothing is set). Raises ConfigError."""
     resize = dict(_resize_table(raw))
     width = form.resize_width.strip()
@@ -85,7 +86,7 @@ def _apply_resize(raw: dict[str, object], form: SettingsForm) -> dict[str, objec
     return resize
 
 
-def _apply_crop(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+def _apply_crop(raw: Mapping[str, object], form: SettingsForm) -> dict[str, object]:
     """The new ``[crop]`` table (empty if nothing is set). Raises ConfigError."""
     crop = dict(_crop_table(raw))
     crop.pop("width", None)  # moved to [resize]
@@ -117,7 +118,7 @@ def save_crop_preset(path: Path, name: str, rect: str) -> Config:
     return save(path, {**raw, "crop": crop})
 
 
-def form_from_raw(raw: dict[str, object]) -> SettingsForm:
+def form_from_raw(raw: Mapping[str, object]) -> SettingsForm:
     def text(value: object) -> str:
         return "" if value is None else str(value)
 
@@ -143,7 +144,7 @@ def form_from_raw(raw: dict[str, object]) -> SettingsForm:
     )
 
 
-def apply_form(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
+def apply_form(raw: Mapping[str, object], form: SettingsForm) -> dict[str, object]:
     """Return new data: ``raw`` with the form's values; empty fields remove their key."""
     data = {key: value for key, value in raw.items() if key != "notify"}
 
@@ -179,7 +180,8 @@ def apply_form(raw: dict[str, object], form: SettingsForm) -> dict[str, object]:
     events = [kind for kind in EVENT_KINDS if kind in form.discord_events]
     if discord or set(events) != DEFAULT_EVENTS:
         discord["events"] = events
-    notify = dict(raw["notify"]) if isinstance(raw.get("notify"), dict) else {}  # type: ignore[arg-type]
+    raw_notify = raw.get("notify")
+    notify: dict[str, object] = dict(raw_notify) if isinstance(raw_notify, dict) else {}
     notify.pop("discord", None)
     if discord:
         notify["discord"] = discord
@@ -295,14 +297,14 @@ def update_webhook_env(
     new_url: str,
     remove: bool,
     store: UserEnvironment,
-    environ: dict[str, str] | None = None,
+    environ: MutableMapping[str, str] | None = None,
 ) -> str | None:
     """Save or remove RECSLOT_DISCORD_WEBHOOK_URL. Returns a message for the log, or None.
 
     ``new_url`` empty and ``remove`` false means "leave it as it is". The URL is checked
     first, and never appears in messages or errors.
     """
-    environ = os.environ if environ is None else environ  # type: ignore[assignment]
+    env: MutableMapping[str, str] = os.environ if environ is None else environ
     url = new_url.strip()
     if url:
         try:
@@ -310,10 +312,10 @@ def update_webhook_env(
         except ValueError as exc:
             raise ConfigError(f"Webhook URL: {exc}") from None
         store.write(ENV_WEBHOOK_URL, url)
-        environ[ENV_WEBHOOK_URL] = url
+        env[ENV_WEBHOOK_URL] = url
         return t("settings.env_set", name=ENV_WEBHOOK_URL, url=mask_webhook_url(url))
     if remove:
         store.write(ENV_WEBHOOK_URL, None)
-        environ.pop(ENV_WEBHOOK_URL, None)
+        env.pop(ENV_WEBHOOK_URL, None)
         return t("settings.env_removed", name=ENV_WEBHOOK_URL)
     return None

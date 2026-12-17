@@ -380,7 +380,7 @@ class CropSelectDialog:
         self._set_status(t("select.detected", method=found.method))
         self._show_rect()
 
-    def _on_save(self, e: ft.Event[ft.FilledButton]) -> None:
+    def _on_save(self, e: ft.Event[ft.Button]) -> None:
         name = (self.name.value or "").strip()
         if self.rect is None:
             self._show_error(t("select.no_rect"))
