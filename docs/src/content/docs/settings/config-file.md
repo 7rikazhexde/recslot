@@ -47,8 +47,10 @@ The file is rewritten, so comments in it are not kept.
 
 ![The settings screen: Display, Recording, Discord notifications, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
 
-This example sets the margin, the events to notify, the resize width and two presets. The screen
-is taller than the window, so the picture joins two scrolled views.
+This example sets the margin, the events to notify, the resize width and the preset "player":
+the VLC video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
+screen is taller than the window, so the lower sections (such as Crop and resize) appear when
+you scroll. The picture joins two scrolled views to show the whole screen.
 
 ### Display
 
