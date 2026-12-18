@@ -1,3 +1,52 @@
+# [v0.2.0](https://github.com/7rikazhexde/recslot/compare/v0.1.1...v0.2.0) (2026-12-18)
+
+## ✨ New Features
+
+- ✨ [`65ff2ef`](https://github.com/7rikazhexde/recslot/commit/65ff2ef8178971960ca3b92e77cb0a31b31978b3) Count only NVIDIA App's own files as a recording in progress
+- ✨ [`88e00c9`](https://github.com/7rikazhexde/recslot/commit/88e00c957120ef038b6411bdee389ea16d3247da) Install recslot with one PowerShell command
+- ✨ [`519f5fa`](https://github.com/7rikazhexde/recslot/commit/519f5fa5c03863add5c547a853110338201e85be) Build a Windows installer on each release
+- ✨ [`e6f9c1e`](https://github.com/7rikazhexde/recslot/commit/e6f9c1e9c2c0dbef1a16f0dcb309b2ed3498d342) Show the version and app information in the GUI
+- ✨ [`859a51b`](https://github.com/7rikazhexde/recslot/commit/859a51b239463a84e04fac2abd499874cadedcc8) Show the tool versions with a copy button
+
+## 🐛 Bug Fixes
+
+- 🐛 [`540ee04`](https://github.com/7rikazhexde/recslot/commit/540ee04ec802709bfa014d084a2fb5b0accb5a64) Stop safely when Windows refuses the hotkey
+- 🐛 [`dd7b8ee`](https://github.com/7rikazhexde/recslot/commit/dd7b8ee0aeaae3cb5ce7b4ac7c14f8c601b6a2d7) Fix the pyright type errors and show the right status icon
+- 🐛 [`331ead6`](https://github.com/7rikazhexde/recslot/commit/331ead67b9ae12fabdf1f47f73ef483a8f50ae6e) Call the countdown setting by what it does
+
+## 💄 UI and Style
+
+- 💄 [`d5913e5`](https://github.com/7rikazhexde/recslot/commit/d5913e5272c4ac60498c06f80fc780b3ecced2b8) Always show the settings screen's scrollbar
+- 💄 [`337aa16`](https://github.com/7rikazhexde/recslot/commit/337aa16d7530d4dc633c680b4b5bd013414a90c1) Fit the main window to its minimum size
+- 💄 [`73453f3`](https://github.com/7rikazhexde/recslot/commit/73453f3972d578ff654aed2d92a20833a2a5ef4b) Link the README banner to the documentation
+- 💄 [`4cb543a`](https://github.com/7rikazhexde/recslot/commit/4cb543a8939f052accc95e97285a5d84abf8f3ff) Say what the uninstaller removes
+
+## ♻️ Refactoring
+
+- ♻️ [`bdbe122`](https://github.com/7rikazhexde/recslot/commit/bdbe122de19689c63dc79fecb6621fd089aca556) Annotate prevent_sleep as a Generator
+
+## 📝 Documentation
+
+- 📝 [`bd8822a`](https://github.com/7rikazhexde/recslot/commit/bd8822ad6153248257bfa29b7273a3c4cade51a1) Show one command per example and say which files can be deleted
+- 📝 [`55cefce`](https://github.com/7rikazhexde/recslot/commit/55cefceab18f5c69914f64c4b12d2a91692995a1) Group the files recslot makes by when they can be deleted
+- 📝 [`12b4d41`](https://github.com/7rikazhexde/recslot/commit/12b4d4184fcafa29a87da28cc0900d179745282e) Show the settings screen and explain each of its fields
+- 📝 [`203e181`](https://github.com/7rikazhexde/recslot/commit/203e1816688fd50529b6cc8825faa668a9d83b36) Add an issue for a GitHub bug report form
+- 📝 [`72f6e19`](https://github.com/7rikazhexde/recslot/commit/72f6e194bb73fa165811175455df0ca9651d246a) Add a bug report form for GitHub issues
+- 📝 [`bc2f409`](https://github.com/7rikazhexde/recslot/commit/bc2f409042a524d1e520071b9eeff7477d06f620) Add an issue for a processing queue and progress view
+- 📝 [`90fd0d9`](https://github.com/7rikazhexde/recslot/commit/90fd0d90d7e0a5e7fccbc9ce2e1912d5d5930328) Record why long recordings are not split for processing
+- 📝 [`172d4a7`](https://github.com/7rikazhexde/recslot/commit/172d4a7d76b2eac1965f270aa555efdc2498a146) Record the first run of the Windows installer
+- 📝 [`b541a69`](https://github.com/7rikazhexde/recslot/commit/b541a69387d5964bda66766c8948a4b19a57674e) Retake the GUI pictures and two videos
+- 📝 [`81d97f5`](https://github.com/7rikazhexde/recslot/commit/81d97f57f5e9232ec43d797d3601f80e49b1a4a3) Explain how to report a bug
+- 📝 [`4b6f101`](https://github.com/7rikazhexde/recslot/commit/4b6f101fa7be0a81bb5028f9ec205c4491605c05) Retake the reservation videos
+
+## 🔧 Configuration
+
+- 🔧 [`09751a3`](https://github.com/7rikazhexde/recslot/commit/09751a313fdf0d197270f88312a271c7cac6ff73) Serve the install script from the latest release
+
+## 🚚 Moves and Renames
+
+- 🚚 [`9ae0421`](https://github.com/7rikazhexde/recslot/commit/9ae04212006dbef88917a87d7c3ca48e0d4fc898) Rename the nvidia module to capture
+
 # [v0.1.1](https://github.com/7rikazhexde/recslot/compare/v0.1.0...v0.1.1) (2026-12-16)
 
 ## 🐛 Bug Fixes
