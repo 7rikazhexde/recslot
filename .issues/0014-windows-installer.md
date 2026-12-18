@@ -1,7 +1,7 @@
 ---
 id: 14
 title: Build a Windows installer (Setup.exe) on each release
-status: in-progress
+status: done
 labels: [feature, ci]
 created: 2026-12-16
 ---
@@ -39,8 +39,8 @@ to the GitHub release. clip-fuse builds an Electron app with electron-builder
       time (the file is 9.7 s long), and no problem was reported. Crop and
       resize of a test clip ran with the installed Python. Defender was off on
       that PC, so it is not checked
-- [ ] First release with the installer: check that semantic-release attaches
-      Setup.exe and its SHA-256
+- [x] First release with the installer (0.2.0, 2026-12-19): semantic-release
+      attached Setup.exe and its SHA-256, and the hash matches the download
 - [x] README and docs (both languages): the installer, the SmartScreen warning
       while it is unsigned, and how to verify the hash
 
