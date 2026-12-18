@@ -60,12 +60,12 @@ Run this command in PowerShell. It installs [uv](https://docs.astral.sh/uv/) if 
 installs recslot with its GUI, and adds a Start menu shortcut:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 ```
 
 > [!IMPORTANT]
-> The command runs a script from the internet. Read
-> [`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) first.
+> The command runs the script attached to the latest release. Read it first: `irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1`
+> shows it without running it.
 
 If you have uv, you can install it by hand instead. Leave out `[gui]` for the command line only:
 

@@ -13,7 +13,7 @@ recslot is on PyPI since 0.1.0, but the README still installs it from a clone
 the repository. Offer one command that sets everything up:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 ```
 
 A script fetched this way gets no "downloaded from the internet" mark, so
@@ -40,13 +40,14 @@ way to install; a regular Setup.exe is #14.
 - [x] Test without uv and Python, and with Norton active: install, pin a version,
       update, CLI only, uninstall, uninstall with the settings (Windows
       PowerShell 5.1, all folders redirected to a test folder)
-- [ ] Run the one-liner itself once the script is on `main`, as a new Windows
-      user
+- [ ] Run the one-liner itself after the first release that has the script
+      attached, as a new Windows user
 
 ## Notes
 
 - Advise reading the script before running it, and link to it in the README.
-- The script runs from `main`; pin it to a tag (`.../v0.1.0/scripts/install.ps1`)
-  in the README once there are several releases, so the README and the script
-  match.
+- The script comes from the latest release, not from `main`: semantic-release
+  attaches `scripts/install.ps1` to each release, and the `releases/latest`
+  address always gives that of the newest tag. Unreleased changes on `main` do
+  not reach users. A fixed version is at `releases/download/vX.Y.Z/install.ps1`.
 - The first `recslot-gui` start still downloads the Flet desktop client.

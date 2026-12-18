@@ -6,15 +6,21 @@ PowerShell で次のコマンドを実行すると、recslot を GUI 付きで�
 管理者権限は要りません。
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 ```
 
 このスクリプトは、[uv](https://docs.astral.sh/uv/) がなければインストールし、uv を使って [PyPI](https://pypi.org/project/recslot/) から recslot をインストールします。
 スタートメニューには「recslot」を追加します。
 
 :::caution[実行する前にスクリプトを読む]
-このコマンドは、インターネットから取得したスクリプトを実行します。
-実行する前に、[`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) の内容を確かめてください。
+このコマンドは、最新のリリースに添付したスクリプトをインターネットから取得して実行します。
+実行する前に、スクリプトの内容を確かめてください。
+次のコマンドは、内容を表示するだけです。
+
+```powershell
+irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1
+```
+
 :::
 
 インストールできたかは、版を表示して確かめます。
@@ -41,7 +47,7 @@ recslot-gui
 次の例では、デスクトップにもショートカットを作ります。
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Desktop
+& ([scriptblock]::Create((irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1))) -Desktop
 ```
 
 - **`-Desktop`**：デスクトップにもショートカットを作ります。
@@ -103,7 +109,7 @@ uv tool upgrade recslot
 recslot をショートカットごとアンインストールするには、`-Uninstall` を付けてスクリプトを実行します。
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1))) -Uninstall
 ```
 
 手動でインストールした場合は、次のコマンドだけで済みます。

@@ -6,11 +6,11 @@ Install, update or uninstall recslot for the current user. No administrator righ
 Installs uv when it is missing, installs recslot from PyPI as a uv tool (or updates it),
 and creates a Start menu shortcut for the GUI. Run it without downloading it first:
 
-  powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+  powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 
 To pass options, turn the script into a script block:
 
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Desktop
+  & ([scriptblock]::Create((irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1))) -Desktop
 
 .PARAMETER Desktop
 Also create a desktop shortcut.

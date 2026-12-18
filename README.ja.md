@@ -54,12 +54,12 @@ PowerShell で次のコマンドを実行します。
 [uv](https://docs.astral.sh/uv/) がなければインストールし、GUI 付きの recslot をインストールして、スタートメニューにショートカットを作ります。
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 ```
 
 > [!IMPORTANT]
-> このコマンドは、インターネットから取得したスクリプトを実行します。
-> 実行する前に、[`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) の内容を確かめてください。
+> このコマンドは、最新のリリースに添付したスクリプトを取得して実行します。
+> 実行する前に、`irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1` でスクリプトの内容を表示して確かめてください。
 
 uv がある環境では、手動でもインストールできます。
 コマンドラインだけを使う場合は、`[gui]` を外します。

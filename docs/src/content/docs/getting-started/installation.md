@@ -5,16 +5,20 @@ title: Installation
 Run this command in PowerShell to install recslot with its GUI. It needs no administrator rights:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1 | iex"
 ```
 
 The script installs [uv](https://docs.astral.sh/uv/) if it is missing, installs recslot from
 [PyPI](https://pypi.org/project/recslot/) with it, and adds "recslot" to the Start menu.
 
 :::caution[Read the script first]
-The command runs a script from the internet.
-Read [`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1)
-before you run it.
+The command runs a script from the internet, taken from the latest release.
+Read it before you run it. This command only shows it:
+
+```powershell
+irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1
+```
+
 :::
 
 Check the installation by showing the version. If the command is not found, open a new terminal:
@@ -40,7 +44,7 @@ Options are passed by running the script as a script block in PowerShell. This o
 desktop shortcut:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Desktop
+& ([scriptblock]::Create((irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1))) -Desktop
 ```
 
 - **`-Desktop`**: also create a desktop shortcut.
@@ -100,7 +104,7 @@ uv tool upgrade recslot
 To uninstall recslot and remove its shortcuts, run the script with `-Uninstall`:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://github.com/7rikazhexde/recslot/releases/latest/download/install.ps1))) -Uninstall
 ```
 
 If you installed it by hand, this is enough:
