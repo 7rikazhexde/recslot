@@ -1,0 +1,71 @@
+name: Bug report / 不具合の報告
+description: recslot does not work as expected / recslot が期待どおりに動かないとき
+labels: [bug]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you report / 報告の前に
+      options:
+        - label: >-
+            I read the [important notes](https://7rikazhexde.github.io/recslot/reference/notes/). /
+            [注意事項](https://7rikazhexde.github.io/recslot/ja/reference/notes/)を読みました。
+          required: true
+        - label: >-
+            I searched the [existing issues](https://github.com/7rikazhexde/recslot/issues?q=is%3Aissue). /
+            同じ報告がないか、[既存の issue](https://github.com/7rikazhexde/recslot/issues?q=is%3Aissue) を探しました。
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / バージョン
+      description: >-
+        Shown by `recslot --version`, or by the information button at the top right of the window. /
+        `recslot --version` か、ウィンドウの右上の情報ボタンで確認できます。
+      placeholder: "0.1.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it? / インストールの方法
+      options:
+        - install.ps1
+        - uv / pip
+        - Windows installer (Setup.exe)
+        - Clone
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 起きたこと
+      description: >-
+        Also write what you expected. /
+        期待した動作も書いてください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 再現の手順
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional) / ログ（任意）
+      description: >-
+        "Copy all" in the window copies the log. Issues are public: remove file names and anything
+        else you do not want to show. /
+        ウィンドウの「すべてコピー」でログをコピーできます。issue は誰でも見られるので、動画のファイル名など、公開したくない内容は消してください。
+      render: text
