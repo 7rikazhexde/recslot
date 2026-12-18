@@ -56,12 +56,25 @@ folder for the recordings.
 
 ## 📦 Installation
 
+Run this command in PowerShell. It installs [uv](https://docs.astral.sh/uv/) if it is missing,
+installs recslot with its GUI, and adds a Start menu shortcut:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+```
+
+> [!IMPORTANT]
+> The command runs a script from the internet. Read
+> [`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) first.
+
+If you have uv, you can install it by hand instead. Leave out `[gui]` for the command line only:
+
 ```powershell
 uv tool install "recslot[gui]"
 ```
 
-Leave out `[gui]` for the command line only. See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/)
-for the Start menu shortcut, updates and antivirus notes.
+See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/) for the script's options, updates, uninstalling
+and antivirus notes.
 
 ## 🚀 Quick start
 

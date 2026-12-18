@@ -1,7 +1,7 @@
 ---
 id: 13
 title: Install recslot with one PowerShell command
-status: open
+status: in-progress
 labels: [feature, docs]
 created: 2026-12-16
 ---
@@ -22,22 +22,26 @@ way to install; a regular Setup.exe is #14.
 
 ## Tasks
 
-- [ ] `scripts/install.ps1`:
-  - [ ] Install uv when it is missing (the official uv installer), and make it
+- [x] `scripts/install.ps1`:
+  - [x] Install uv when it is missing (the official uv installer), and make it
         usable in the same session
-  - [ ] `uv tool install "recslot[gui]"` (`--upgrade` when already installed)
-  - [ ] Create the Start menu shortcut (option `-Desktop` for the desktop too),
+  - [x] `uv tool install "recslot[gui]"` (`--upgrade` when already installed)
+  - [x] Create the Start menu shortcut (option `-Desktop` for the desktop too),
         reusing the logic of `scripts/create-shortcut.ps1` without needing a
         clone (the icon comes from the installed package)
-  - [ ] Options to pin a version and to skip the GUI (CLI only)
-  - [ ] Print what was done and how to start: `recslot-gui`, `recslot --help`
-- [ ] `scripts/uninstall.ps1` or an `-Uninstall` switch: remove the shortcuts and
+  - [x] Options to pin a version and to skip the GUI (CLI only)
+  - [x] Print what was done and how to start: `recslot-gui`, `recslot --help`
+- [x] An `-Uninstall` switch: remove the shortcuts and
       `uv tool uninstall recslot`; leave `%APPDATA%\recslot` unless asked
-- [ ] README (both languages): install from PyPI first (the one-liner, then
+- [x] README (both languages): install from PyPI first (the one-liner, then
       `uv tool install "recslot[gui]"` by hand), keep "from a clone" for
       development; state what still has to be installed by the user
       (NVIDIA App, ffmpeg with NVENC)
-- [ ] Test on a clean Windows user (no uv, no Python) and with Norton active
+- [x] Test without uv and Python, and with Norton active: install, pin a version,
+      update, CLI only, uninstall, uninstall with the settings (Windows
+      PowerShell 5.1, all folders redirected to a test folder)
+- [ ] Run the one-liner itself once the script is on `main`, as a new Windows
+      user
 
 ## Notes
 

@@ -50,12 +50,25 @@ NVIDIA App の録画のホットキー（デフォルトは `Alt+F9`）を送り
 
 ## 📦 インストール
 
+PowerShell で次のコマンドを実行します。
+[uv](https://docs.astral.sh/uv/) がなければインストールし、GUI 付きの recslot をインストールして、スタートメニューにショートカットを作ります。
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+```
+
+> [!IMPORTANT]
+> このコマンドは、インターネットから取得したスクリプトを実行します。
+> 実行する前に、[`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) の内容を確かめてください。
+
+uv がある環境では、手動でもインストールできます。
+コマンドラインだけを使う場合は、`[gui]` を外します。
+
 ```powershell
 uv tool install "recslot[gui]"
 ```
 
-コマンドラインだけを使う場合は、`[gui]` を外します。
-スタートメニューのショートカット、更新、ウイルス対策ソフトの注意は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
+スクリプトのオプション、更新、アンインストール、ウイルス対策ソフトの注意は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
 
 ## 🚀 クイックスタート
 

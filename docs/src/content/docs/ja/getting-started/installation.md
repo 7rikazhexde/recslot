@@ -2,8 +2,57 @@
 title: インストール
 ---
 
-recslot は [PyPI](https://pypi.org/project/recslot/) で公開しています。
-[uv](https://docs.astral.sh/uv/) のツールとして、GUI 付きでインストールするには次のようにします。
+PowerShell で次のコマンドを実行すると、recslot を GUI 付きでインストールします。
+管理者権限は要りません。
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1 | iex"
+```
+
+このスクリプトは、[uv](https://docs.astral.sh/uv/) がなければインストールし、uv を使って [PyPI](https://pypi.org/project/recslot/) から recslot をインストールします。
+スタートメニューには「recslot」を追加します。
+
+:::caution[実行する前にスクリプトを読む]
+このコマンドは、インターネットから取得したスクリプトを実行します。
+実行する前に、[`scripts/install.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/install.ps1) の内容を確かめてください。
+:::
+
+インストールできたかは、版を表示して確かめます。
+コマンドが見つからない場合は、新しいターミナルを開いてください。
+
+```powershell
+recslot --version
+```
+
+GUI は、スタートメニューか次のコマンドで開きます。
+コマンドで開いた場合も、コンソールを出さずにウィンドウだけを開きます。
+
+```powershell
+recslot-gui
+```
+
+初回の起動時に、Flet のデスクトップ用クライアントを1回だけダウンロードします。
+
+録画に必要な [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) と、crop処理と resize処理に必要な `ffmpeg` と `ffprobe` は、このスクリプトではインストールしません。
+
+## スクリプトのオプション
+
+オプションは、PowerShell でスクリプトをスクリプトブロックとして実行して渡します。
+次の例では、デスクトップにもショートカットを作ります。
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Desktop
+```
+
+- **`-Desktop`**：デスクトップにもショートカットを作ります。
+- **`-CliOnly`**：`recslot` コマンドだけをインストールします。GUI とショートカットは入りません。
+- **`-Version 0.1.1`**：最新版の代わりに、指定した版をインストールします。
+- **`-Uninstall`**：ショートカットと recslot を削除します。
+- **`-RemoveSettings`**：`-Uninstall` と一緒に指定すると、設定も削除します。
+
+## 手動でインストールする
+
+uv がある環境では、スクリプトを使わずにインストールできます。
 
 ```powershell
 uv tool install "recslot[gui]"
@@ -16,39 +65,23 @@ uv tool install recslot
 ```
 
 `pip install "recslot[gui]"` でもインストールできます。
-インストールできたかは、版を表示して確かめます。
-
-```powershell
-recslot --version
-```
-
-GUI は次のコマンドで開きます。
-コンソールを出さずに、ウィンドウだけを開きます。
-
-```powershell
-recslot-gui
-```
-
-初回の起動時に、Flet のデスクトップ用クライアントを1回だけダウンロードします。
-
-## スタートメニューのショートカット
-
-スタートメニューに「recslot」のショートカットを作るには、[`scripts/create-shortcut.ps1`](https://github.com/7rikazhexde/recslot/blob/main/scripts/create-shortcut.ps1) をダウンロードして実行します。
-`-Desktop` を付けると、デスクトップにも作ります。
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File create-shortcut.ps1
-```
+どちらの方法でも、ショートカットは作りません。
 
 ## 更新とアンインストール
 
-新しい版に更新するには、次のコマンドを実行します。
+新しい版に更新するには、recslot を閉じてから、インストールのコマンドをもう一度実行するか、次のコマンドを実行します。
 
 ```powershell
 uv tool upgrade recslot
 ```
 
-アンインストールするには、次のコマンドを実行します。
+recslot をショートカットごとアンインストールするには、`-Uninstall` を付けてスクリプトを実行します。
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/7rikazhexde/recslot/main/scripts/install.ps1))) -Uninstall
+```
+
+手動でインストールした場合は、次のコマンドだけで済みます。
 
 ```powershell
 uv tool uninstall recslot
@@ -73,6 +106,11 @@ uv run --extra gui recslot gui
 ```
 
 クローンしたフォルダで `uv tool install ".[gui]"` を実行すると、そのコードをツールとしてインストールします。
+スタートメニューのショートカットは、クローンしたフォルダで次のスクリプトを実行して作ります。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1
+```
 
 ## ウイルス対策ソフト
 
