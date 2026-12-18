@@ -63,10 +63,14 @@ def relaunch_command(
     which: Callable[[str], str | None] = shutil.which, argv0: str | None = None
 ) -> str | None:
     """The command a pinned taskbar button should run, or None if it cannot be found."""
+    argv0 = sys.argv[0] if argv0 is None else argv0
+    # The app from the Windows installer is a script run by its own pythonw.exe. It comes
+    # first: a recslot-gui on PATH would be another installation.
+    if argv0.lower().endswith(".pyw") and Path(argv0).is_file():
+        return f'"{sys.executable}" "{Path(argv0).resolve()}"'
     found = which("recslot-gui")
     if found:
         return f'"{found}"'
-    argv0 = sys.argv[0] if argv0 is None else argv0
     if argv0.lower().endswith(".exe") and Path(argv0).is_file():
         return f'"{Path(argv0).resolve()}"'
     return None

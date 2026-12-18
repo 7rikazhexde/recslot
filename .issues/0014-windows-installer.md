@@ -1,7 +1,7 @@
 ---
 id: 14
 title: Build a Windows installer (Setup.exe) on each release
-status: open
+status: in-progress
 labels: [feature, ci]
 created: 2026-12-16
 ---
@@ -17,22 +17,40 @@ to the GitHub release. clip-fuse builds an Electron app with electron-builder
 
 ## Tasks
 
-- [ ] `flet build windows` for the GUI: check that it bundles Python and the
-      Flet client (no first-start download), the icon, the locales, and that
-      hotkeys, crop and notifications work from the built app
-- [ ] Installer script (Inno Setup): per-user install without admin rights,
-      Start menu and optional desktop shortcut, uninstaller that keeps
-      `%APPDATA%\recslot` unless asked, version from the tag
-- [ ] `.github/workflows/release.yml` on tag push: test, build, make the
-      installer, attach it to the release (with its SHA-256); actions pinned
-      by hash as in the other workflows
-- [ ] Decide about ffmpeg: require it on PATH as now, or bundle a build. A
-      bundled build must support NVENC/CUDA, and most Windows ffmpeg builds
-      are GPL, so bundling needs the license text and where to get the source
+- [x] Bundle the app: `packaging/windows/build.py` puts python.org's embeddable
+      Python, the locked packages, recslot and the Flet client into a folder
+      (see "Why not `flet build`"). Checked from the built folder, in an empty
+      profile: the window, icon, Japanese text, taskbar identity, no download
+      at the first start, and crop/resize on the GPU
+- [x] Installer script (Inno Setup, `packaging/windows/recslot.iss`): per-user
+      install without admin rights, Start menu and optional desktop shortcut,
+      uninstaller that keeps `%APPDATA%\recslot` unless asked, version from
+      `pyproject.toml`. Setup refuses to run while recslot is running
+- [x] `.github/workflows/installer.yml`: test, build, install and uninstall on
+      the runner, attach to the release with the SHA-256; actions pinned by
+      hash. Called by semantic-release.yml, because tags pushed with
+      GITHUB_TOKEN start no workflow
+- [ ] First run of that workflow: the Inno Setup script has not been compiled yet
+- [x] ffmpeg: stays a requirement on PATH, as in the PyPI package. Bundling it
+      would add a GPL build and its update duty for an optional feature
 - [ ] Antivirus check: run the installed app with Norton and Defender active,
-      including a scheduled recording (recslot sends keystrokes)
-- [ ] README (both languages): the installer, the SmartScreen warning ("More
-      info" → "Run anyway") while it is unsigned, and how to verify the hash
+      including a scheduled recording (recslot sends keystrokes). So far only
+      the built folder was started, with Norton active
+- [x] README and docs (both languages): the installer, the SmartScreen warning
+      while it is unsigned, and how to verify the hash
+
+## Why not `flet build`
+
+`flet build windows` needs the Flutter SDK and Visual Studio, and runs Python
+inside a new unsigned executable, which would then send the keystrokes. The
+bundle keeps the process that sends them python.org's signed `pythonw.exe`, runs
+the same code in the same way as the PyPI package, and can be built and tried on
+any Windows PC.
+
+The Flet client cannot be trimmed: `flet.exe` needs `libmpv-2.dll` to start. Its
+build options say LGPL v3 without GPL parts, so it is shipped unmodified as a
+separate DLL with the license texts and links to the sources
+(`packaging/windows/licenses/`).
 
 ## Notes
 

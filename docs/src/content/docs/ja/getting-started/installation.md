@@ -50,6 +50,29 @@ recslot-gui
 - **`-Uninstall`**：ショートカットと recslot を削除します。
 - **`-RemoveSettings`**：`-Uninstall` と一緒に指定すると、設定も削除します。
 
+## Windows のインストーラー
+
+0.1.1 より後のリリースでは、GUI 用の通常のインストーラー `recslot-Setup-X.Y.Z.exe` も[リリースのページ](https://github.com/7rikazhexde/recslot/releases)で配布します。
+管理者権限は要りません。
+Python と Flet のクライアントを含むので、uv や Python を用意する必要もありません。
+`recslot` コマンドは入らないため、コマンドラインも使う場合は上のスクリプトでインストールしてください。
+
+:::caution[SmartScreen の警告]
+インストーラーには署名がないため、「Windows によって PC が保護されました」と表示されることがあります。
+先に SHA-256 を確かめてください。
+リリースのページにある `.sha256` ファイルの値と一致したら、「詳細情報」から「実行」を選びます。
+:::
+
+ダウンロードしたファイルの SHA-256 は、次のコマンドで表示します（`X.Y.Z` は版に置き換えてください）。
+
+```powershell
+Get-FileHash recslot-Setup-X.Y.Z.exe
+```
+
+更新するには、recslot を閉じてから、新しい版のインストーラーを実行します。
+アンインストールは、Windows の「設定」の「アプリ」にある「インストールされているアプリ」で行います。
+その途中で、設定も削除するかを選べます。
+
 ## 手動でインストールする
 
 uv がある環境では、スクリプトを使わずにインストールできます。
@@ -68,6 +91,8 @@ uv tool install recslot
 どちらの方法でも、ショートカットは作りません。
 
 ## 更新とアンインストール
+
+スクリプトか手動でインストールした場合の手順です。
 
 新しい版に更新するには、recslot を閉じてから、インストールのコマンドをもう一度実行するか、次のコマンドを実行します。
 
@@ -117,6 +142,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\create-shortcut.ps1
 recslot は、1つにまとめた `.exe`（PyInstaller や `flet pack` で作るもの）としては配布しません。
 そのような exe は、Python を一時フォルダに展開してからキー入力を送るため、ウイルス対策ソフトのふるまい検知に止められやすいからです。
 `uv tool install` なら、同じコードを通常の Python で動かせます。
+Windows のインストーラーも、python.org の署名付きの Python を含む通常のファイルをフォルダにコピーするだけで、1つの exe にはまとめていません。
 
 `uv tool install` が、`%APPDATA%\uv\tools\recslot\Scripts` に `python.exe` をコピーするところで「アクセスが拒否されました」と失敗することがあります。
 その場合は、ウイルス対策ソフトの履歴を確かめてください。

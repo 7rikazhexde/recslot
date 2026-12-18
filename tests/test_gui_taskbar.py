@@ -42,6 +42,13 @@ def test_relaunch_command_falls_back_to_running_exe(tmp_path: Path) -> None:
     assert relaunch_command(lambda name: None, str(exe)) == f'"{exe.resolve()}"'
 
 
+def test_relaunch_command_of_the_installed_app(tmp_path: Path) -> None:
+    script = tmp_path / "recslot-gui.pyw"
+    script.write_bytes(b"")
+    command = relaunch_command(lambda name: f"C:/bin/{name}.exe", str(script))
+    assert command == f'"{sys.executable}" "{script.resolve()}"'
+
+
 def test_relaunch_command_unknown() -> None:
     assert relaunch_command(lambda name: None, "python -m recslot") is None
 

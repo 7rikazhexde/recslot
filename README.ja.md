@@ -68,7 +68,9 @@ uv がある環境では、手動でもインストールできます。
 uv tool install "recslot[gui]"
 ```
 
-スクリプトのオプション、更新、アンインストール、ウイルス対策ソフトの注意は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
+0.1.1 より後のリリースでは、GUI 用の Windows のインストーラー `recslot-Setup-X.Y.Z.exe` も[リリースのページ](https://github.com/7rikazhexde/recslot/releases)で配布します。
+
+スクリプトのオプション、インストーラーの SmartScreen の警告、更新、アンインストール、ウイルス対策ソフトの注意は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
 
 ## 🚀 クイックスタート
 

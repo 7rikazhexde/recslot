@@ -33,4 +33,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [11](0011-cancel-a-crop-job.md) | Cancel a crop/resize job, and stop it when the GUI is closed | done |
 | [12](0012-translate-value-check-errors.md) | Translate the error messages of value checks | done |
 | [13](0013-install-script.md) | Install recslot with one PowerShell command | in-progress |
-| [14](0014-windows-installer.md) | Build a Windows installer (Setup.exe) on each release | open |
+| [14](0014-windows-installer.md) | Build a Windows installer (Setup.exe) on each release | in-progress |

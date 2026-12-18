@@ -44,6 +44,25 @@ uv run pre-commit run --all-files
 
 `scripts\check.ps1` を実行すると、テスト、ruff、pre-commit のフックをまとめて実行します。
 
+## Windows のインストーラー
+
+`packaging/windows/build.py` は、公式の埋め込み用 Python、ロックした依存パッケージ、recslot、Flet のクライアントを1つのフォルダに集め、[Inno Setup](https://jrsoftware.org/isinfo.php) 6 でインストーラーにします。
+Inno Setup がない環境では、フォルダを作るところまで実行できます。
+
+```powershell
+uv run python packaging/windows/build.py --app-only
+```
+
+そのフォルダのアプリは、次のコマンドで起動します。
+
+```powershell
+build\installer\app\python\pythonw.exe build\installer\app\recslot-gui.pyw
+```
+
+`uv.lock` の Flet を更新したら、`build.py` の `FLET_VERSION` と `FLET_SHA256` も更新してください。
+版が違うと、ビルドは止まります。
+Python は、`PYTHON_VERSION` と `PYTHON_SHA256` を手で書き換えて更新します。
+
 ## リリース
 
 リリースは、GitHub Actions の semantic-release のワークフローで行います。
@@ -61,6 +80,13 @@ gh workflow run semantic-release.yml -f dry_run=true
 
 ```powershell
 gh workflow run semantic-release.yml
+```
+
+リリースを作ったあと、同じ実行の中で Windows のインストーラーを作ってテストし、SHA-256 と一緒に GitHub のリリースに添付します。
+この部分だけが失敗した場合は、タグを指定してもう一度実行します。
+
+```powershell
+gh workflow run installer.yml -f tag=v0.1.1
 ```
 
 PyPI への公開は手元で行います。

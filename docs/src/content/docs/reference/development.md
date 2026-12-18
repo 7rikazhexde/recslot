@@ -46,6 +46,25 @@ uv run pre-commit run --all-files
 
 `scripts\check.ps1` runs all of the above (tests, ruff and the pre-commit hooks) in one go.
 
+## Windows installer
+
+`packaging/windows/build.py` puts the official embeddable Python, the locked packages, recslot and
+the Flet client into one folder, and packs it with [Inno Setup](https://jrsoftware.org/isinfo.php)
+6. Without Inno Setup, you can stop at the folder:
+
+```powershell
+uv run python packaging/windows/build.py --app-only
+```
+
+Start the app in that folder like this:
+
+```powershell
+build\installer\app\python\pythonw.exe build\installer\app\recslot-gui.pyw
+```
+
+When Flet is updated in `uv.lock`, update `FLET_VERSION` and `FLET_SHA256` in `build.py` too; the
+build stops if they differ. Python is updated by hand with `PYTHON_VERSION` and `PYTHON_SHA256`.
+
 ## Releases
 
 Releases are made by the semantic-release workflow in GitHub Actions. It picks the next version
@@ -63,6 +82,13 @@ If it looks right, run the release:
 
 ```powershell
 gh workflow run semantic-release.yml
+```
+
+After the release, the same run builds the Windows installer, tests it and attaches it to the GitHub
+release with its SHA-256. If only that part fails, run it again for the tag:
+
+```powershell
+gh workflow run installer.yml -f tag=v0.1.1
 ```
 
 Publishing to PyPI is done locally. Pull the commit the workflow made, then run the publish script:

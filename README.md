@@ -73,8 +73,11 @@ If you have uv, you can install it by hand instead. Leave out `[gui]` for the co
 uv tool install "recslot[gui]"
 ```
 
-See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/) for the script's options, updates, uninstalling
-and antivirus notes.
+Releases after 0.1.1 also have a Windows installer for the GUI, `recslot-Setup-X.Y.Z.exe`, on the
+[releases page](https://github.com/7rikazhexde/recslot/releases).
+
+See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/) for the script's options, the installer's SmartScreen
+warning, updates, uninstalling and antivirus notes.
 
 ## 🚀 Quick start
 

@@ -1,0 +1,94 @@
+name: Installer
+
+# Builds recslot-Setup-X.Y.Z.exe (packaging/windows/), then installs, starts and
+# uninstalls it on the runner.
+# - Pull requests that touch what goes into the installer build and test it only.
+#   The file is kept for a week as an artifact of the run.
+# - The semantic-release workflow calls this one with the new tag, and the
+#   installer and its SHA-256 are attached to that GitHub release. (A workflow
+#   on tag push would not start: GitHub ignores tags pushed with GITHUB_TOKEN.)
+# - Run it by hand with a tag to attach the installer again, or without one to
+#   build only.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "packaging/**"
+      - "uv.lock"
+      - ".github/workflows/installer.yml"
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the installer to (vX.Y.Z). Empty: build this branch only."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Check that the tag matches the version
+        if: inputs.tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "${TAG}" = "v$(uv version --short)"
+
+      - name: Run tests
+        run: uv run --frozen pytest -q
+
+      # Inno Setup 6 is part of the runner image.
+      - name: Build the installer
+        run: uv run --frozen python packaging/windows/build.py
+
+      - name: Install, start and uninstall it
+        shell: pwsh
+        run: packaging/windows/test-installer.ps1 (Get-Item dist/recslot-Setup-*.exe).FullName
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist/recslot-Setup-*
+          if-no-files-found: error
+          retention-days: 7
+
+  attach:
+    if: inputs.tag
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "${TAG}" recslot-Setup-* --clobber
