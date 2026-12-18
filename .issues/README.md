@@ -35,3 +35,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [13](0013-install-script.md) | Install recslot with one PowerShell command | in-progress |
 | [14](0014-windows-installer.md) | Build a Windows installer (Setup.exe) on each release | in-progress |
 | [15](0015-bug-report-form.md) | Ask for the version and the steps in a GitHub bug report form | done |
+| [16](0016-queue-and-progress-view.md) | Show the processing queue and progress in the GUI, and the log on demand | open |
