@@ -102,6 +102,10 @@ recslot crop video.mp4 -c auto -w 640
 [GUI](https://7rikazhexde.github.io/recslot/ja/gui/overview/)、各[コマンド](https://7rikazhexde.github.io/recslot/ja/cli/run/)、[録画の保存先](https://7rikazhexde.github.io/recslot/ja/settings/recording-folder/)、[設定ファイル](https://7rikazhexde.github.io/recslot/ja/settings/config-file/)、[Discord への通知](https://7rikazhexde.github.io/recslot/ja/settings/notifications/)は、[ドキュメント](https://7rikazhexde.github.io/recslot/ja/)で説明しています。
 ホットキーは録画の開始と停止を切り替えるものなので、最初の録画の前に[注意事項](https://7rikazhexde.github.io/recslot/ja/reference/notes/)を読んでください。
 
+## 🐛 不具合の報告
+
+書く内容と、公開前に消す情報は、[不具合の報告](https://7rikazhexde.github.io/recslot/ja/reference/bug-report/)で説明しています。
+
 ## 🔨 開発
 
 [開発](https://7rikazhexde.github.io/recslot/ja/reference/development/)を参照してください。

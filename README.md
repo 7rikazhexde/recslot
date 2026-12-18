@@ -111,6 +111,11 @@ The [documentation](https://7rikazhexde.github.io/recslot/) covers the [GUI](htt
 [Discord notifications](https://7rikazhexde.github.io/recslot/settings/notifications/). Read the
 [important notes](https://7rikazhexde.github.io/recslot/reference/notes/) before the first recording: the hotkey is a toggle.
 
+## 🐛 Reporting a bug
+
+[Reporting a bug](https://7rikazhexde.github.io/recslot/reference/bug-report/) explains what to write and what to
+remove before you post it.
+
 ## 🔨 Development
 
 See [Development](https://7rikazhexde.github.io/recslot/reference/development/). The documentation site is in `docs/`

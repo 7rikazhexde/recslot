@@ -36,7 +36,7 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 
 「バージョン情報」を押すと、recslot、Python、Flet、`PATH` にある `ffmpeg`、Windows のバージョンを別のウィンドウに表示します。
 「コピー」を押すと、すべてを文字としてコピーします。
-不具合を報告するときに貼り付けてください。
+[不具合を報告する](/recslot/ja/reference/bug-report/)ときに貼り付けてください。
 
 ![「バージョン情報」のウィンドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
 

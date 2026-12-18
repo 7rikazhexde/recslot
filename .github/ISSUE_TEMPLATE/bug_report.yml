@@ -2,6 +2,12 @@ name: Bug report / 不具合の報告
 description: recslot does not work as expected / recslot が期待どおりに動かないとき
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        [What to write](https://7rikazhexde.github.io/recslot/reference/bug-report/) /
+        [書く内容の説明](https://7rikazhexde.github.io/recslot/ja/reference/bug-report/)
+
   - type: checkboxes
     id: checks
     attributes:
