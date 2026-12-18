@@ -38,9 +38,14 @@ WizardStyle=modern
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 
+[Messages]
+; The default text says that all components are removed, which sounds like the settings too.
+en.ConfirmUninstall=Uninstall %1?%n%nThe next step asks whether to delete the settings file and the logs too.
+ja.ConfirmUninstall=%1 をアンインストールしますか？%n%n設定ファイルとログも削除するかは、次の画面で確認します。
+
 [CustomMessages]
-en.RemoveSettings=Also delete the settings and logs of recslot?%n%n%1
-ja.RemoveSettings=recslot の設定とログも削除しますか？%n%n%1
+en.RemoveSettings=Also delete the settings file and the logs of recslot?%n%n%1%n%nChoose No to keep them, for example to install recslot again.
+ja.RemoveSettings=recslot の設定ファイルとログも削除しますか？%n%n%1%n%n再インストールする場合などは、「いいえ」を選ぶと残ります。
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
