@@ -25,7 +25,7 @@ from recslot.crop import (
     Printer,
 )
 from recslot.gui.app import RecslotApp
-from recslot.gui.queue_view import state_text
+from recslot.gui.queue_view import BAR_HEIGHT, MAX_HEIGHT, ROW_HEIGHT, box_height, state_text
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.i18n import t
 from recslot.runner import Outcome
@@ -81,6 +81,7 @@ class FakeSession:
         self.processed: list[tuple[str, str, str]] = []
         self.calls: list[str] = []
         self.shown = Progress(None, None, None, None)
+        self.recording_file: Path | None = None
 
     def start(self, form: FormValues) -> None:
         if self.error:
@@ -238,6 +239,37 @@ class TestReservation:
         app.app._drain()
         assert app.app.error.value == "SendInput failed"
         assert app.app.log_entries[-1][0] == "warn"
+
+
+class TestRecordingFile:
+    def test_it_leads_the_list_and_stays_after_the_recording(
+        self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
+    ) -> None:
+        gui = app.app
+        video = tmp_path / "Desktop 2026.12.19 - 21.00.00.01.mp4"
+        video.write_bytes(b"x" * 2048)
+        ffmpeg.submit(tmp_path, "a.mp4")
+        assert ffmpeg.started.wait(5)
+        app.session.running = True
+        app.session.recording_file = video
+        gui._drain()
+        row = gui.queue_view._rows[video]
+        assert list(gui.queue_view._rows) == [video, 1]
+        assert row.state.value == t("gui.queue.recording", size="2.0 KB")
+        assert not row.folder.visible
+
+        app.session.running = False
+        gui._drain()
+        assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
+        assert row.folder.visible and gui.queue_view.clear_button.visible
+
+        video.unlink()  # moved away by --output
+        gui._drain()
+        assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
+        assert not row.folder.visible
+
+        app.press(gui.queue_view.clear_button)
+        assert list(gui.queue_view._rows) == [1]
 
 
 class TestConfirmation:
@@ -527,11 +559,11 @@ class TestProcessingList:
         status = JobStatus(1, job, JobState.RUNNING, 52, 190.0)
         assert state_text(status) == t("gui.queue.progress", percent=52, left="3:10")
 
-    def test_an_open_log_gets_the_room_of_an_empty_list(self, app: App) -> None:
-        view = app.app.queue_view
-        assert view.control.expand
-        app.press(app.app.log_toggle)
-        assert not view.control.expand
+    def test_the_box_is_as_tall_as_its_rows(self, tmp_path: Path) -> None:
+        job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))
+        waiting = [JobStatus(n, job, JobState.WAITING) for n in range(20)]
+        assert box_height(waiting[:1], MAX_HEIGHT) < box_height(waiting[:2], MAX_HEIGHT)
+        assert box_height(waiting, MAX_HEIGHT) == MAX_HEIGHT
 
     def test_a_short_window_keeps_the_running_video_visible(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
@@ -541,9 +573,8 @@ class TestProcessingList:
         app.press(app.app.log_toggle)
         view = app.app.queue_view
         app.app._on_resize(SimpleNamespace(width=744, height=561))  # type: ignore[arg-type]
-        assert view.box.height and not view.control.expand
-        app.app._on_resize(SimpleNamespace(width=984, height=921))  # type: ignore[arg-type]
-        assert view.box.height is None and view.control.expand
+        assert view.box.height is not None and view.box.height >= ROW_HEIGHT + BAR_HEIGHT
+        assert app.app.countdown.size == 28
 
 
 class TestWindow:

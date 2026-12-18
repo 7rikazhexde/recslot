@@ -25,7 +25,7 @@ from recslot.config import (
 from recslot.crop import AUTO_CROP, preset_label
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
-from recslot.gui.queue_view import QueueView
+from recslot.gui.queue_view import QueueView, Recording
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
     DEFAULT_LOG_SOURCE,
@@ -540,7 +540,7 @@ class RecslotApp:
             bgcolor=ft.Colors.SURFACE_CONTAINER,
             border_radius=12,
             padding=10,
-            expand=3,
+            expand=True,
             visible=False,
         )
         side = ft.Column(
@@ -1364,11 +1364,17 @@ class RecslotApp:
         self.page.update()
 
     def _show_queue(self) -> None:
-        self.queue_view.show(self.session.crop_queue.snapshot(), self.log_open, self.short)
+        path = self.session.recording_file
+        recording = None if path is None else Recording(path, self.session.running)
+        self.queue_view.show(
+            self.session.crop_queue.snapshot(), recording, self.log_open and self.short
+        )
 
     def _clear_finished(self) -> None:
         self._event("button: clear finished videos")
         self.session.crop_queue.forget_finished()
+        if not self.session.running:
+            self.session.recording_file = None
         self._show_queue()
         self.page.update()
 
@@ -1550,8 +1556,8 @@ class RecslotApp:
 
     def _fit_to_height(self, height: float | None) -> None:
         self.short = height is not None and height < SHORT_HEIGHT
-        self.countdown.size = 28 if self.short else 44
         self.status_panel.padding = 8 if self.short else 20
+        self.countdown.size = 28 if self.short else 44
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
         if e.type is not ft.WindowEventType.CLOSE or self.closing:

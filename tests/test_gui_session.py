@@ -3,12 +3,14 @@ import queue
 import subprocess
 import sys
 import threading
-from datetime import timedelta
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from recslot.config import Config, parse_config
+from recslot.detect import Detection
 from recslot.gui.session import (
     ConfirmRequest,
     FormError,
@@ -20,6 +22,7 @@ from recslot.gui.session import (
     defaults_from_config,
     describe_config,
     describe_watch_dir,
+    find_recording_file,
     line_level,
     reveal_command,
     shows,
@@ -411,3 +414,41 @@ def test_confirm_dialog_does_not_repeat_the_console_prompt() -> None:
     body = confirm_body(request)
     assert "[y/N]" not in body
     assert "60 秒で自動的に取り消します" in body
+
+
+class TestRecordingFile:
+    NAME = "Desktop 2026.12.19 - 21.00.00.01.mp4"
+
+    def test_finds_the_new_recording_only(self, tmp_path: Path) -> None:
+        folder = tmp_path / "Desktop"
+        folder.mkdir()
+        (folder / "holiday.mp4").write_bytes(b"x")  # not a name NVIDIA App gives
+        (folder / self.NAME.replace(".mp4", "_crop.mp4")).write_bytes(b"x")
+        now = datetime.now()
+        assert find_recording_file(tmp_path, now) is None
+        (folder / self.NAME).write_bytes(b"x")
+        assert find_recording_file(tmp_path, now) == folder / self.NAME
+        # Made long before this recording started.
+        assert find_recording_file(tmp_path, now + timedelta(minutes=1)) is None
+
+    def test_a_missing_folder_is_no_error(self, tmp_path: Path) -> None:
+        assert find_recording_file(tmp_path / "missing", datetime.now()) is None
+
+    def test_the_session_finds_it_while_recording(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        video = tmp_path / self.NAME
+        # No key is sent in this test: the "recorder" makes the file.
+        monkeypatch.setattr(
+            "recslot.sender.SendInputSender.send", lambda self, hotkey: video.write_bytes(b"x")
+        )
+        monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
+        session, _ = TestRunSession().make(tmp_path)
+        session.start(FormValues(duration="3s", watch_dir=str(tmp_path)))
+        deadline = time.monotonic() + 10
+        while session.recording_file is None and time.monotonic() < deadline:
+            session.progress()
+            time.sleep(0.05)
+        session.stop()
+        session.wait(15)
+        assert session.recording_file == video

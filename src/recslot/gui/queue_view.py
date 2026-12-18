@@ -1,6 +1,7 @@
-"""The list of videos being processed: the running one, the waiting ones, the finished ones."""
+"""The list of videos: the one being recorded, then those being processed, waiting or finished."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import flet as ft
@@ -8,6 +9,7 @@ import flet as ft
 from recslot.crop import JobState, JobStatus, format_duration
 from recslot.home import hide_home
 from recslot.i18n import t
+from recslot.runner import format_size
 
 _ICONS = {
     JobState.WAITING: (ft.Icons.HOURGLASS_EMPTY, ft.Colors.ON_SURFACE_VARIANT),
@@ -17,8 +19,34 @@ _ICONS = {
     JobState.CANCELLED: (ft.Icons.CANCEL, ft.Colors.ON_SURFACE_VARIANT),
 }
 
-# The running video with its bar, and the padding of the box.
-ONE_ROW_HEIGHT = 56
+# The box is as tall as its rows, up to MAX_HEIGHT (about four of them); then it scrolls.
+PADDING = 10
+ROW_HEIGHT = 28
+ROW_SPACING = 6
+BAR_HEIGHT = 6
+ERROR_HEIGHT = 20
+MAX_HEIGHT = 170
+# On a short window with the log open: the running video only.
+SHORT_MAX_HEIGHT = 56
+
+
+@dataclass(frozen=True)
+class Recording:
+    """The file of the current recording, or of the last one once ``running`` is False."""
+
+    path: Path
+    running: bool
+
+
+def box_height(jobs: list[JobStatus], limit: int, recording: bool = False) -> int:
+    rows = len(jobs) + recording
+    content = sum(
+        ROW_HEIGHT
+        + (BAR_HEIGHT if job.state is JobState.RUNNING else 0)
+        + (ERROR_HEIGHT if job.state is JobState.FAILED else 0)
+        for job in jobs
+    ) + (ROW_HEIGHT if recording else 0)
+    return min(limit, content + ROW_SPACING * (rows - 1) + 2 * PADDING)
 
 
 def in_display_order(jobs: list[JobStatus]) -> list[JobStatus]:
@@ -53,9 +81,9 @@ def state_text(job: JobStatus) -> str:
 
 
 class _Row:
-    """One job; its controls are kept and updated, so that the list does not flicker."""
+    """One video; its controls are kept and updated, so that the list does not flicker."""
 
-    def __init__(self, job: JobStatus, on_open: Callable[[Path], None]) -> None:
+    def __init__(self, source: Path, output: Path, on_open: Callable[[Path], None]) -> None:
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.folder = ft.IconButton(
@@ -63,7 +91,7 @@ class _Row:
             icon_size=16,
             tooltip=t("gui.queue.open_folder"),
             visible=False,
-            on_click=lambda e: on_open(job.job.output),
+            on_click=lambda e: on_open(output),
             style=ft.ButtonStyle(padding=4),
             width=28,
             height=28,
@@ -84,18 +112,18 @@ class _Row:
                     [
                         self.icon,
                         ft.Text(
-                            job.job.source.name,
+                            source.name,
                             size=13,
                             expand=True,
                             max_lines=1,
                             overflow=ft.TextOverflow.ELLIPSIS,
-                            tooltip=hide_home(str(job.job.source)),
+                            tooltip=hide_home(str(source)),
                         ),
                         self.state,
                         self.folder,
                     ],
                     spacing=8,
-                    height=28,
+                    height=ROW_HEIGHT,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 self.bar,
@@ -104,7 +132,7 @@ class _Row:
             spacing=2,
         )
 
-    def show(self, job: JobStatus) -> None:
+    def show_job(self, job: JobStatus) -> None:
         self.icon.icon, self.icon.color = _ICONS[job.state]
         self.state.value = state_text(job)
         self.folder.visible = job.state is JobState.DONE
@@ -116,11 +144,20 @@ class _Row:
             self.error.value = hide_home(" ".join(job.result.error.split()))
             self.error.tooltip = self.error.value
 
+    def show_recording(self, recording: Recording) -> None:
+        self.icon.icon = ft.Icons.FIBER_MANUAL_RECORD if recording.running else ft.Icons.VIDEO_FILE
+        self.icon.color = ft.Colors.RED if recording.running else ft.Colors.ON_SURFACE_VARIANT
+        exists = recording.path.is_file()
+        if exists:  # moved away by --output: keep the last size
+            key = "recording" if recording.running else "recorded"
+            self.state.value = t(f"gui.queue.{key}", size=format_size(recording.path))
+        self.folder.visible = exists and not recording.running
+
 
 class QueueView:
     def __init__(self, on_open: Callable[[Path], None], on_clear: Callable[[], None]) -> None:
         self._on_open = on_open
-        self._rows: dict[int, _Row] = {}
+        self._rows: dict[int | Path, _Row] = {}
         self.title = ft.Text(t("gui.queue.title"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.clear_button = ft.TextButton(
             t("gui.queue.clear"),
@@ -134,7 +171,7 @@ class QueueView:
             content=ft.Column([self.empty, self.list], spacing=0),
             bgcolor=ft.Colors.SURFACE_CONTAINER,
             border_radius=12,
-            padding=10,
+            padding=PADDING,
         )
         self.control = ft.Column(
             [
@@ -149,24 +186,29 @@ class QueueView:
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
-    def show(self, jobs: list[JobStatus], log_open: bool, short: bool = False) -> None:
-        ordered = in_display_order(jobs)
-        rows: dict[int, _Row] = {}
-        for job in ordered:
-            row = self._rows.get(job.number) or _Row(job, self._on_open)
-            row.show(job)
+    def show(
+        self, jobs: list[JobStatus], recording: Recording | None = None, short: bool = False
+    ) -> None:
+        """Update the list; ``short`` leaves it room for little more than one line."""
+        rows: dict[int | Path, _Row] = {}
+        if recording is not None:
+            path = recording.path
+            rows[path] = self._rows.get(path) or _Row(path, path, self._on_open)
+            rows[path].show_recording(recording)
+        for job in in_display_order(jobs):
+            row = self._rows.get(job.number)
+            if row is None:
+                row = _Row(job.job.source, job.job.output, self._on_open)
+            row.show_job(job)
             rows[job.number] = row
         if list(rows) != list(self._rows):
             self.list.controls = [row.control for row in rows.values()]
         self._rows = rows
 
         self.title.value = title_text(jobs)
-        self.clear_button.visible = any(job.state.finished for job in jobs)
-        self.empty.visible = not jobs
-        self.list.visible = bool(jobs)
-        # An open log gets the room an empty list does not need, and on a short window
-        # all but the first line, which is the running video.
-        fills = not log_open or (bool(jobs) and not short)
-        self.box.height = ONE_ROW_HEIGHT if jobs and not fills else None
-        self.box.expand = fills
-        self.control.expand = 2 if fills else None
+        ended = recording is not None and not recording.running
+        self.clear_button.visible = ended or any(job.state.finished for job in jobs)
+        self.empty.visible = not rows
+        self.list.visible = bool(rows)
+        limit = SHORT_MAX_HEIGHT if short else MAX_HEIGHT
+        self.box.height = box_height(jobs, limit, recording is not None) if rows else None

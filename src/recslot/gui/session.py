@@ -8,6 +8,7 @@ import os
 import queue
 import re
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,12 +34,17 @@ from recslot.crop import (
     plan_outputs,
     preset_label,
 )
+from recslot.detect import NVIDIA_RECORDER, VIDEO_EXTENSIONS, is_recslot_output
 from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
 from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, format_size
 from recslot.state import AlreadyRunningError, RunState, StateStore, Status, is_process_alive
+
+# How often, and how many times, the file of a recording is looked for.
+FILE_SEARCH_INTERVAL = 1.0
+FILE_SEARCHES = 30
 
 
 class FormError(ValueError):
@@ -356,8 +362,6 @@ class GuiPrompter:
         dismiss: Callable[[ConfirmRequest], None],
         monotonic: Callable[[], float] | None = None,
     ) -> None:
-        import time
-
         self._ask = ask
         self._dismiss = dismiss
         self._monotonic = monotonic or time.monotonic
@@ -397,6 +401,26 @@ class Progress:
     stop_at: datetime | None
 
 
+def find_recording_file(watch_dir: Path, started_at: datetime) -> Path | None:
+    """The file NVIDIA App made for a recording started at ``started_at``, if it is there yet."""
+    newest: tuple[float, Path] | None = None
+    # The file can be a little older than the time noted for the start key.
+    earliest = started_at.timestamp() - 1.0
+    try:
+        for path in watch_dir.rglob("*"):
+            if path.suffix.lower() not in VIDEO_EXTENSIONS or not NVIDIA_RECORDER.takes_name(path):
+                continue
+            if is_recslot_output(path, watch_dir):
+                continue
+            stat = path.stat()
+            created = stat.st_birthtime
+            if created >= earliest and (newest is None or created > newest[0]):
+                newest = (created, path)
+    except OSError:
+        return None
+    return newest[1] if newest else None
+
+
 class RunSession:
     """Runs one reservation at a time on a background thread."""
 
@@ -424,6 +448,10 @@ class RunSession:
         self._clock = clock or SystemClock()
         self._gallery_reader = gallery_reader
         self._thread: threading.Thread | None = None
+        # The file of the current or last recording, for display only.
+        self.recording_file: Path | None = None
+        self._watch_dir: Path | None = None
+        self._finder: threading.Thread | None = None
         # One queue for the whole session: crops continue while the next run waits or records.
         self.crop_queue = crop_queue or CropQueue()
 
@@ -455,6 +483,10 @@ class RunSession:
         except USER_ERRORS as exc:
             raise FormError(str(exc)) from exc
 
+        self.recording_file = None
+        self._finder = None
+        self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir
+
         def work() -> None:
             try:
                 outcome = runner.run()
@@ -476,9 +508,6 @@ class RunSession:
         file, so a request made before that would be lost: wait for this
         process's state to appear first.
         """
-        import os
-        import time
-
         deadline = time.monotonic() + acquire_timeout
         while self.running and time.monotonic() < deadline:
             state = self._store.active_state(is_process_alive)
@@ -518,12 +547,34 @@ class RunSession:
         state: RunState | None = self._store.active_state(is_process_alive)
         if state is None:
             return Progress(None, None, None, None)
+        if state.status is Status.RECORDING and state.recording_started_at and self.running:
+            self._look_for_file(state.recording_started_at)
         now = self._clock.now()
         target = state.start_at if state.status is Status.WAITING else state.stop_at
         remaining = max(0, int((target - now).total_seconds() + 0.999))
         # Once recording, show when the start key was actually sent.
         started = state.recording_started_at or state.start_at
         return Progress(state.status, remaining, started, state.stop_at)
+
+    def _look_for_file(self, started_at: datetime) -> None:
+        """Find the recording's file once, in the background: a large folder takes a while."""
+        watch_dir = self._watch_dir
+        if self._finder is not None or watch_dir is None:
+            return
+
+        def look() -> None:
+            for _ in range(FILE_SEARCHES):
+                if self._finder is not threading.current_thread():
+                    return  # the next reservation has started
+                found = find_recording_file(watch_dir, started_at)
+                if found is not None:
+                    if self._finder is threading.current_thread():
+                        self.recording_file = found
+                    return
+                time.sleep(FILE_SEARCH_INTERVAL)
+
+        self._finder = threading.Thread(target=look, name="recslot-find", daemon=True)
+        self._finder.start()
 
 
 class _VideoBatch:
