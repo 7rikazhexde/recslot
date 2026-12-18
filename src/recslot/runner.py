@@ -244,12 +244,15 @@ class Runner:
         if not self._pre_start_check():
             return Outcome.CANCELLED
 
+        if (opts.output_dir is not None or opts.crop is not None) and opts.watch_dir is not None:
+            # Remember what already exists so that only this recording is handled later.
+            # Done before the last wait: listing a large folder takes long enough to
+            # make the start key late.
+            self._videos_before = list_videos(opts.watch_dir)
+
         if not self._wait_until(schedule.start_key_at, self._countdown):
             return self._cancel_waiting()
 
-        if (opts.output_dir is not None or opts.crop is not None) and opts.watch_dir is not None:
-            # Remember what already exists so that only this recording is moved later.
-            self._videos_before = list_videos(opts.watch_dir)
         started_at = self._clock.now()
         try:
             self._send(self.options.hotkey, "START")

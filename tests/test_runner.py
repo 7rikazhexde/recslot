@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -35,6 +35,25 @@ class TestNormalFlow:
     def test_uses_separate_stop_hotkey(self, harness: Harness) -> None:
         harness.runner(schedule(), hotkey="ctrl+shift+f9", stop_hotkey="alt+f10").run()
         assert harness.sent_keys() == ["ctrl+shift+f9", "alt+f10"]
+
+    def test_a_slow_folder_listing_does_not_delay_the_start_key(
+        self, harness: Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        listed_at: list[datetime] = []
+
+        def slow_listing(directory: Path) -> set[Path]:
+            harness.clock.sleep(0.5)
+            listed_at.append(harness.clock.now())
+            return set()
+
+        monkeypatch.setattr("recslot.runner.list_videos", slow_listing)
+        harness.runner(
+            schedule(), watch_dir=tmp_path, output_dir=tmp_path / "out", dry_run=True
+        ).run()
+
+        assert len(listed_at) == 1
+        assert START - timedelta(seconds=6) < listed_at[0] < START
+        assert harness.sender.sent[0][0] == START
 
     def test_fixed_end_time(self, harness: Harness) -> None:
         harness.runner(Schedule(start_at=START, end_at=STOP)).run()
