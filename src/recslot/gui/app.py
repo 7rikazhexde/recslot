@@ -44,6 +44,7 @@ from recslot.gui.session import (
     shows,
     split_link,
 )
+from recslot.gui.versions import as_text, ffmpeg_version, tool_versions
 from recslot.home import hide_home
 from recslot.i18n import (
     LANGUAGE_NAMES,
@@ -710,7 +711,7 @@ class RecslotApp:
             ft.AlertDialog(
                 title=ft.Text(t("gui.about.title")),
                 content=ft.Container(
-                    width=460,
+                    width=520,
                     content=ft.Column(
                         [
                             ft.Row(
@@ -739,8 +740,15 @@ class RecslotApp:
                             ),
                             ft.Row(
                                 [
-                                    ft.TextButton(label, icon=icon, url=url, tooltip=url)
-                                    for label, icon, url in links
+                                    *(
+                                        ft.TextButton(label, icon=icon, url=url, tooltip=url)
+                                        for label, icon, url in links
+                                    ),
+                                    ft.TextButton(
+                                        t("gui.versions.title"),
+                                        icon=ft.Icons.BUILD_OUTLINED,
+                                        on_click=self._open_versions,
+                                    ),
                                 ],
                                 spacing=4,
                             ),
@@ -750,6 +758,49 @@ class RecslotApp:
                     ),
                 ),
                 actions=[ft.TextButton(t("gui.about.close"), on_click=close)],
+            )
+        )
+
+    async def _open_versions(self, e: ft.Event[ft.TextButton]) -> None:
+        """Show the versions of recslot and the tools it uses, above "About recslot"."""
+        # Asking ffmpeg starts a process: keep the window responsive meanwhile.
+        versions = tool_versions(await asyncio.to_thread(ffmpeg_version))
+        missing = t("gui.versions.missing")
+
+        async def copy(e: ft.Event[ft.TextButton]) -> None:
+            await self.clipboard.set(as_text(versions, missing))
+            # Confirm on the button: a SnackBar would lie on top of this dialog, and
+            # "Close" would then close the SnackBar.
+            copy_button.content = t("gui.versions.copied")
+            copy_button.icon = ft.Icons.CHECK
+            self.page.update()
+
+        def close(e: ft.Event[ft.TextButton]) -> None:
+            self.page.pop_dialog()
+
+        copy_button = ft.TextButton(
+            t("gui.versions.copy"), icon=ft.Icons.CONTENT_COPY, on_click=copy
+        )
+        self.page.show_dialog(
+            ft.AlertDialog(
+                title=ft.Text(t("gui.versions.title")),
+                content=ft.Container(
+                    width=400,
+                    content=ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Text(name, width=90, color=ft.Colors.ON_SURFACE_VARIANT),
+                                    ft.Text(version or missing, selectable=True, expand=True),
+                                ]
+                            )
+                            for name, version in versions
+                        ],
+                        spacing=8,
+                        tight=True,
+                    ),
+                ),
+                actions=[copy_button, ft.TextButton(t("gui.about.close"), on_click=close)],
             )
         )
 

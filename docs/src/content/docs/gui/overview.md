@@ -36,6 +36,11 @@ GitHub repository.
 
 ![The About recslot screen with the version and the links.](../../../assets/screenshots/about-en.png)
 
+**Versions** opens a window with the versions of recslot, Python, Flet, the `ffmpeg` on `PATH` and
+Windows. **Copy** copies all of them as text, to paste into a bug report.
+
+![The Versions window with the Copy and Close buttons.](../../../assets/screenshots/versions-en.png)
+
 ## Example: from the reservation to the processed video
 
 In this video, NVIDIA App really records a screen where VLC plays a sample video.

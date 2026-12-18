@@ -16,7 +16,8 @@ instead, with required fields, so that a report takes a little thought.
 ## Tasks
 
 - [x] `.github/ISSUE_TEMPLATE/bug_report.yml`, with required fields:
-  - [x] Version, copied from "About recslot" or `recslot --version`
+  - [x] Versions, pasted from "About recslot" > "Versions" > "Copy", or
+        `recslot --version`
   - [x] How it was installed: the install script, uv or pip by hand, the
         Windows installer, a clone
   - [x] What happened, what was expected, and the steps
@@ -30,7 +31,7 @@ instead, with required fields, so that a report takes a little thought.
 
 - No "Report a problem" button in the GUI: one click from the app invites
   reports without a look at the docs. "About recslot" links to the repository.
-- Python and Flet versions are not asked for at first; they can be requested in
-  the issue when they matter.
+- "Versions" also has Python, Flet, ffmpeg and Windows. It contains no paths or
+  settings, so it can be pasted into a public issue as it is.
 - GitHub Discussions stays off for now. It would be the place for feature
   requests and questions; until then the form takes bug reports only.

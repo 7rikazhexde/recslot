@@ -171,6 +171,12 @@ docs = "ドキュメント"
 releases = "リリース"
 close = "閉じる"
 
+[gui.versions]
+title = "バージョン情報"
+copy = "コピー"
+copied = "コピーしました"
+missing = "見つかりません"
+
 [gui.test]
 title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"

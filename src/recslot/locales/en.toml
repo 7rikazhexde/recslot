@@ -172,6 +172,12 @@ docs = "Documentation"
 releases = "Releases"
 close = "Close"
 
+[gui.versions]
+title = "Versions"
+copy = "Copy"
+copied = "Copied"
+missing = "not found"
+
 [gui.test]
 title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"
