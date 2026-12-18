@@ -30,12 +30,17 @@ to the GitHub release. clip-fuse builds an Electron app with electron-builder
       the runner, attach to the release with the SHA-256; actions pinned by
       hash. Called by semantic-release.yml, because tags pushed with
       GITHUB_TOKEN start no workflow
-- [ ] First run of that workflow: the Inno Setup script has not been compiled yet
+- [x] First run of that workflow (2026-12-18): Setup.exe is 48 MB, and the
+      install, start, update and uninstall test passed on the runner
 - [x] ffmpeg: stays a requirement on PATH, as in the PyPI package. Bundling it
       would add a GPL build and its update duty for an optional feature
-- [ ] Antivirus check: run the installed app with Norton and Defender active,
-      including a scheduled recording (recslot sends keystrokes). So far only
-      the built folder was started, with Norton active
+- [x] Antivirus check on a PC with Norton active (2026-12-18): installed from
+      Setup.exe, a 10 s recording scheduled in the GUI started and stopped on
+      time (the file is 9.7 s long), and no problem was reported. Crop and
+      resize of a test clip ran with the installed Python. Defender was off on
+      that PC, so it is not checked
+- [ ] First release with the installer: check that semantic-release attaches
+      Setup.exe and its SHA-256
 - [x] README and docs (both languages): the installer, the SmartScreen warning
       while it is unsigned, and how to verify the hash
 
