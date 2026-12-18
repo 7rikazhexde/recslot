@@ -64,7 +64,7 @@ picture joins two scrolled views to show the whole screen, without the scrollbar
 - **Stop hotkey**: the hotkey that stops recording (`stop_hotkey`). Empty means the start hotkey.
 - **Recording folder**: where the recorder saves recordings (`watch_dir`). Empty means it is read
   from the NVIDIA App settings (see [Recording folder](/recslot/settings/recording-folder/)).
-- **Pre-check (s)**: how many seconds before the start the countdown is shown (`lead`). Empty
+- **Countdown (s)**: how many seconds before the start the countdown is shown (`lead`). Empty
   means 10.
 - **Margin**: send the start hotkey this much earlier and the stop hotkey this much later
   (`margin`), such as `1s` or `1.5`. Empty means 0.
