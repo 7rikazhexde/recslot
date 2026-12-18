@@ -30,6 +30,7 @@ waiting = "Until start"
 recording = "Until stop"
 stopping = "Stopping"
 times = "Start {start} → stop {stop}"
+last = "{time} {result}"
 
 [gui.outcome]
 completed = "Recording finished"
@@ -97,7 +98,9 @@ yes = "Yes"
 no = "No"
 
 [gui.log]
-title = "Log"
+show = "Show log"
+hide = "Hide log"
+source_tooltip = "Which lines to show, recording or processing (warnings and errors are always shown)"
 copy = "Copy all"
 copy_tooltip = "Copy the whole log to the clipboard"
 clear = "Clear"
@@ -122,6 +125,29 @@ cancelled = "Cancelled {count} crop/resize job(s)"
 warn = "Warnings and errors"
 info = "Normal"
 debug = "Detailed (with GUI actions)"
+
+[gui.queue]
+title = "Processing"
+title_active = "Processing ({running} running, {waiting} waiting)"
+empty = "No videos are being processed"
+waiting = "waiting"
+running = "processing"
+progress = "{percent} %, about {left} left"
+done = "done ({time})"
+failed = "failed"
+cancelled = "cancelled"
+open_folder = "Open the folder"
+clear = "Clear finished"
+clear_tooltip = "Remove the finished videos from this list (no file is deleted)"
+
+[gui.notice]
+dismiss = "Close this warning (it stays in the log)"
+more = "{text} ({count} more in the log)"
+
+[gui.log_source]
+all = "Recording and processing"
+recording = "Recording only"
+processing = "Processing only"
 
 [gui.event]
 start = "Start"

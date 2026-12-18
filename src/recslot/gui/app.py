@@ -6,6 +6,7 @@ import queue
 import re
 import subprocess
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -24,9 +25,12 @@ from recslot.config import (
 from recslot.crop import AUTO_CROP, preset_label
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
+from recslot.gui.queue_view import QueueView
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
+    DEFAULT_LOG_SOURCE,
     LOG_LEVELS,
+    LOG_SOURCES,
     ConfirmRequest,
     FormError,
     FormValues,
@@ -40,8 +44,10 @@ from recslot.gui.session import (
     describe_config,
     describe_watch_dir,
     line_level,
+    line_source,
     reveal_command,
     shows,
+    shows_source,
     split_link,
 )
 from recslot.gui.versions import as_text, ffmpeg_version, tool_versions
@@ -80,6 +86,7 @@ from recslot.settings import save as save_settings
 from recslot.state import Status
 
 TICK_SECONDS = 0.25
+NOTICE_SECONDS = 8.0
 # A line that already starts with the run log's "[YYYY-MM-DD HH:MM:SS] ".
 _STAMPED = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] ")
 ICON = Path(__file__).parent / "assets" / "recslot.ico"
@@ -102,9 +109,9 @@ STATUS_KEYS = {
 }
 # Room on the right of a scrolling dialog, so that its scrollbar does not cover the fields.
 SCROLLBAR_GUTTER = 16
-# Below this page width some buttons lose their labels (see _fit_to_width): the
-# labelled log buttons need about 400 px of the right-hand column, which gets 10/21
-# of the width.
+# Below this page width some buttons lose their labels (see _fit_to_width): the log's
+# toggle and labelled buttons need about 400 px of the right-hand column, which gets
+# 10/21 of the width.
 BUTTON_LABELS_MIN_WIDTH = 900
 
 OUTCOME_KEYS = {
@@ -149,6 +156,7 @@ class RecslotApp:
         self.finished: queue.Queue[tuple[Outcome | None, str | None]] = queue.Queue()
         self.open_request: ConfirmRequest | None = None
         self.closing = False
+        self.last_result = ""  # how the last run ended; the log may be closed
 
         self.session = RunSession(
             config,
@@ -447,8 +455,13 @@ class RecslotApp:
         # without line breaks, while one Text keeps the "\n" between lines.
         self.log_text = ft.Text(spans=[], size=12, font_family="Consolas")
         self.log_view = ft.ListView([self.log_text], auto_scroll=True, expand=True)
-        self.log_entries: list[tuple[str, str]] = []  # (level, line)
+        self.log_entries: list[tuple[str, str, str]] = []  # (level, source, line)
         self.log_level = DEFAULT_LOG_LEVEL
+        self.log_source = DEFAULT_LOG_SOURCE
+        self.log_open = False
+        self.log_toggle = ft.TextButton(
+            t("gui.log.show"), icon=ft.Icons.CHEVRON_RIGHT, on_click=self._toggle_log
+        )
         self.log_level_select = ft.Dropdown(
             value=DEFAULT_LOG_LEVEL,
             options=[
@@ -456,9 +469,20 @@ class RecslotApp:
             ],
             tooltip=t("gui.log.filter_tooltip"),
             dense=True,
-            width=190,
+            expand=True,
             text_size=12,
             on_select=self._on_log_level,
+        )
+        self.log_source_select = ft.Dropdown(
+            value=DEFAULT_LOG_SOURCE,
+            options=[
+                ft.DropdownOption(key=key, text=t(f"gui.log_source.{key}")) for key in LOG_SOURCES
+            ],
+            tooltip=t("gui.log.source_tooltip"),
+            dense=True,
+            expand=True,
+            text_size=12,
+            on_select=self._on_log_source,
         )
         # A narrow window has no room for the button labels: the icon buttons take over
         # (see _fit_to_width), so that "Clear" does not end up off the right edge.
@@ -487,32 +511,69 @@ class RecslotApp:
             visible=False,
         )
         self.clipboard = ft.Clipboard()
-        log_box = ft.Container(
+        self.log_buttons = ft.Row(
+            [self.copy_button, self.clear_button, self.copy_icon_button, self.clear_icon_button],
+            spacing=4,
+            visible=False,
+        )
+        self.log_filters = ft.Row(
+            [self.log_level_select, self.log_source_select], spacing=8, visible=False
+        )
+        # A closed log must not hide a warning, such as a stop key that was not sent.
+        self.notice_icon = ft.Icon(ft.Icons.WARNING_AMBER, size=18)
+        self.notice_text = ft.Text(
+            "",
+            size=12,
+            max_lines=3,
+            overflow=ft.TextOverflow.ELLIPSIS,
+            expand=True,
+        )
+        self.notice_count = 0  # warnings since the log was last open
+        self.notice_until: float | None = None  # when a message goes away by itself
+        self.notice = ft.Container(
+            content=ft.Row(
+                [
+                    self.notice_icon,
+                    self.notice_text,
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        icon_size=16,
+                        tooltip=t("gui.notice.dismiss"),
+                        on_click=self._dismiss_notice,
+                    ),
+                ],
+                spacing=8,
+            ),
+            border_radius=12,
+            padding=ft.Padding.only(left=12, right=4, top=4, bottom=4),
+            visible=False,
+        )
+        self.queue_view = QueueView(
+            on_open=lambda output: self._reveal(hide_home(str(output))),
+            on_clear=self._clear_finished,
+        )
+        self.log_box = ft.Container(
             # The selection area lets a drag select across several lines.
             content=ft.SelectionArea(content=self.log_view),
             bgcolor=ft.Colors.SURFACE_CONTAINER,
             border_radius=12,
             padding=10,
-            expand=True,
+            expand=3,
+            visible=False,
         )
         side = ft.Column(
             [
                 status_panel,
                 ft.Row([self.start_button, self.stop_button], spacing=8),
                 self.error,
+                self.notice,
+                self.queue_view.control,
                 ft.Row(
-                    [
-                        ft.Text(t("gui.log.title"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                        self.log_level_select,
-                        ft.Container(expand=True),
-                        self.copy_button,
-                        self.clear_button,
-                        self.copy_icon_button,
-                        self.clear_icon_button,
-                    ],
+                    [self.log_toggle, ft.Container(expand=True), self.log_buttons],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                log_box,
+                self.log_filters,
+                self.log_box,
             ],
             spacing=12,
             expand=True,
@@ -556,6 +617,7 @@ class RecslotApp:
         page.add(header, body)
         page.on_resize = self._on_resize
         self._fit_to_width(page.width or page.window.width)
+        self.queue_view.show([], self.log_open)
         self.field_values: dict[int, str] = {}
         self._track_fields(
             self.start_time,
@@ -963,9 +1025,9 @@ class RecslotApp:
             self.page.pop_dialog()
             if env_message:
                 self._log(env_message)
-            self._log(t("gui.log.settings_saved", path=self.config_path))
+            self._announce(t("gui.log.settings_saved", path=self.config_path))
             if (config.language or "") != (self.config.language or ""):
-                self._log(t("gui.log.language_restart"))
+                self._announce(t("gui.log.language_restart"))
             self._apply_config(config)
             self._log_config("settings saved")
             self.page.update()
@@ -1109,7 +1171,7 @@ class RecslotApp:
         except NotifyError as exc:
             self._log(t("gui.log.test_failed", error=exc), "warn")
         else:
-            self._log(t("gui.log.test_sent", url=self.notify_settings.masked_url))
+            self._announce(t("gui.log.test_sent", url=self.notify_settings.masked_url))
         self.page.update()
 
     async def _pick_output(self, e: ft.Event[ft.IconButton]) -> None:
@@ -1154,7 +1216,7 @@ class RecslotApp:
         ).open()
 
     def _on_preset_saved(self, config: Config, name: str) -> None:
-        self._log(t("gui.log.preset_saved", name=name, path=self.config_path))
+        self._announce(t("gui.log.preset_saved", name=name, path=self.config_path))
         self._apply_config(config)
         self.crop_preset.value = name
         self.crop.value = True
@@ -1189,6 +1251,7 @@ class RecslotApp:
         except FormError as exc:
             self._show_error(str(exc))
             return
+        self.last_result = ""
         self._set_running(True)
 
     def _on_process(self, e: ft.Event[ft.Button]) -> None:
@@ -1212,14 +1275,15 @@ class RecslotApp:
         except FormError as exc:
             self._show_error(str(exc))
             return
-        self._log(t("gui.log.videos_queued", count=count))
+        self._log(t("gui.log.videos_queued", count=count), source="processing")
+        self._show_queue()
         self.page.update()
 
     def _on_cancel_crops(self, e: ft.Event[ft.OutlinedButton]) -> None:
         self._event("button: cancel processing")
         count = self.session.crop_queue.cancel_all()
         self.cancel_crops_button.disabled = True
-        self._log(t("gui.log.cancelled", count=count))
+        self._log(t("gui.log.cancelled", count=count), source="processing")
         self.page.update()
 
     def _on_stop(self, e: ft.Event[ft.OutlinedButton]) -> None:
@@ -1239,19 +1303,94 @@ class RecslotApp:
         self.error.visible = bool(message)
         self.page.update()
 
-    def _log(self, line: str, level: str | None = None) -> None:
+    def _log(
+        self, line: str, level: str | None = None, source: str = "app", *, notice: bool = True
+    ) -> None:
         """Add a line; ``level`` defaults to what the line itself says (warn or info).
 
         Every line is kept, so changing the filter later shows the hidden ones too.
+        While the log is closed a warning is also shown above it, unless ``notice`` is
+        False because the window already shows it.
         """
         line = hide_home(line)
         if not _STAMPED.match(line):
             # GUI and VIDEO lines get the run log's time stamp, so all lines look alike.
             line = f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {line}"
         level = level or line_level(line)
-        self.log_entries.append((level, line))
-        if shows(level, self.log_level):
+        self.log_entries.append((level, source, line))
+        if self._in_log(level, source):
             self._append_spans(line)
+        if level == "warn" and notice and not self.log_open:
+            self._show_notice(line)
+
+    def _in_log(self, level: str, source: str) -> bool:
+        return shows(level, self.log_level) and shows_source(level, source, self.log_source)
+
+    def _show_notice(self, line: str) -> None:
+        self.notice_count += 1
+        text = _STAMPED.sub("", line)
+        self.notice_text.value = (
+            t("gui.notice.more", text=text, count=self.notice_count - 1)
+            if self.notice_count > 1
+            else text
+        )
+        self.notice_until = None
+        self._style_notice(
+            line, ft.Icons.WARNING_AMBER, ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
+        )
+
+    def _announce(self, message: str) -> None:
+        """Log the answer to something the user did, and show it if the log is closed."""
+        self._log(message)
+        if self.log_open or self.notice_count:  # a warning is not replaced
+            return
+        self.notice_text.value = message
+        self.notice_until = time.monotonic() + NOTICE_SECONDS
+        self._style_notice(
+            message,
+            ft.Icons.INFO_OUTLINE,
+            ft.Colors.SECONDARY_CONTAINER,
+            ft.Colors.ON_SECONDARY_CONTAINER,
+        )
+
+    def _style_notice(
+        self, tooltip: str, icon: ft.IconData, background: ft.Colors, foreground: ft.Colors
+    ) -> None:
+        self.notice_icon.icon = icon
+        self.notice_icon.color = self.notice_text.color = foreground
+        self.notice_text.tooltip = tooltip
+        self.notice.bgcolor = background
+        self.notice.visible = True
+
+    def _hide_notice(self) -> None:
+        self.notice_count = 0
+        self.notice_until = None
+        self.notice.visible = False
+
+    def _dismiss_notice(self, e: ft.Event[ft.IconButton]) -> None:
+        self._hide_notice()
+        self.page.update()
+
+    def _toggle_log(self, e: ft.Event[ft.TextButton] | None = None) -> None:
+        self.log_open = not self.log_open
+        self._event(f"log: {'shown' if self.log_open else 'hidden'}")
+        self.log_toggle.content = t("gui.log.hide" if self.log_open else "gui.log.show")
+        self.log_toggle.icon = ft.Icons.EXPAND_MORE if self.log_open else ft.Icons.CHEVRON_RIGHT
+        for control in (self.log_buttons, self.log_filters, self.log_box):
+            control.visible = self.log_open
+        if self.log_open:
+            self._hide_notice()
+        self._show_queue()
+        self.page.update()
+
+    def _show_queue(self) -> None:
+        self.queue_view.show(self.session.crop_queue.snapshot(), self.log_open)
+
+    def _clear_finished(self) -> None:
+        self._event("button: clear finished videos")
+        self.session.crop_queue.forget_finished()
+        self._show_queue()
+        self.page.update()
 
     def _append_spans(self, line: str) -> None:
         """Add a line as spans; an output path becomes a link that shows it in Explorer."""
@@ -1313,10 +1452,15 @@ class RecslotApp:
             self._stamped("CONFIG", line, "info")
 
     def _visible_log(self) -> list[str]:
-        return [line for level, line in self.log_entries if shows(level, self.log_level)]
+        return [line for level, source, line in self.log_entries if self._in_log(level, source)]
 
     def _on_log_level(self, e: ft.Event[ft.Dropdown]) -> None:
         self.log_level = self.log_level_select.value or DEFAULT_LOG_LEVEL
+        self._show_log()
+        self.page.update()
+
+    def _on_log_source(self, e: ft.Event[ft.Dropdown]) -> None:
+        self.log_source = self.log_source_select.value or DEFAULT_LOG_SOURCE
         self._show_log()
         self.page.update()
 
@@ -1366,7 +1510,8 @@ class RecslotApp:
 
     def _drain(self) -> None:
         while not self.lines.empty():
-            self._log(self.lines.get_nowait())
+            line = self.lines.get_nowait()
+            self._log(line, source=line_source(line))
         while not self.ask_queue.empty():
             self._show_confirm(self.ask_queue.get_nowait())
         while not self.dismiss_queue.empty():
@@ -1377,13 +1522,19 @@ class RecslotApp:
             outcome, error = self.finished.get_nowait()
             if error:
                 self._show_error(error)
-                self._log(t("gui.log.error", error=error), "warn")
+                self._log(t("gui.log.error", error=error), "warn", "recording", notice=False)
             elif outcome is not None:
                 label = t(OUTCOME_KEYS[outcome]) if outcome in OUTCOME_KEYS else outcome.name
-                self._log(f"— {label}")
+                self._log(f"— {label}", source="recording")
+                self.last_result = t(
+                    "gui.status.last", time=f"{datetime.now():%H:%M:%S}", result=label
+                )
             self._set_running(False)
+        if self.notice_until is not None and time.monotonic() >= self.notice_until:
+            self._hide_notice()
         self._show_progress(self.session.progress())
         self.cancel_crops_button.disabled = not self.session.crop_queue.pending
+        self._show_queue()
         self.page.update()
 
     def _show_progress(self, progress: Progress) -> None:
@@ -1392,7 +1543,7 @@ class RecslotApp:
             self.status_icon.icon = ft.Icons.SCHEDULE
             self.status_icon.color = ft.Colors.ON_SURFACE_VARIANT
             self.countdown.value = "--:--:--"
-            self.times.value = ""
+            self.times.value = self.last_result
             return
         key, icon = STATUS_KEYS[progress.status]
         self.status_label.value = t(key)
@@ -1437,7 +1588,7 @@ class RecslotApp:
         if self.session.running:
             # Unlike closing a terminal, closing the window stops cleanly:
             # a recording in progress gets its stop hotkey.
-            self._log(t("gui.log.closing_stop"))
+            self._announce(t("gui.log.closing_stop"))
             self.page.update()
             self.session.stop()
             await asyncio.to_thread(self.session.wait, CLOSE_WAIT_SECONDS)
@@ -1462,7 +1613,7 @@ class RecslotApp:
 
         async def close_after(e: ft.Event[ft.Button]) -> None:
             self.page.pop_dialog()
-            self._log(t("gui.log.close_after"))
+            self._announce(t("gui.log.close_after"))
             self.page.update()
             await asyncio.to_thread(crops.wait)
             await self.page.window.destroy()

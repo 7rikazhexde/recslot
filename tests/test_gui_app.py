@@ -15,8 +15,17 @@ pytest.importorskip("flet")
 import flet as ft
 
 from recslot.config import Config, parse_config
-from recslot.crop import Cropper, CropQueue, CropRect, Printer
+from recslot.crop import (
+    CropJob,
+    Cropper,
+    CropQueue,
+    CropRect,
+    JobState,
+    JobStatus,
+    Printer,
+)
 from recslot.gui.app import BUTTON_LABELS_MIN_WIDTH, RecslotApp
+from recslot.gui.queue_view import state_text
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.i18n import t
 from recslot.runner import Outcome
@@ -24,7 +33,7 @@ from recslot.state import Status
 
 CONFIG = parse_config(
     {"crop": {"presets": {"player": "640:360:100:50"}}, "resize": {"width": 640}},
-    Path("config.toml"),
+    "config.toml",
 )
 
 
@@ -122,8 +131,6 @@ class Ffmpeg:
         return cropper
 
     def submit(self, folder: Path, name: str, log: Printer = lambda line: None) -> None:
-        from recslot.crop import CropJob
-
         job = CropJob(folder / name, folder / f"out_{name}", CropRect(640, 360, 0, 0))
         self.queue.submit(job, log, lambda result: None)
 
@@ -383,6 +390,147 @@ class TestLog:
         link = next(span for span in app.app.log_text.spans or [] if span.on_click)
         link.on_click(None)  # type: ignore[misc, call-arg, operator]
         assert commands == [f'explorer /select,"{video}"']
+
+
+class TestClosedLog:
+    def test_the_log_starts_closed_and_opens(self, app: App) -> None:
+        gui = app.app
+        assert not gui.log_box.visible and not gui.log_filters.visible
+        app.press(gui.log_toggle)
+        assert gui.log_box.visible and gui.log_filters.visible and gui.log_buttons.visible
+        assert gui.log_toggle.content == t("gui.log.hide")
+        app.press(gui.log_toggle)
+        assert not gui.log_box.visible
+
+    def test_lines_are_kept_while_it_is_closed(self, app: App) -> None:
+        app.app.lines.put("START hotkey sent (alt+f9)")
+        app.app._drain()
+        app.press(app.app.log_toggle)
+        assert "START hotkey sent" in app.shown_log
+
+    def test_a_warning_is_shown_outside_it(self, app: App) -> None:
+        gui = app.app
+        gui.lines.put("[2026-12-19 21:00:00] START hotkey sent (alt+f9)")
+        gui._drain()
+        assert not gui.notice.visible
+        gui.lines.put("[2026-12-19 21:30:00] WARN stop hotkey not sent")
+        gui._drain()
+        assert gui.notice.visible and gui.notice_text.value == "WARN stop hotkey not sent"
+        gui.lines.put("[2026-12-19 21:30:01] WARN second")
+        gui._drain()
+        assert gui.notice_text.value == t("gui.notice.more", text="WARN second", count=1)
+
+        app.press(gui.log_toggle)  # reading the log settles it
+        assert not gui.notice.visible
+        gui.lines.put("WARN third")
+        gui._drain()
+        assert not gui.notice.visible
+
+    def test_a_message_goes_away_but_does_not_replace_a_warning(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        now = 100.0
+        monkeypatch.setattr("recslot.gui.app.time.monotonic", lambda: now)
+        gui = app.app
+        gui._announce("saved")
+        gui._drain()
+        assert gui.notice.visible and gui.notice_text.value == "saved"
+        now += 60
+        gui._drain()
+        assert not gui.notice.visible
+
+        gui._log("WARN something")
+        gui._announce("saved")
+        now += 60
+        gui._drain()
+        assert gui.notice.visible and gui.notice_text.value == "WARN something"
+
+    def test_the_result_of_a_run_is_shown_until_the_next_one(self, app: App) -> None:
+        app.press(app.app.start_button)
+        app.session.running = False
+        app.app.finished.put((Outcome.COMPLETED, None))
+        app.app._drain()
+        assert t("gui.outcome.completed") in (app.app.times.value or "")
+        app.press(app.app.start_button)
+        app.session.running = False
+        app.app._drain()
+        assert app.app.times.value == ""
+
+    def test_an_error_shown_by_the_form_is_not_repeated(self, app: App) -> None:
+        app.app.finished.put((None, "SendInput failed"))
+        app.app._drain()
+        assert app.app.error.visible and not app.app.notice.visible
+
+    def test_recording_and_processing_can_be_separated(self, app: App) -> None:
+        gui = app.app
+        gui._clear_log()
+        for line in ("START hotkey sent", "VIDEO done: a", "CROP done: b", "WARN crop failed"):
+            gui.lines.put(line)
+        gui._drain()
+
+        def shown(source: str) -> list[str]:
+            gui.log_source_select.value = source
+            gui._on_log_source(None)  # type: ignore[arg-type]
+            return [line.split("] ", 1)[1].split(" ")[0] for line in gui._visible_log()]
+
+        assert shown("recording") == ["START", "WARN"]
+        assert shown("processing") == ["VIDEO", "CROP", "WARN"]
+        assert shown("all") == ["START", "VIDEO", "CROP", "WARN"]
+
+
+class TestProcessingList:
+    def names(self, app: App) -> list[str]:
+        view = app.app.queue_view
+        return [row.control.controls[0].controls[1].value for row in view._rows.values()]  # type: ignore[attr-defined]
+
+    def test_it_says_that_nothing_is_processed(self, app: App) -> None:
+        app.app._drain()
+        view = app.app.queue_view
+        assert view.empty.visible and not view.list.visible and not view.clear_button.visible
+
+    def test_it_follows_the_queue(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        view = app.app.queue_view
+        for name in ("a.mp4", "b.mp4", "c.mp4"):
+            ffmpeg.submit(tmp_path, name)
+        assert ffmpeg.started.wait(5)
+        app.app._drain()
+        assert view.title.value == t("gui.queue.title_active", running=1, waiting=2)
+        assert self.names(app) == ["a.mp4", "b.mp4", "c.mp4"]
+        first, second, _ = view._rows.values()
+        assert first.bar.visible and first.bar.value is None  # no length known: a moving bar
+        assert second.state.value == t("gui.queue.waiting") and not second.bar.visible
+
+        ffmpeg.release.set()
+        assert ffmpeg.queue.wait(5)
+        app.app._drain()
+        assert view.title.value == t("gui.queue.title")
+        assert self.names(app) == ["c.mp4", "b.mp4", "a.mp4"]  # the latest first
+        assert all(row.folder.visible for row in view._rows.values())
+
+        app.press(view.clear_button)
+        assert view.empty.visible and self.names(app) == []
+
+    def test_a_failed_video_shows_why(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        ffmpeg.code = 1
+        ffmpeg.release.set()
+        ffmpeg.submit(tmp_path, "a.mp4")
+        assert ffmpeg.queue.wait(5)
+        app.app._drain()
+        (row,) = app.app.queue_view._rows.values()
+        assert row.state.value == t("gui.queue.failed")
+        assert row.error.visible and row.error.value == "ffmpeg failed"
+        assert not row.folder.visible
+
+    def test_the_percentage_and_the_time_left(self, tmp_path: Path) -> None:
+        job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))
+        status = JobStatus(1, job, JobState.RUNNING, 52, 190.0)
+        assert state_text(status) == t("gui.queue.progress", percent=52, left="3:10")
+
+    def test_an_open_log_gets_the_room_of_an_empty_list(self, app: App) -> None:
+        view = app.app.queue_view
+        assert view.control.expand
+        app.press(app.app.log_toggle)
+        assert not view.control.expand
 
 
 class TestWindow:

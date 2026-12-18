@@ -221,6 +221,18 @@ _WARN_LINE = re.compile(
 )
 
 
+# Which part of recslot a log line is about; "app" lines (settings, GUI operations)
+# belong to neither of the other two.
+LOG_SOURCES = ("all", "recording", "processing")
+DEFAULT_LOG_SOURCE = "all"
+_PROCESSING_LINE = re.compile(r"^(?:\[[^\]]*\] )?(?:CROP|VIDEO)\b")
+
+
+def line_source(line: str) -> str:
+    """ "processing" for a line about crop or resize, "recording" for the run's other lines."""
+    return "processing" if _PROCESSING_LINE.match(line) else "recording"
+
+
 def line_level(line: str) -> str:
     """The level of a run/queue log line: "warn" for warnings and errors, else "info"."""
     return "warn" if _WARN_LINE.match(line) else "info"
@@ -263,6 +275,14 @@ def reveal_command(shown_path: str) -> str | None:
 def shows(level: str, filter_level: str) -> bool:
     """Whether a line of ``level`` is shown when the log filter is ``filter_level``."""
     return LOG_LEVELS.index(level) <= LOG_LEVELS.index(filter_level)
+
+
+def shows_source(level: str, source: str, filter_source: str) -> bool:
+    """Whether a line about ``source`` is shown when the log is limited to ``filter_source``.
+
+    Warnings are always shown: a failed crop is logged as a plain WARN by the run.
+    """
+    return filter_source in ("all", source) or level == "warn"
 
 
 def describe_config(config: Config, path: Path, notify: str) -> list[str]:

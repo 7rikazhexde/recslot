@@ -82,7 +82,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --frozen
+        # The gui extra: without Flet the tests of the window would be skipped.
+        run: uv sync --frozen --extra gui
 
       - name: Run tests
         run: uv run pytest -q
