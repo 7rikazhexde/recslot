@@ -28,6 +28,14 @@ window opens it follows the Windows setting again.
 
 ![The recslot window in dark mode.](../../../assets/screenshots/gui-dark-en.png)
 
+## Version and app information
+
+The information button at the top right, left of the settings button, opens **About recslot**. It
+shows the version of recslot and its license, and links to the documentation, the releases and the
+GitHub repository.
+
+![The About recslot screen with the version and the links.](../../../assets/screenshots/about-en.png)
+
 ## Example: from the reservation to the processed video
 
 In this video, NVIDIA App really records a screen where VLC plays a sample video.

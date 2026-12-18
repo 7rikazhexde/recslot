@@ -163,6 +163,15 @@ delete = "Delete"
 add_preset = "Add preset"
 unreadable = "Cannot save because the current settings file cannot be read: {error}"
 
+[gui.about]
+title = "About recslot"
+version = "Version {version}"
+description = "Schedules NVIDIA App recordings, then crops and resizes them."
+license = "License: {name}"
+docs = "Documentation"
+releases = "Releases"
+close = "Close"
+
 [gui.test]
 title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import flet as ft
 
-from recslot import capture
+from recslot import __version__, capture
 from recslot.config import (
     DEFAULT_HOTKEY,
     DEFAULT_LEAD,
@@ -50,6 +50,7 @@ from recslot.i18n import (
     LANGUAGES,
     LanguageError,
     choose_language,
+    current_language,
     set_language,
     system_language,
     t,
@@ -82,6 +83,11 @@ TICK_SECONDS = 0.25
 _STAMPED = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] ")
 ICON = Path(__file__).parent / "assets" / "recslot.ico"
 CLOSE_WAIT_SECONDS = 15.0
+REPOSITORY_URL = "https://github.com/7rikazhexde/recslot"
+DOCS_URLS = {
+    "en": "https://7rikazhexde.github.io/recslot/",
+    "ja": "https://7rikazhexde.github.io/recslot/ja/",
+}
 # Message keys (recslot/locales/*.toml); looked up when used, after the language is set.
 SOURCE_KEYS = {
     "NVIDIA App gallery location": "gui.source.nvidia",
@@ -518,6 +524,9 @@ class RecslotApp:
                 ft.Text(t("gui.subtitle"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Container(expand=True),
                 ft.IconButton(
+                    ft.Icons.INFO_OUTLINE, tooltip=t("gui.about.title"), on_click=self._open_about
+                ),
+                ft.IconButton(
                     ft.Icons.SETTINGS, tooltip=t("gui.settings.title"), on_click=self._open_settings
                 ),
                 ft.IconButton(
@@ -687,6 +696,62 @@ class RecslotApp:
         )
 
     # --------------------------------------------------------------- settings
+
+    def _open_about(self, e: ft.Event[ft.IconButton]) -> None:
+        def close(e: ft.Event[ft.TextButton]) -> None:
+            self.page.pop_dialog()
+
+        links = [
+            (t("gui.about.docs"), ft.Icons.MENU_BOOK, DOCS_URLS[current_language()]),
+            (t("gui.about.releases"), ft.Icons.NEW_RELEASES_OUTLINED, f"{REPOSITORY_URL}/releases"),
+            ("GitHub", ft.Icons.CODE, REPOSITORY_URL),
+        ]
+        self.page.show_dialog(
+            ft.AlertDialog(
+                title=ft.Text(t("gui.about.title")),
+                content=ft.Container(
+                    width=460,
+                    content=ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Image(
+                                        src=str(ICON.with_suffix(".png")), width=56, height=56
+                                    ),
+                                    ft.Column(
+                                        [
+                                            ft.Text("recslot", size=20, weight=ft.FontWeight.W_500),
+                                            ft.Text(
+                                                t("gui.about.version", version=__version__),
+                                                selectable=True,
+                                            ),
+                                        ],
+                                        spacing=0,
+                                    ),
+                                ],
+                                spacing=16,
+                            ),
+                            ft.Text(t("gui.about.description")),
+                            ft.Text(
+                                t("gui.about.license", name="MIT"),
+                                size=13,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                            ft.Row(
+                                [
+                                    ft.TextButton(label, icon=icon, url=url, tooltip=url)
+                                    for label, icon, url in links
+                                ],
+                                spacing=4,
+                            ),
+                        ],
+                        spacing=16,
+                        tight=True,
+                    ),
+                ),
+                actions=[ft.TextButton(t("gui.about.close"), on_click=close)],
+            )
+        )
 
     def _open_settings(self, e: ft.Event[ft.IconButton]) -> None:
         self._event("button: settings")

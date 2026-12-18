@@ -27,6 +27,13 @@ GUI は任意の機能で、`gui` のオプション依存（[Flet](https://flet
 
 ![ダークモードの recslot のウィンドウ。](../../../../assets/screenshots/gui-dark-ja.png)
 
+## バージョンとアプリの情報
+
+右上の設定ボタンの左にある情報ボタンを押すと、「recslot について」の画面を開きます。
+recslot のバージョンとライセンスを表示し、ドキュメント、リリース、GitHub のリポジトリへのリンクを置いています。
+
+![「recslot について」の画面。バージョンとリンクがある。](../../../../assets/screenshots/about-ja.png)
+
 ## 予約から処理の完了までの例
 
 次の動画では、VLC でサンプル動画を再生している画面を、NVIDIA App で実際に録画しています。

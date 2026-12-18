@@ -162,6 +162,15 @@ delete = "削除"
 add_preset = "プリセットを追加"
 unreadable = "今の設定ファイルを読めないため、保存できません: {error}"
 
+[gui.about]
+title = "recslot について"
+version = "バージョン {version}"
+description = "NVIDIA App の録画を予約し、録画のあとに crop処理と resize処理をするツールです。"
+license = "ライセンス：{name}"
+docs = "ドキュメント"
+releases = "リリース"
+close = "閉じる"
+
 [gui.test]
 title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"
