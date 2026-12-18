@@ -15,6 +15,7 @@ from recslot.crop import (
     CropRect,
     CropResult,
     JobControl,
+    JobState,
     JobStopped,
     VideoInfo,
     _duration,
@@ -305,3 +306,98 @@ def test_background_runner_is_ended_by_cancel(fake_ffmpeg: list[str]) -> None:
         timer.cancel()
     assert code != 0
     assert control.stopped and control.cancelled
+
+
+# ------------------------------------------------------------------ snapshot
+
+
+def test_the_position_is_kept_between_progress_lines() -> None:
+    control = JobControl(lambda line: None, Clock(), interval=3600)
+    control.begin("gpu", 200.0)
+    assert control.position == (None, None)
+    control.progress(50, 10.0)
+    assert control.position == (25, 15.0)
+    control.begin("legacy", 200.0)  # the second method starts over
+    assert control.position == (None, None)
+
+
+def test_the_position_of_a_video_of_unknown_length() -> None:
+    control = JobControl(lambda line: None, Clock())
+    control.begin("gpu", None)
+    control.progress(50, 10.0)
+    assert control.position == (None, None)
+
+
+def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
+    started, release = threading.Event(), threading.Event()
+    codes = {"good.mp4": 0, "bad.mp4": 1}
+
+    def cropper(echo: crop.Printer) -> Cropper:
+        made = Cropper(ffmpeg="ffmpeg", prober=lambda path: None, echo=echo, show_commands=False)
+
+        def run(command: Sequence[str]) -> int:
+            assert made.control is not None
+            made.control.begin("gpu", 100.0)
+            made.control.progress(40, 2.0)
+            started.set()
+            assert release.wait(5)
+            return next(code for name, code in codes.items() if any(name in c for c in command))
+
+        made.runner = run
+        return made
+
+    jobs = CropQueue(cropper)
+    assert jobs.snapshot() == []
+    for name in codes:
+        jobs.submit(
+            CropJob(tmp_path / name, tmp_path / f"out_{name}", RECT),
+            lambda line: None,
+            lambda result: None,
+        )
+    assert started.wait(5)
+    running, waiting = jobs.snapshot()
+    assert (running.state, running.percent, running.seconds_left) == (JobState.RUNNING, 40, 30.0)
+    assert (waiting.state, waiting.percent) == (JobState.WAITING, None)
+
+    jobs.forget_finished()  # nothing has ended yet
+    assert len(jobs.snapshot()) == 2
+
+    release.set()
+    assert jobs.wait(5)
+    good, bad = jobs.snapshot()
+    assert (good.state, good.percent) == (JobState.DONE, None)
+    assert bad.state is JobState.FAILED
+    assert bad.result is not None and bad.result.error == "ffmpeg failed"
+
+    jobs.forget_finished()
+    assert jobs.snapshot() == []
+
+
+def test_snapshot_of_cancelled_jobs(tmp_path: Path) -> None:
+    started = threading.Event()
+
+    def cropper(echo: crop.Printer) -> Cropper:
+        made = Cropper(ffmpeg="ffmpeg", prober=lambda path: None, echo=echo, show_commands=False)
+
+        def run(command: Sequence[str]) -> int:
+            started.set()
+            while made.control is not None and not made.control.cancelled:
+                threading.Event().wait(0.01)
+            assert made.control is not None
+            made.control.finish(1, False)
+            return 1
+
+        made.runner = run
+        return made
+
+    jobs = CropQueue(cropper)
+    for name in ("a.mp4", "b.mp4"):
+        jobs.submit(
+            CropJob(tmp_path / name, tmp_path / f"out_{name}", RECT),
+            lambda line: None,
+            lambda result: None,
+        )
+    assert started.wait(5)
+    assert jobs.cancel_all() == 2
+    assert jobs.wait(5)
+    assert [status.state for status in jobs.snapshot()] == [JobState.CANCELLED] * 2

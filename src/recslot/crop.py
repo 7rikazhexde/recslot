@@ -19,6 +19,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from enum import Enum
 from pathlib import Path
 
 from recslot.home import show
@@ -414,6 +415,8 @@ class JobControl:
         self._started = 0.0
         self._last_report = 0.0
         self._warned_slow = False
+        # The latest position, for the GUI: replaced as a whole, so reading needs no lock.
+        self.position: tuple[int | None, float | None] = (None, None)
 
     def begin(self, label: str, duration: float | None) -> None:
         """Called before each ffmpeg run of the job (the GPU one, then maybe legacy)."""
@@ -421,6 +424,7 @@ class JobControl:
         self._duration = duration
         self._started = self._last_report = self._clock()
         self._warned_slow = False
+        self.position = (None, None)
         self.stopped = False
 
     def attach(self, process: "subprocess.Popen[str]") -> None:
@@ -445,6 +449,7 @@ class JobControl:
     def progress(self, done: float, speed: float | None) -> None:
         """``done`` seconds of the video are written, at ``speed`` times real time."""
         now = self._clock()
+        self.position = (self._percent(done), self._seconds_left(done, speed))
         if (
             not self._warned_slow
             and speed is not None
@@ -459,7 +464,7 @@ class JobControl:
             return
         self._last_report = now
         if self._duration:
-            percent = min(100, int(done * 100 / self._duration))
+            percent = self._percent(done)
             position = f"{format_duration(done)} / {format_duration(self._duration)} ({percent} %"
         else:
             position = f"{format_duration(done)} ("
@@ -467,10 +472,17 @@ class JobControl:
         sep = ", " if self._duration else ""
         self._echo(f"[{self._label}] progress {position}{sep}{rate}{self._left(done, speed)})")
 
-    def _left(self, done: float, speed: float | None) -> str:
+    def _percent(self, done: float) -> int | None:
+        return min(100, int(done * 100 / self._duration)) if self._duration else None
+
+    def _seconds_left(self, done: float, speed: float | None) -> float | None:
         if not self._duration or not speed:
-            return ""
-        return f", about {format_duration((self._duration - done) / speed)} left"
+            return None
+        return max(0.0, (self._duration - done) / speed)
+
+    def _left(self, done: float, speed: float | None) -> str:
+        seconds = self._seconds_left(done, speed)
+        return "" if seconds is None else f", about {format_duration(seconds)} left"
 
 
 def _kill(process: "subprocess.Popen[str]") -> None:
@@ -758,6 +770,31 @@ class CropResult:
 ResultHandler = Callable[[CropResult], None]
 
 
+class JobState(Enum):
+    WAITING = "waiting"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+    @property
+    def finished(self) -> bool:
+        return self not in (JobState.WAITING, JobState.RUNNING)
+
+
+@dataclass(frozen=True)
+class JobStatus:
+    """One job of a CropQueue at one moment."""
+
+    number: int  # unique in the queue, in the order the jobs were submitted
+    job: CropJob
+    state: JobState
+    # None while unknown: waiting, detecting the crop area, or a video of unknown length.
+    percent: int | None = None
+    seconds_left: float | None = None
+    result: CropResult | None = None
+
+
 class CropQueue:
     """Crops recordings one at a time on a background thread.
 
@@ -773,6 +810,7 @@ class CropQueue:
         self._submitted = 0
         self._cancel_upto = 0  # jobs numbered up to this are cancelled before they run
         self._control: JobControl | None = None
+        self._statuses: dict[int, JobStatus] = {}
         # The worker is a daemon thread: without this, a closed GUI or a Ctrl+C at exit
         # left its ffmpeg running on its own (issue #11).
         atexit.register(self.cancel_all)
@@ -780,6 +818,7 @@ class CropQueue:
     def submit(self, job: CropJob, log: Printer, on_result: ResultHandler) -> None:
         with self._lock:
             self._submitted += 1
+            self._statuses[self._submitted] = JobStatus(self._submitted, job, JobState.WAITING)
             self._jobs.put((self._submitted, job, log, on_result))
             if self._worker is None or not self._worker.is_alive():
                 self._worker = threading.Thread(target=self._work, name="recslot-crop", daemon=True)
@@ -789,6 +828,30 @@ class CropQueue:
     def pending(self) -> int:
         """Jobs queued or running."""
         return self._jobs.unfinished_tasks
+
+    def snapshot(self) -> list[JobStatus]:
+        """Every job in the order it was submitted, with the running one's progress."""
+        with self._lock:
+            statuses = list(self._statuses.values())
+            control = self._control
+        if control is None:
+            return statuses
+        percent, seconds_left = control.position
+        return [
+            replace(status, percent=percent, seconds_left=seconds_left)
+            if status.state is JobState.RUNNING
+            else status
+            for status in statuses
+        ]
+
+    def forget_finished(self) -> None:
+        """Leave the jobs that have ended out of later snapshots."""
+        with self._lock:
+            self._statuses = {
+                number: status
+                for number, status in self._statuses.items()
+                if not status.state.finished
+            }
 
     def cancel_all(self) -> int:
         """Cancel the running job and every queued one; return how many were cancelled.
@@ -827,12 +890,18 @@ class CropQueue:
             with self._lock:
                 cancelled = number <= self._cancel_upto
                 self._control = None if cancelled else control
+                if not cancelled:
+                    self._statuses[number] = JobStatus(number, job, JobState.RUNNING)
             try:
                 if cancelled:
                     log(f"cancelled {job.source.name} (not started)")
                     result = CropResult(job, False, 0.0, "cancelled", cancelled=True)
                 else:
                     result = self._run(job, log, control)
+                with self._lock:
+                    self._statuses[number] = JobStatus(
+                        number, job, _final_state(result), result=result
+                    )
                 on_result(result)
             except Exception as exc:  # keep the worker alive for the next job
                 log(f"crop report failed: {type(exc).__name__}: {exc}")
@@ -861,6 +930,12 @@ class CropQueue:
             return CropResult(job, False, cropper.last_seconds, error, cropper.last_detected)
         error = "" if ok else "ffmpeg failed"
         return CropResult(job, ok, cropper.last_seconds, error, cropper.last_detected)
+
+
+def _final_state(result: CropResult) -> JobState:
+    if result.ok:
+        return JobState.DONE
+    return JobState.CANCELLED if result.cancelled else JobState.FAILED
 
 
 def _remove_unfinished(output: Path, log: Printer) -> None:
