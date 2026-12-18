@@ -109,10 +109,9 @@ STATUS_KEYS = {
 }
 # Room on the right of a scrolling dialog, so that its scrollbar does not cover the fields.
 SCROLLBAR_GUTTER = 16
-# Below this page width some buttons lose their labels (see _fit_to_width): the log's
-# toggle and labelled buttons need about 400 px of the right-hand column, which gets
-# 10/21 of the width.
-BUTTON_LABELS_MIN_WIDTH = 900
+# Wide enough that no label, button or NVIDIA App file name ("Desktop 2026.12.19 -
+# 21.00.00.01.mp4") wraps or is cut; half of a 1920 px screen.
+MIN_WIDTH = 960
 
 # Below this page height the countdown is smaller, and an open log leaves the list of
 # videos room for one line only: the list shrank to nothing at the minimum height.
@@ -187,7 +186,7 @@ class RecslotApp:
         page.window.width = 1000
         # Tall enough to show the whole form (down to the Discord checkbox) without scrolling.
         page.window.height = 960
-        page.window.min_width = 760
+        page.window.min_width = MIN_WIDTH
         page.window.min_height = 600
         page.window.prevent_close = True
         if ICON.is_file():
@@ -280,12 +279,6 @@ class RecslotApp:
             tooltip=t("gui.crop.select_hint"),
             on_click=self._open_crop_select,
         )
-        self.crop_select_icon_button = ft.IconButton(
-            ft.Icons.CROP,
-            tooltip=t("gui.crop.select_hint"),
-            on_click=self._open_crop_select,
-            visible=False,
-        )
         self.crop_width = ft.TextField(
             label=t("gui.crop.width"),
             hint_text="640",
@@ -370,7 +363,6 @@ class RecslotApp:
                             self.crop,
                             self.crop_preset,
                             self.crop_select_button,
-                            self.crop_select_icon_button,
                         ],
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -488,8 +480,6 @@ class RecslotApp:
             text_size=12,
             on_select=self._on_log_source,
         )
-        # A narrow window has no room for the button labels: the icon buttons take over
-        # (see _fit_to_width), so that "Clear" does not end up off the right edge.
         self.copy_button = ft.TextButton(
             t("gui.log.copy"),
             icon=ft.Icons.CONTENT_COPY,
@@ -502,21 +492,9 @@ class RecslotApp:
             tooltip=t("gui.log.clear_tooltip"),
             on_click=self._clear_log,
         )
-        self.copy_icon_button = ft.IconButton(
-            ft.Icons.CONTENT_COPY,
-            tooltip=t("gui.log.copy_tooltip"),
-            on_click=self._copy_log,
-            visible=False,
-        )
-        self.clear_icon_button = ft.IconButton(
-            ft.Icons.CLEAR_ALL,
-            tooltip=t("gui.log.clear_tooltip"),
-            on_click=self._clear_log,
-            visible=False,
-        )
         self.clipboard = ft.Clipboard()
         self.log_buttons = ft.Row(
-            [self.copy_button, self.clear_button, self.copy_icon_button, self.clear_icon_button],
+            [self.copy_button, self.clear_button],
             spacing=4,
             visible=False,
         )
@@ -620,7 +598,6 @@ class RecslotApp:
         )
         page.add(header, body)
         page.on_resize = self._on_resize
-        self._fit_to_width(page.width or page.window.width)
         self._fit_to_height(page.height or page.window.height)
         self._show_queue()
         self.field_values: dict[int, str] = {}
@@ -1195,9 +1172,7 @@ class RecslotApp:
             self.video_target.value = files[0].path
             self._field_changed(self.video_target)
 
-    async def _open_crop_select(
-        self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton] | None
-    ) -> None:
+    async def _open_crop_select(self, e: ft.Event[ft.TextButton] | None) -> None:
         self._event("button: select crop")
         target = Path((self.video_target.value or "").strip())
         if not (target.is_file() and target.suffix.lower() in (".mp4", ".mov")):
@@ -1469,15 +1444,13 @@ class RecslotApp:
         self._show_log()
         self.page.update()
 
-    def _clear_log(
-        self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton] | None = None
-    ) -> None:
+    def _clear_log(self, e: ft.Event[ft.TextButton] | None = None) -> None:
         """Empty the log view; the run itself is not touched."""
         self.log_entries.clear()
         self._show_log()
         self.page.update()
 
-    async def _copy_log(self, e: ft.Event[ft.TextButton] | ft.Event[ft.IconButton]) -> None:
+    async def _copy_log(self, e: ft.Event[ft.TextButton]) -> None:
         """Copy what the filter shows, with CRLF so every paste target keeps the breaks."""
         lines = self._visible_log()
         await self.clipboard.set("\r\n".join(lines))
@@ -1571,7 +1544,6 @@ class RecslotApp:
     # --------------------------------------------------------------- closing
 
     def _on_resize(self, e: ft.PageResizeEvent) -> None:
-        self._fit_to_width(e.width)
         self._fit_to_height(e.height)
         self._show_queue()
         self.page.update()
@@ -1580,18 +1552,6 @@ class RecslotApp:
         self.short = height is not None and height < SHORT_HEIGHT
         self.countdown.size = 28 if self.short else 44
         self.status_panel.padding = 8 if self.short else 20
-
-    def _fit_to_width(self, width: float | None) -> None:
-        """On a narrow window, show icon buttons in place of the labelled ones."""
-        compact = width is not None and width < BUTTON_LABELS_MIN_WIDTH
-        for labelled, icon in (
-            (self.copy_button, self.copy_icon_button),
-            (self.clear_button, self.clear_icon_button),
-            # The preset dropdown gets the room instead: it shrank to show no name.
-            (self.crop_select_button, self.crop_select_icon_button),
-        ):
-            labelled.visible = not compact
-            icon.visible = compact
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
         if e.type is not ft.WindowEventType.CLOSE or self.closing:

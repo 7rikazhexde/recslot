@@ -24,7 +24,7 @@ from recslot.crop import (
     JobStatus,
     Printer,
 )
-from recslot.gui.app import BUTTON_LABELS_MIN_WIDTH, RecslotApp
+from recslot.gui.app import RecslotApp
 from recslot.gui.queue_view import state_text
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.i18n import t
@@ -547,18 +547,6 @@ class TestProcessingList:
 
 
 class TestWindow:
-    def test_narrow_windows_get_icon_buttons(self, app: App) -> None:
-        gui = app.app
-        pairs = (
-            (gui.copy_button, gui.copy_icon_button),
-            (gui.clear_button, gui.clear_icon_button),
-            (gui.crop_select_button, gui.crop_select_icon_button),
-        )
-        gui._fit_to_width(BUTTON_LABELS_MIN_WIDTH - 1)
-        assert all(not labelled.visible and icon.visible for labelled, icon in pairs)
-        gui._fit_to_width(BUTTON_LABELS_MIN_WIDTH)
-        assert all(labelled.visible and not icon.visible for labelled, icon in pairs)
-
     def test_the_theme_button_switches(self, app: App) -> None:
         app.app._toggle_theme(None)  # type: ignore[arg-type]
         assert app.page.theme_mode is ft.ThemeMode.DARK
