@@ -51,6 +51,7 @@ class FakePage:
     def __init__(self) -> None:
         self.window = FakeWindow()
         self.width: float | None = None
+        self.height: float | None = None
         self.controls: list[ft.Control] = []
         self.dialogs: list[Any] = []
         self.platform_brightness = ft.Brightness.LIGHT
@@ -531,6 +532,18 @@ class TestProcessingList:
         assert view.control.expand
         app.press(app.app.log_toggle)
         assert not view.control.expand
+
+    def test_a_short_window_keeps_the_running_video_visible(
+        self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
+    ) -> None:
+        ffmpeg.submit(tmp_path, "a.mp4")
+        assert ffmpeg.started.wait(5)
+        app.press(app.app.log_toggle)
+        view = app.app.queue_view
+        app.app._on_resize(SimpleNamespace(width=744, height=561))  # type: ignore[arg-type]
+        assert view.box.height and not view.control.expand
+        app.app._on_resize(SimpleNamespace(width=984, height=921))  # type: ignore[arg-type]
+        assert view.box.height is None and view.control.expand
 
 
 class TestWindow:

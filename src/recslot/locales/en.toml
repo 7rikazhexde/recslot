@@ -145,9 +145,9 @@ dismiss = "Close this warning (it stays in the log)"
 more = "{text} ({count} more in the log)"
 
 [gui.log_source]
-all = "Recording and processing"
-recording = "Recording only"
-processing = "Processing only"
+all = "All"
+recording = "Recording"
+processing = "Processing"
 
 [gui.event]
 start = "Start"

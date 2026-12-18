@@ -144,9 +144,9 @@ dismiss = "この警告を閉じる（ログには残ります）"
 more = "{text}（ほか {count} 件はログにあります）"
 
 [gui.log_source]
-all = "録画と動画処理"
-recording = "録画だけ"
-processing = "動画処理だけ"
+all = "すべて"
+recording = "録画"
+processing = "動画処理"
 
 [gui.event]
 start = "開始"

@@ -17,6 +17,9 @@ _ICONS = {
     JobState.CANCELLED: (ft.Icons.CANCEL, ft.Colors.ON_SURFACE_VARIANT),
 }
 
+# The running video with its bar, and the padding of the box.
+ONE_ROW_HEIGHT = 56
+
 
 def in_display_order(jobs: list[JobStatus]) -> list[JobStatus]:
     """Running, then waiting in their order, then finished with the latest first."""
@@ -44,7 +47,8 @@ def state_text(job: JobStatus) -> str:
         left = format_duration(job.seconds_left)
         return t("gui.queue.progress", percent=job.percent, left=left)
     if job.state is JobState.DONE and job.result is not None:
-        return t("gui.queue.done", time=format_duration(job.result.seconds))
+        # At least a second: "0:00" looks as if nothing had been done.
+        return t("gui.queue.done", time=format_duration(max(1.0, job.result.seconds)))
     return t(f"gui.queue.{job.state.value}")
 
 
@@ -145,7 +149,7 @@ class QueueView:
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
-    def show(self, jobs: list[JobStatus], log_open: bool) -> None:
+    def show(self, jobs: list[JobStatus], log_open: bool, short: bool = False) -> None:
         ordered = in_display_order(jobs)
         rows: dict[int, _Row] = {}
         for job in ordered:
@@ -160,7 +164,9 @@ class QueueView:
         self.clear_button.visible = any(job.state.finished for job in jobs)
         self.empty.visible = not jobs
         self.list.visible = bool(jobs)
-        # An open log gets the room an empty list does not need.
-        fills = bool(jobs) or not log_open
+        # An open log gets the room an empty list does not need, and on a short window
+        # all but the first line, which is the running video.
+        fills = not log_open or (bool(jobs) and not short)
+        self.box.height = ONE_ROW_HEIGHT if jobs and not fills else None
         self.box.expand = fills
         self.control.expand = 2 if fills else None

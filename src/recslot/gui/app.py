@@ -114,6 +114,10 @@ SCROLLBAR_GUTTER = 16
 # 10/21 of the width.
 BUTTON_LABELS_MIN_WIDTH = 900
 
+# Below this page height the countdown is smaller, and an open log leaves the list of
+# videos room for one line only: the list shrank to nothing at the minimum height.
+SHORT_HEIGHT = 760
+
 OUTCOME_KEYS = {
     Outcome.COMPLETED: "gui.outcome.completed",
     Outcome.STOPPED: "gui.outcome.stopped",
@@ -421,7 +425,7 @@ class RecslotApp:
             "--:--:--", size=44, weight=ft.FontWeight.W_500, font_family="Consolas"
         )
         self.times = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        status_panel = ft.Container(
+        self.status_panel = ft.Container(
             content=ft.Column(
                 [
                     ft.Row([self.status_icon, self.status_label], spacing=6),
@@ -563,7 +567,7 @@ class RecslotApp:
         )
         side = ft.Column(
             [
-                status_panel,
+                self.status_panel,
                 ft.Row([self.start_button, self.stop_button], spacing=8),
                 self.error,
                 self.notice,
@@ -617,7 +621,8 @@ class RecslotApp:
         page.add(header, body)
         page.on_resize = self._on_resize
         self._fit_to_width(page.width or page.window.width)
-        self.queue_view.show([], self.log_open)
+        self._fit_to_height(page.height or page.window.height)
+        self._show_queue()
         self.field_values: dict[int, str] = {}
         self._track_fields(
             self.start_time,
@@ -1384,7 +1389,7 @@ class RecslotApp:
         self.page.update()
 
     def _show_queue(self) -> None:
-        self.queue_view.show(self.session.crop_queue.snapshot(), self.log_open)
+        self.queue_view.show(self.session.crop_queue.snapshot(), self.log_open, self.short)
 
     def _clear_finished(self) -> None:
         self._event("button: clear finished videos")
@@ -1567,7 +1572,14 @@ class RecslotApp:
 
     def _on_resize(self, e: ft.PageResizeEvent) -> None:
         self._fit_to_width(e.width)
+        self._fit_to_height(e.height)
+        self._show_queue()
         self.page.update()
+
+    def _fit_to_height(self, height: float | None) -> None:
+        self.short = height is not None and height < SHORT_HEIGHT
+        self.countdown.size = 28 if self.short else 44
+        self.status_panel.padding = 8 if self.short else 20
 
     def _fit_to_width(self, width: float | None) -> None:
         """On a narrow window, show icon buttons in place of the labelled ones."""
