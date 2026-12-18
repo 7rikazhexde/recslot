@@ -1,7 +1,7 @@
 ---
 id: 16
 title: Show the processing queue and progress in the GUI, and the log on demand
-status: open
+status: in-progress
 labels: [feature]
 created: 2026-12-18
 ---
@@ -42,34 +42,40 @@ Processing (1 running, 1 waiting)
 
 ## Tasks
 
-- [ ] `CropQueue`: a snapshot of its jobs (file name, waiting / running / done /
+- [x] `CropQueue`: a snapshot of its jobs (file name, waiting / running / done /
       failed / cancelled, percentage, time left). Today it only exposes the
       number of pending jobs
-- [ ] `JobControl`: keep the latest progress for the GUI to read. ffmpeg reports
+- [x] `JobControl`: keep the latest progress for the GUI to read. ffmpeg reports
       it all the time, but it is only logged every 30 s
-- [ ] GUI: the processing list, updated by the existing 0.25 s tick. It covers
+- [x] GUI: the processing list, updated by the existing 0.25 s tick. It covers
       both "Process videos" and the processing after a recording
-- [ ] GUI: an empty list says that nothing is being processed
-- [ ] Finished videos: a link to the folder, as the log has now; a failed one
+- [x] GUI: an empty list says that nothing is being processed
+- [x] Finished videos: a link to the folder, as the log has now; a failed one
       shows the reason in one line
-- [ ] GUI: the log behind "Show log", closed at first
-- [ ] While the log is closed, show warnings and errors outside it (for example
+- [x] GUI: the log behind "Show log", closed at first
+- [x] While the log is closed, show warnings and errors outside it (for example
       a stop hotkey that was not sent): they must not go unnoticed
-- [ ] Open log: separate recording from processing, with a filter or two views
-- [ ] Try it at the smallest window size and in light and dark mode
-- [ ] Tests for the snapshot and the progress
-- [ ] Docs (both languages): the GUI and log pages, with new pictures
+- [x] Open log: separate recording from processing, with a filter or two views
+- [x] Try it at the smallest window size and in light and dark mode
+- [x] Tests for the snapshot and the progress
+- [x] GUI: the file being recorded, with its size, at the top of the list
+- [x] GUI: at least 960 px wide, so that no label wraps and no button is cut off
+- [x] Docs (both languages): the text of the GUI, log and bug report pages
+- [ ] Docs: retake the pictures (`gui-*`, `crop-select-*`, and a new one of the open
+      log for the log page), both languages
+- [ ] Docs: retake the videos (`process-videos-*`, `select-area-*`, `reserve-flow-*`);
+      the last one is a real recording
 
 ## Keep working (no regressions)
 
 `gui/app.py` has no automated tests today; only the session and the taskbar
 code do. So the safety net comes first, and the screen changes after it.
 
-- [ ] Before changing the screen: tests of the current behavior of
+- [x] Before changing the screen: tests of the current behavior of
       `RecslotApp` with a fake page, for the items below
-- [ ] Change in small commits: the queue snapshot first (no visible change),
+- [x] Change in small commits: the queue snapshot first (no visible change),
       then the processing list, then the closed log
-- [ ] The recording and crop logic (`runner.py`, the ffmpeg commands) is not
+- [x] The recording and crop logic (`runner.py`, the ffmpeg commands) is not
       changed; the new code only reads its state
 - [ ] After the change, each of these still works as before:
   - [ ] Reserve, count down, record, stop; the stop button; the confirmation
@@ -87,13 +93,12 @@ code do. So the safety net comes first, and the screen changes after it.
       the default and the smallest size
 - [ ] A real recording with NVIDIA App during processing, before merging
 
-## To decide
+## Decided
 
-- Remember whether the log was open for the next start, or always start closed
-- How long finished videos stay in the list: until the window closes, or until
-  cleared by hand
-- Cancel a single video: today "Cancel processing" cancels all of them. Could be
-  an issue of its own
+- The log always starts closed.
+- Finished videos stay until "Clear finished" is pressed or the window closes.
+- The list is as tall as its rows, up to about four; it does not fill the window.
+- Canceling a single video is left for an issue of its own.
 
 ## Notes
 

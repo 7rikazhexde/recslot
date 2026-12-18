@@ -59,8 +59,8 @@ recslot --version
 
 ## Copy the log
 
-In the GUI, select "Detailed (with GUI actions)" in the drop-down next to "Log", then press
-"Copy all". The log then also has the buttons you pressed, which makes it easier to follow what led
+In the GUI, press "Show log", select "Detailed (with GUI actions)" in the drop-down on the left,
+then press "Copy all". The log then also has the buttons you pressed, which makes it easier to follow what led
 to the problem. The log is gone once the window is closed, so copy it before that.
 
 On the command line, copy what the terminal shows. If you ran recslot with `--log-file`, that file

@@ -2,21 +2,26 @@
 title: The GUI log
 ---
 
+The log is closed at first; "Show log" opens it. Lines that arrive while it is closed are kept, and
+warnings and errors are then shown in a box below the buttons.
+
 The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
-"Clear" empties the log view. On a narrow window both buttons, and "Select area", show only
-their icons; hover over one to see what it does.
+"Clear" empties the log view.
 
 ![The log after processing one video. The output path in the last line is a link.](../../../assets/screenshots/gui-en.png)
 
 At startup (and after saving the settings) the log lists the settings in effect as `CONFIG` lines:
 the config file, hotkeys, margin, recording folder, crop presets, resize width and the masked
-Discord target. The drop-down next to "Log" filters what is shown:
+Discord target. The drop-down on the left sets how much is shown:
 
 | Filter | Shows |
 | --- | --- |
 | Warnings and errors | Warnings and errors only |
 | Normal (default) | The run, processing and settings (`CONFIG`) lines |
 | Detailed (with GUI actions) | Also GUI operations as `UI` lines: checkboxes, drop-downs, fields (when left after a change), buttons |
+
+The drop-down on the right limits the log to "Recording" or "Processing". Warnings and errors are
+shown either way.
 
 Hidden lines are kept, so switching the filter shows them again.
 
