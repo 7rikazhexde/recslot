@@ -262,6 +262,22 @@ class TestReservation:
         assert app.app.countdown.value == "01:01:01"
         assert "21:00:00" in (app.app.times.value or "")
 
+    @pytest.mark.parametrize(("stop_day", "next_day"), [(19, False), (20, True)])
+    def test_the_panel_tells_when_the_stop_is_on_the_next_day(
+        self, app: App, stop_day: int, next_day: bool
+    ) -> None:
+        app.session.running = True
+        app.session.shown = Progress(
+            Status.RECORDING,
+            60,
+            datetime(2026, 12, 19, 22, 10),
+            datetime(2026, 12, stop_day, 22, 30),
+        )
+        app.app._drain()
+
+        stop = t("gui.status.next_day", time="22:30:00") if next_day else "22:30:00"
+        assert app.app.times.value == t("gui.status.times", start="22:10:00", stop=stop)
+
     def test_the_panel_does_not_count_after_the_stop(self, app: App) -> None:
         # Stopped early: the planned stop time is still ahead.
         app.session.running = True

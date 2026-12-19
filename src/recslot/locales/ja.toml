@@ -30,6 +30,7 @@ recording = "停止まで"
 stopping = "保存中"
 saving_file = "録画ファイルの保存を待っています"
 times = "{start} 開始 → {stop} 停止"
+next_day = "翌日 {time}"
 last = "{time} {result}"
 
 [gui.outcome]

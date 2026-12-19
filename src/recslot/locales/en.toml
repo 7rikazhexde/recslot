@@ -31,6 +31,7 @@ recording = "Until stop"
 stopping = "Saving"
 saving_file = "Waiting for the recording file to be saved"
 times = "Start {start} → stop {stop}"
+next_day = "{time} (next day)"
 last = "{time} {result}"
 
 [gui.outcome]

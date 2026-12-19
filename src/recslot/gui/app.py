@@ -1605,10 +1605,13 @@ class RecslotApp:
             else "--:--:--"
         )
         if progress.start_at and progress.stop_at:
+            stop = f"{progress.stop_at:%H:%M:%S}"
+            # An end time before the start is taken as the next day: without a word about it,
+            # a mistyped time would record for almost 24 hours unnoticed.
+            if progress.stop_at.date() > progress.start_at.date():
+                stop = t("gui.status.next_day", time=stop)
             self.times.value = t(
-                "gui.status.times",
-                start=f"{progress.start_at:%H:%M:%S}",
-                stop=f"{progress.stop_at:%H:%M:%S}",
+                "gui.status.times", start=f"{progress.start_at:%H:%M:%S}", stop=stop
             )
 
     # --------------------------------------------------------------- closing
