@@ -1,7 +1,7 @@
 ---
 id: 22
 title: Judge the times typed in the GUI form as times
-status: in-progress
+status: done
 labels: [bug, hotfix]
 created: 2026-12-19
 ---
@@ -56,5 +56,5 @@ No recording ever started with an invalid time: the start button refused it.
 - [x] Point out the next day below the start button
 - [x] Warn about a recording shorter than 10 seconds
 - [x] Cancel when the end time passes before the start key
-- [ ] Release it as a patch
-- [ ] Retake the docs pictures and videos that show the form
+- [x] Release it as a patch
+- [x] Retake the docs pictures and videos that show the form
