@@ -1,7 +1,7 @@
 ---
 id: 19
 title: Show in the GUI when a newer version is available
-status: in-progress
+status: done
 labels: [feature]
 created: 2026-12-19
 ---
@@ -33,4 +33,5 @@ makes a context without key logging, which the Discord notifications use too.
 - [x] Check for a newer version, with tests
 - [x] Show the link in both languages
 - [x] Describe it in the docs
-- [ ] See the link in an installed version when the release after it is out
+- [x] See the link in an installed version: 0.4.0 showed it for 0.4.1, and it opened the
+      release page (2026-12-19)
