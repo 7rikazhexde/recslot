@@ -1,3 +1,26 @@
+# [v0.5.0](https://github.com/7rikazhexde/recslot/compare/v0.4.1...v0.5.0) (2026-12-19)
+
+## ✨ New Features
+
+- ✨ [`ab94023`](https://github.com/7rikazhexde/recslot/commit/ab940239a4cfa94874fd1a2a0027a1c93d2c0e58) Cancel the processing of a single video from the list
+
+## 📝 Documentation
+
+- 📝 [`1da3474`](https://github.com/7rikazhexde/recslot/commit/1da347412482fbd6791b0e02a60ee18333fb4e53) Show version 0.4.1 in the docs pictures
+- 📝 [`81eea7b`](https://github.com/7rikazhexde/recslot/commit/81eea7b1a16c91d6b1d80304f01c4eed926428f5) Close the update notice issue
+- 📝 [`8976622`](https://github.com/7rikazhexde/recslot/commit/897662217a94356d46c2c683b796139968a5082e) Add a quick start to the README and say what each command does
+- 📝 [`30a7874`](https://github.com/7rikazhexde/recslot/commit/30a78744a93212b624c0094ce24ec83736d057d7) Use a GitHub alert for the caution in the README
+- 📝 [`d64d712`](https://github.com/7rikazhexde/recslot/commit/d64d71226b86a33ca7aa346a5bd6cd9eb590e72d) Count the pages read in the docs, with the reader's consent
+- 📝 [`3588775`](https://github.com/7rikazhexde/recslot/commit/35887758e83d4254a6ac6dd6448b0f4c61636cf4) Close the docs analytics issue
+
+## 🔧 Configuration
+
+- 🔧 [`37ed742`](https://github.com/7rikazhexde/recslot/commit/37ed74279f0a7bed4cc35c00c0f97728c69d60ad) Replace pre-commit with prek
+
+## 👷 CI
+
+- 👷 [`11a7b16`](https://github.com/7rikazhexde/recslot/commit/11a7b163eecc8e7fe8419365bfc04ce38f8cdb7d) Run markdownlint one process at a time in pre-commit
+
 # [v0.4.1](https://github.com/7rikazhexde/recslot/compare/v0.4.0...v0.4.1) (2026-12-19)
 
 ## 💄 UI and Style
