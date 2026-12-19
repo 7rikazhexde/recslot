@@ -30,6 +30,10 @@ At the start time it sends NVIDIA App's "start recording" hotkey, and at the sto
 given duration) it sends the "stop recording" hotkey. Each recording can then be cropped and
 resized on the GPU.
 
+<a href="https://7rikazhexde.github.io/recslot/gui/overview/">
+<img alt="recslot counts down to a reserved recording, records, then crops and resizes the video" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-en.webp" width="960">
+</a>
+
 recslot currently works with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/)
 only: it sends NVIDIA App's record hotkey (`Alt+F9` by default) and watches NVIDIA App's gallery
 folder for the recordings.

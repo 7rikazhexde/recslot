@@ -29,6 +29,10 @@
 開始時刻に NVIDIA App の「録画開始」ホットキーを送り、停止時刻（または指定した録画時間の経過後）に「録画停止」ホットキーを送ります。
 録画が終わったら、GPU でクロップとリサイズもできます。
 
+<a href="https://7rikazhexde.github.io/recslot/ja/gui/overview/">
+<img alt="recslot が予約した録画の開始までカウントダウンし、録画のあとに動画をクロップしてリサイズする様子" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-ja.webp" width="960">
+</a>
+
 現在、recslot が対応している録画ソフトは [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) だけです。
 NVIDIA App の録画のホットキー（デフォルトは `Alt+F9`）を送り、NVIDIA App のギャラリーのフォルダで録画ファイルを見つけます。
 
