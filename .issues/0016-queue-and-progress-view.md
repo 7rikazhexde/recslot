@@ -61,10 +61,10 @@ Processing (1 running, 1 waiting)
 - [x] GUI: the file being recorded, with its size, at the top of the list
 - [x] GUI: at least 960 px wide, so that no label wraps and no button is cut off
 - [x] Docs (both languages): the text of the GUI, log and bug report pages
-- [ ] Docs: retake the pictures (`gui-*`, `crop-select-*`, and a new one of the open
+- [x] Docs: retake the pictures (`gui-*`, `crop-select-*`, and a new one of the open
       log for the log page), both languages
-- [ ] Docs: retake the videos (`process-videos-*`, `select-area-*`, `reserve-flow-*`);
-      the last one is a real recording
+- [x] Docs: retake the videos `process-videos-*` and `select-area-*`
+- [ ] Docs: retake the video `reserve-flow-*`, a real recording
 
 ## Keep working (no regressions)
 

@@ -8,7 +8,7 @@ warnings and errors are then shown in a box below the buttons.
 The GUI log can be selected across lines with the mouse, and "Copy all" copies what is shown.
 "Clear" empties the log view.
 
-![The log after processing one video. The output path in the last line is a link.](../../../assets/screenshots/gui-en.png)
+![The log, opened after processing one video. The output path in the last line is a link.](../../../assets/screenshots/gui-log-en.png)
 
 At startup (and after saving the settings) the log lists the settings in effect as `CONFIG` lines:
 the config file, hotkeys, margin, recording folder, crop presets, resize width and the masked

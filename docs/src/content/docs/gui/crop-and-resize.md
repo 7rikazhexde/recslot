@@ -41,7 +41,8 @@ preset becomes "player".
 <video controls muted playsinline preload="none" poster="/recslot/videos/select-area-en.jpg" width="1424" height="922" src="/recslot/videos/select-area-en.mp4"></video>
 
 "Process videos" saves the result next to the original, with `_crop_resize` added to its name.
-The video below runs from pressing "Process videos" to the done line in the log.
+The video below runs from pressing "Process videos" until the list says "done". It uses a video of
+five minutes, so that the progress can be seen.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-en.jpg" width="984" height="922" src="/recslot/videos/process-videos-en.mp4"></video>
 

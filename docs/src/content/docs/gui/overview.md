@@ -6,7 +6,7 @@ recslot also has a window where the options of `recslot run` are set in a form. 
 optional: it needs the `gui` extra ([Flet](https://flet.dev)), and the command line works without
 it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/getting-started/installation/).
 
-![The recslot window: the form on the left, the countdown and the log on the right.](../../../assets/screenshots/gui-en.png)
+![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
   defaults. The recording folder read from NVIDIA App is shown with where it came from.

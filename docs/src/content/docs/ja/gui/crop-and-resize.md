@@ -34,7 +34,8 @@ VLC で再生している画面を録画すると、メニューバーと再生�
 
 「動画処理を開始」を押すと、処理した動画が元の動画と同じフォルダーに保存されます。
 ファイル名は、元の名前に `_crop_resize` を付けたものです。
-次の動画は、「動画処理を開始」を押してから、ログに完了の行が出るまでです。
+次の動画は、「動画処理を開始」を押してから、一覧の進み具合が進み、完了と表示されるまでです。
+処理の様子が見えるように、ここでは 5 分の動画を使っています。
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-ja.jpg" width="984" height="922" src="/recslot/videos/process-videos-ja.mp4"></video>
 
