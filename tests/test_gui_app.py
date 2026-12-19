@@ -199,6 +199,22 @@ class TestStartAndStopChoice:
         assert not gui.duration.visible
         assert gui.end_time.visible
 
+    def test_an_end_time_on_the_next_day_is_marked_while_typing(self, app: App) -> None:
+        gui = app.app
+        gui.start_mode.selected = ["time"]
+        gui.start_time.value = "23:59:59"
+        gui.end_time.value = "8:0"  # not finished yet
+        gui._drain()
+        assert gui.end_time.label == t("gui.form.end_time")
+
+        gui.end_time.value = "8:00"
+        gui._drain()
+        assert gui.end_time.label == t("gui.form.end_time_next_day")
+
+        gui.end_time.value = ""
+        gui._drain()
+        assert gui.end_time.label == t("gui.form.end_time")
+
     def test_the_selectors_keep_one_width(self, app: App) -> None:
         # Without a width, the check mark makes them wider or narrower with the choice.
         assert app.app.start_mode.width == app.app.stop_mode.width == SELECTOR_WIDTH

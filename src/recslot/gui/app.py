@@ -76,6 +76,7 @@ from recslot.notify import (
     resolve_settings,
 )
 from recslot.runner import Outcome
+from recslot.schedule import ends_next_day
 from recslot.settings import (
     SettingsForm,
     UserEnvironment,
@@ -1541,12 +1542,21 @@ class RecslotApp:
         self.update_link.tooltip = t("gui.update.tooltip", version=version)
         self.update_link.visible = True
 
+    def _refresh_end_label(self) -> None:
+        """Say beside a typed end time that it is taken as the next day, before the start."""
+        if self.session.running:
+            return  # the status card shows the planned stop
+        start = None if self.start_mode.selected == ["now"] else self.start_time.value or ""
+        next_day = ends_next_day(datetime.now().astimezone(), start, self.end_time.value or "")
+        self.end_time.label = t("gui.form.end_time_next_day" if next_day else "gui.form.end_time")
+
     async def tick(self) -> None:
         while True:
             self._drain()
             await asyncio.sleep(TICK_SECONDS)
 
     def _drain(self) -> None:
+        self._refresh_end_label()
         while not self.updates.empty():
             self._show_update(self.updates.get_nowait())
         while not self.lines.empty():

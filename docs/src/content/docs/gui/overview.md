@@ -11,8 +11,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   defaults. The recording folder read from NVIDIA App is shown with where it came from.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
-- An end time before the start time is taken as the next day. Once the reservation has started, the
-  stop time is shown with "(next day)".
+- An end time before the start time is taken as the next day: the label of the field changes to
+  "End time (next day)", and the stop time is shown with "(next day)" once the reservation has started.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
   from the GUI can also be checked and stopped with `recslot status` and `recslot stop`.
 - If a recording seems to be in progress already, a dialog asks whether to continue.

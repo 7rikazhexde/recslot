@@ -4,6 +4,7 @@ import pytest
 
 from recslot.schedule import (
     ScheduleError,
+    ends_next_day,
     format_timedelta,
     parse_duration,
     parse_margin,
@@ -181,3 +182,20 @@ class TestMargin:
     def test_invalid_margin(self, margin: timedelta) -> None:
         with pytest.raises(ScheduleError, match="margin"):
             resolve_schedule(NOW, start_now=True, duration=timedelta(minutes=1), margin=margin)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (None, "8:00", True),  # NOW is 20:00
+        (None, "20:30", False),
+        ("23:30", "1:00", True),
+        ("21:00", "22:00", False),
+        ("19:00", "8:00", False),  # a start in the past is an error of its own
+        ("", "8:00", False),
+        (None, "8:0", False),
+        (None, "", False),
+    ],
+)
+def test_ends_next_day(start: str | None, end: str, expected: bool) -> None:
+    assert ends_next_day(NOW, start, end) is expected

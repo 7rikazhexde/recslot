@@ -146,6 +146,25 @@ def resolve_schedule(
     return Schedule(start_at=start_at, end_at=end_at, margin=margin)
 
 
+def ends_next_day(now: datetime, start: str | None, end: str) -> bool:
+    """Tell whether the end time typed in a form falls on the day after the start.
+
+    ``start`` is the typed start time, or None to start now. Text that is no valid
+    time yet gives False.
+    """
+    try:
+        schedule = resolve_schedule(
+            now,
+            start=None if start is None else parse_time_of_day(start),
+            start_now=start is None,
+            end=parse_time_of_day(end),
+        )
+    except ScheduleError:
+        return False
+    assert schedule.end_at is not None
+    return schedule.end_at.date() > schedule.start_at.date()
+
+
 def format_timedelta(delta: timedelta) -> str:
     """Format as ``H:MM:SS`` (negative values are clamped to zero)."""
     total = max(0, int(delta.total_seconds() + 0.999))
