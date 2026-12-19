@@ -1,5 +1,6 @@
 """The list of videos: the one being recorded, then those being processed, waiting or finished."""
 
+import functools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -99,7 +100,13 @@ def state_text(job: JobStatus, size: str = "") -> str:
 class _Row:
     """One video; its controls are kept and updated, so that the list does not flicker."""
 
-    def __init__(self, source: Path, output: Path, on_open: Callable[[Path], None]) -> None:
+    def __init__(
+        self,
+        source: Path,
+        output: Path,
+        on_open: Callable[[Path], None],
+        on_cancel: Callable[[], None] | None = None,
+    ) -> None:
         self.size = ""  # of the recording or the output, kept once the file is gone
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -109,6 +116,17 @@ class _Row:
             tooltip=t("gui.queue.show_file", name=output.name),
             visible=False,
             on_click=lambda e: on_open(output),
+            style=ft.ButtonStyle(padding=4),
+            width=28,
+            height=28,
+        )
+        # In the place of the file button, which shows only once the job is done.
+        self.cancel_button = ft.IconButton(
+            ft.Icons.CLOSE,
+            icon_size=16,
+            tooltip=t("gui.queue.cancel"),
+            visible=False,
+            on_click=lambda e: on_cancel() if on_cancel is not None else None,
             style=ft.ButtonStyle(padding=4),
             width=28,
             height=28,
@@ -138,6 +156,7 @@ class _Row:
                         ),
                         self.state,
                         self.file_button,
+                        self.cancel_button,
                     ],
                     spacing=8,
                     height=ROW_HEIGHT,
@@ -155,6 +174,7 @@ class _Row:
             self.size = format_size(job.job.output)
         self.state.value = state_text(job, self.size)
         self.file_button.visible = job.state is JobState.DONE
+        self.cancel_button.visible = not job.state.finished
         self.bar.visible = job.state is JobState.RUNNING
         self.bar.value = None if job.percent is None else job.percent / 100
         failed = job.state is JobState.FAILED and job.result is not None
@@ -174,8 +194,14 @@ class _Row:
 
 
 class QueueView:
-    def __init__(self, on_open: Callable[[Path], None], on_clear: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        on_open: Callable[[Path], None],
+        on_clear: Callable[[], None],
+        on_cancel: Callable[[JobStatus], None],
+    ) -> None:
         self._on_open = on_open
+        self._on_cancel = on_cancel
         self._rows: dict[int | Path, _Row] = {}
         # The finished rows, in the order in which they finished.
         self._finished: list[int | Path] = []
@@ -223,7 +249,8 @@ class QueueView:
         for job in jobs:
             row = self._rows.get(job.number)
             if row is None:
-                row = _Row(job.job.source, job.job.output, self._on_open)
+                cancel = functools.partial(self._on_cancel, job)
+                row = _Row(job.job.source, job.job.output, self._on_open, cancel)
             row.show_job(job)
             shown[job.number] = row
 

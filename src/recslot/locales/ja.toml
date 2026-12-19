@@ -120,6 +120,7 @@ error = "エラー: {error}"
 closing_stop = "ウィンドウを閉じるため停止します"
 close_after = "crop処理・resize処理が終わったら閉じます"
 cancelled = "crop処理・resize処理を {count} 本取り消しました"
+cancelled_one = "{name} の処理を取り消しました"
 
 [gui.log_level]
 warn = "警告とエラーだけ"
@@ -142,6 +143,7 @@ done = "完了（{size}）"
 failed = "失敗"
 cancelled = "取り消し"
 show_file = "エクスプローラーで表示: {name}"
+cancel = "この動画の処理だけを取り消します（途中のファイルは削除します）"
 clear = "完了分を消す"
 clear_tooltip = "終わった動画を一覧から消します（ファイルは消しません）"
 

@@ -659,6 +659,31 @@ class TestProcessingList:
         app.press(view.clear_button)
         assert view.empty.visible and self.names(app) == []
 
+    def test_one_video_can_be_cancelled(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        view = app.app.queue_view
+        for name in ("a.mp4", "b.mp4", "c.mp4"):
+            ffmpeg.submit(tmp_path, name)
+        assert ffmpeg.started.wait(5)
+        app.app._drain()
+        running, waiting, last = view._rows.values()
+        assert running.cancel_button.visible and waiting.cancel_button.visible
+
+        app.press(waiting.cancel_button)
+        assert waiting.state.value == t("gui.queue.cancelled")
+        assert not waiting.cancel_button.visible and not waiting.file_button.visible
+        assert t("gui.log.cancelled_one", name="b.mp4") in app.shown_log
+        assert view.title.value == t("gui.queue.title_active", running=1, waiting=1)
+        assert self.names(app) == ["a.mp4", "c.mp4", "b.mp4"]
+
+        ffmpeg.started.clear()
+        app.press(running.cancel_button)
+        assert ffmpeg.started.wait(5)  # c.mp4 takes over
+        ffmpeg.release.set()
+        assert ffmpeg.queue.wait(5)
+        app.app._drain()
+        assert running.state.value == t("gui.queue.cancelled")
+        assert last.file_button.visible and not last.cancel_button.visible
+
     def test_a_failed_video_shows_why(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
         ffmpeg.code = 1
         ffmpeg.release.set()

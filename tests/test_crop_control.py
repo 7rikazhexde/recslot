@@ -246,6 +246,70 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
     assert queue.cancel_all() == 0
 
 
+def test_cancel_one_job_leaves_the_others(tmp_path: Path) -> None:
+    started = {name: threading.Event() for name in "abcd"}
+    release = threading.Event()
+
+    def factory(log):  # type: ignore[no-untyped-def]
+        cropper = Cropper(ffmpeg="ffmpeg", prober=lambda path: FHD, echo=log)
+
+        def run(command: Sequence[str]) -> int:
+            output = Path(command[-1])
+            output.write_bytes(b"half")
+            process = FakeProcess()
+            assert cropper.control is not None
+            cropper.control.attach(process)  # type: ignore[arg-type]
+            started[output.stem[0]].set()
+            while not process.killed.wait(0.01):
+                if release.is_set():
+                    cropper.control.finish(0, False)
+                    return 0
+            cropper.control.finish(1, False)
+            return 1
+
+        cropper.runner = run
+        return cropper
+
+    queue = CropQueue(factory)
+    results: list[CropResult] = []
+    for name in "abcd":
+        job = CropJob(tmp_path / f"{name}.mp4", tmp_path / f"{name}_crop.mp4", RECT)
+        queue.submit(job, lambda line: None, results.append)
+    assert started["a"].wait(10)
+
+    # A waiting job shows as cancelled at once, and can be cleared before its turn.
+    assert queue.cancel(2) and queue.cancel(4)
+    assert queue.pending == 2
+    states = [status.state for status in queue.snapshot()]
+    assert states == [
+        JobState.RUNNING,
+        JobState.CANCELLED,
+        JobState.WAITING,
+        JobState.CANCELLED,
+    ]
+    assert not queue.cancel(2)  # ended already
+    queue.forget_finished()
+
+    # The running job: the next waiting one takes over.
+    assert queue.cancel(1)
+    assert started["c"].wait(10)
+    release.set()
+    assert queue.wait(timeout=10)
+
+    assert [(r.job.source.name, r.ok, r.cancelled) for r in results] == [
+        ("a.mp4", False, True),
+        ("b.mp4", False, True),
+        ("c.mp4", True, False),
+        ("d.mp4", False, True),
+    ]
+    assert not started["b"].is_set() and not started["d"].is_set()
+    assert not (tmp_path / "a_crop.mp4").exists() and (tmp_path / "c_crop.mp4").exists()
+    final = [(s.number, s.state) for s in queue.snapshot()]
+    assert final == [(1, JobState.CANCELLED), (3, JobState.DONE)]
+    assert queue.pending == 0
+    assert not queue.cancel(3) and not queue.cancel(99)
+
+
 # ------------------------------------------------------------------ a real process
 
 FAKE_FFMPEG = """

@@ -809,6 +809,8 @@ class CropQueue:
         self._lock = threading.Lock()
         self._submitted = 0
         self._cancel_upto = 0  # jobs numbered up to this are cancelled before they run
+        # Waiting jobs cancelled one by one; the worker still has to pass them.
+        self._cancelled: set[int] = set()
         self._control: JobControl | None = None
         self._statuses: dict[int, JobStatus] = {}
         # The worker is a daemon thread: without this, a closed GUI or a Ctrl+C at exit
@@ -826,8 +828,8 @@ class CropQueue:
 
     @property
     def pending(self) -> int:
-        """Jobs queued or running."""
-        return self._jobs.unfinished_tasks
+        """Jobs that are running or still going to run."""
+        return self._jobs.unfinished_tasks - len(self._cancelled)
 
     def snapshot(self) -> list[JobStatus]:
         """Every job in the order it was submitted, with the running one's progress."""
@@ -867,10 +869,30 @@ class CropQueue:
             control.cancel()
         return count
 
+    def cancel(self, number: int) -> bool:
+        """Cancel one job; return False if it has ended already.
+
+        As with ``cancel_all``, a running ffmpeg is ended and its unfinished output removed.
+        A waiting job shows as cancelled at once. The worker reports it when its turn comes,
+        so that results still arrive one at a time, from one thread.
+        """
+        with self._lock:
+            status = self._statuses.get(number)
+            if status is None or status.state.finished:
+                return False
+            if status.state is JobState.WAITING:
+                self._cancelled.add(number)
+                self._statuses[number] = replace(status, state=JobState.CANCELLED)
+                return True
+            control = self._control
+        if control is not None:
+            control.cancel()
+        return True
+
     def wait(self, timeout: float | None = None, poll: float = 0.2) -> bool:
         """Wait until every job is done; return False if ``timeout`` ran out first."""
         deadline = None if timeout is None else time.monotonic() + timeout
-        while self.pending:
+        while self._jobs.unfinished_tasks:
             if deadline is not None and time.monotonic() >= deadline:
                 return False
             time.sleep(poll)
@@ -888,7 +910,8 @@ class CropQueue:
                 continue
             control = JobControl(log)
             with self._lock:
-                cancelled = number <= self._cancel_upto
+                cancelled = number in self._cancelled or number <= self._cancel_upto
+                self._cancelled.discard(number)
                 self._control = None if cancelled else control
                 if not cancelled:
                     self._statuses[number] = JobStatus(number, job, JobState.RUNNING)
@@ -899,9 +922,10 @@ class CropQueue:
                 else:
                     result = self._run(job, log, control)
                 with self._lock:
-                    self._statuses[number] = JobStatus(
-                        number, job, _final_state(result), result=result
-                    )
+                    if number in self._statuses:  # not when cancelled and cleared from the list
+                        self._statuses[number] = JobStatus(
+                            number, job, _final_state(result), result=result
+                        )
                 on_result(result)
             except Exception as exc:  # keep the worker alive for the next job
                 log(f"crop report failed: {type(exc).__name__}: {exc}")

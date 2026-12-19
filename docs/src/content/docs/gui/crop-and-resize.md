@@ -22,6 +22,10 @@ The "Crop and resize" group sets what is done:
   accepted (`start`), when each one is done (`complete`) and when one fails (`warn`).
 - "Cancel processing", next to it, cancels the running job and every queued one, whether they
   came from "Process videos" or from a reservation.
+- To cancel one video only, press its **×** in the list on the right. The others go on. If the video
+  is being processed, its unfinished output is removed and the next video starts.
+
+  ![The list with one running and two waiting videos, each with an × button at its right end.](../../../assets/screenshots/queue-en.png)
 
 ## Example: keep only the video of a VLC window
 

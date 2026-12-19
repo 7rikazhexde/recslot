@@ -23,7 +23,7 @@ from recslot.config import (
     load_config,
     parse_config,
 )
-from recslot.crop import AUTO_CROP, preset_label
+from recslot.crop import AUTO_CROP, JobStatus, preset_label
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
@@ -537,6 +537,7 @@ class RecslotApp:
         self.queue_view = QueueView(
             on_open=lambda output: self._reveal(hide_home(str(output))),
             on_clear=self._clear_finished,
+            on_cancel=self._cancel_video,
         )
         self.log_box = ft.Container(
             # The selection area lets a drag select across several lines.
@@ -1270,6 +1271,14 @@ class RecslotApp:
         count = self.session.crop_queue.cancel_all()
         self.cancel_crops_button.disabled = True
         self._log(t("gui.log.cancelled", count=count), source="processing")
+        self.page.update()
+
+    def _cancel_video(self, job: JobStatus) -> None:
+        self._event("button: cancel one video")
+        if self.session.crop_queue.cancel(job.number):
+            name = job.job.source.name
+            self._log(t("gui.log.cancelled_one", name=name), source="processing")
+        self._show_queue()
         self.page.update()
 
     def _on_stop(self, e: ft.Event[ft.OutlinedButton]) -> None:
