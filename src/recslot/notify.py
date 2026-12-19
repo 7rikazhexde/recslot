@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from recslot import __version__
 from recslot.home import hide_home
 from recslot.i18n import t
+from recslot.tls import tls_context
 
 ENV_WEBHOOK_URL = "RECSLOT_DISCORD_WEBHOOK_URL"
 DEFAULT_USERNAME = "recslot notify bot"
@@ -145,7 +146,7 @@ def urllib_post(url: str, body: bytes, timeout: float) -> tuple[int, Mapping[str
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout, context=tls_context()) as response:
             return response.status, dict(response.headers), response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, dict(exc.headers or {}), exc.read()
