@@ -271,6 +271,26 @@ class TestRecordingFile:
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
 
+    def test_it_is_recorded_even_if_moved_before_the_run_ends(
+        self, app: App, tmp_path: Path
+    ) -> None:
+        gui = app.app
+        video = tmp_path / "Desktop 2026.12.19 - 21.00.00.01.mp4"
+        video.write_bytes(b"x" * 2048)
+        app.session.running = True
+        app.session.recording_file = video
+        gui._drain()
+        row = gui.queue_view._rows[video]
+
+        video.unlink()  # moved away by --output while the run is still ending
+        gui._drain()
+        assert row.state.value == t("gui.queue.recording", size="2.0 KB")
+
+        app.session.running = False
+        gui._drain()
+        assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
+        assert not row.folder.visible
+
 
 class TestConfirmation:
     def request(self, app: App) -> tuple[ConfirmRequest, list[bool]]:

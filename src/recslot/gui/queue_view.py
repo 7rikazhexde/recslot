@@ -84,6 +84,7 @@ class _Row:
     """One video; its controls are kept and updated, so that the list does not flicker."""
 
     def __init__(self, source: Path, output: Path, on_open: Callable[[Path], None]) -> None:
+        self.size = ""  # of a recording, kept once the file is moved away
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.folder = ft.IconButton(
@@ -148,9 +149,11 @@ class _Row:
         self.icon.icon = ft.Icons.FIBER_MANUAL_RECORD if recording.running else ft.Icons.VIDEO_FILE
         self.icon.color = ft.Colors.RED if recording.running else ft.Colors.ON_SURFACE_VARIANT
         exists = recording.path.is_file()
-        if exists:  # moved away by --output: keep the last size
+        if exists:  # --output moves it away, possibly before the run ends
+            self.size = format_size(recording.path)
+        if self.size:
             key = "recording" if recording.running else "recorded"
-            self.state.value = t(f"gui.queue.{key}", size=format_size(recording.path))
+            self.state.value = t(f"gui.queue.{key}", size=self.size)
         self.folder.visible = exists and not recording.running
 
 
