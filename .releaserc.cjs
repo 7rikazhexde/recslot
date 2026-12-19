@@ -93,14 +93,6 @@ module.exports = {
           ":bookmark: chore(release): v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}",
       },
     ],
-    [
-      "@semantic-release/github",
-      {
-        // The install command in the README uses releases/latest/download/install.ps1,
-        // so it always runs the script of the newest tag, never that of main. The
-        // release is published only after its assets are uploaded.
-        assets: [{ path: "scripts/install.ps1" }],
-      },
-    ],
+    "@semantic-release/github",
   ],
 };

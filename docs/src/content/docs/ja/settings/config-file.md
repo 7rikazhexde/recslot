@@ -3,7 +3,7 @@ title: 設定ファイル
 ---
 
 設定ファイルは `%APPDATA%\recslot\config.toml` に置きます（なくても動きます）。
-コマンドラインの指定が設定ファイルより優先されます。
+CLI のオプションが設定ファイルより優先されます。
 
 ```toml
 hotkey = "alt+f9"
@@ -25,10 +25,10 @@ Linux の `~` と同じ考え方です。
 
 ## 表示言語
 
-GUI、Discord の通知、コマンドラインのメッセージは、日本語（`ja`）か英語（`en`）で表示します。
+GUI、Discord の通知、CLI のメッセージは、日本語（`ja`）か英語（`en`）で表示します。
 両方の言語がインストールされ、recslot を起動するたびに次の順で言語を決めます。
 
-1. **コマンドライン**：`--lang ja` か `--lang en`（例：`recslot --lang en gui`）
+1. **CLI のオプション**：`--lang ja` か `--lang en`（例：`recslot --lang en gui`）
 2. **環境変数**：`RECSLOT_LANG`
 3. **設定ファイル**：`config.toml` の `language`（GUI の設定画面でも変えられます）
 4. **Windows の表示言語**：日本語なら `ja`、それ以外なら `en`

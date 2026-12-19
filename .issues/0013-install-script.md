@@ -1,7 +1,7 @@
 ---
 id: 13
 title: Install recslot with one PowerShell command
-status: in-progress
+status: done
 labels: [feature, docs]
 created: 2026-12-16
 ---
@@ -19,6 +19,18 @@ powershell -ExecutionPolicy ByPass -c "irm https://github.com/7rikazhexde/recslo
 A script fetched this way gets no "downloaded from the internet" mark, so
 SmartScreen does not stop it, and nothing needs signing. This is the short-term
 way to install; a regular Setup.exe is #14.
+
+## Outcome: withdrawn after 0.3.0
+
+The script mixed two groups of users. It installed uv, and changed `PATH`, on the
+PCs of people who only want to use recslot. Developers may have a uv and tools
+that they do not want changed. `scripts/install.ps1` is removed and no longer
+attached to releases:
+
+- GUI: the Windows installer (#14), which has no uv
+- `recslot` command: PyPI, with uv (recommended) or pip
+- Development: a clone and an existing uv, because the version and the development
+  packages are managed with uv. This is not a requirement for using recslot
 
 ## Tasks
 
@@ -40,8 +52,7 @@ way to install; a regular Setup.exe is #14.
 - [x] Test without uv and Python, and with Norton active: install, pin a version,
       update, CLI only, uninstall, uninstall with the settings (Windows
       PowerShell 5.1, all folders redirected to a test folder)
-- [ ] Run the one-liner itself after the first release that has the script
-      attached, as a new Windows user
+- [x] Remove the script, and split the README and the documentation by reader
 
 ## Notes
 

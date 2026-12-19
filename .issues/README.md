@@ -32,7 +32,7 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [10](0010-stopped-ffmpeg-falls-back-to-legacy.md) | Ending the GPU ffmpeg by hand starts the legacy method on the same file | done |
 | [11](0011-cancel-a-crop-job.md) | Cancel a crop/resize job, and stop it when the GUI is closed | done |
 | [12](0012-translate-value-check-errors.md) | Translate the error messages of value checks | done |
-| [13](0013-install-script.md) | Install recslot with one PowerShell command | in-progress |
+| [13](0013-install-script.md) | Install recslot with one PowerShell command | done |
 | [14](0014-windows-installer.md) | Build a Windows installer (Setup.exe) on each release | done |
 | [15](0015-bug-report-form.md) | Ask for the version and the steps in a GitHub bug report form | done |
 | [16](0016-queue-and-progress-view.md) | Show the processing queue and progress in the GUI, and the log on demand | done |

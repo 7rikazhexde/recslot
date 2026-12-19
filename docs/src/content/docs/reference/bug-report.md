@@ -50,7 +50,7 @@ Steps to reproduce:
 
 Only versions are copied, no folder names or settings.
 
-If your version has no **Versions** button, or you only use the command line, write what this
+If your version has no **Versions** button, or you only use the CLI, write what this
 command shows:
 
 ```powershell
@@ -63,7 +63,7 @@ In the GUI, press "Show log", select "Detailed (with GUI actions)" in the drop-d
 then press "Copy all". The log then also has the buttons you pressed, which makes it easier to follow what led
 to the problem. The log is gone once the window is closed, so copy it before that.
 
-On the command line, copy what the terminal shows. If you ran recslot with `--log-file`, that file
+With the CLI, copy what the terminal shows. If you ran recslot with `--log-file`, that file
 has the same log.
 
 The log shows your user folder as `%USERPROFILE%` and masks the webhook URL. Other folder names and

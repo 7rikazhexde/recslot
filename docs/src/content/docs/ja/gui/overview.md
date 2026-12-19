@@ -2,10 +2,8 @@
 title: GUI の使い方
 ---
 
-フォームで `recslot run` のオプションを設定して予約できるウィンドウもあります。
-GUI は任意の機能で、`gui` のオプション依存（[Flet](https://flet.dev)）が必要です。
-コマンドラインは、これがなくても動きます。
-`recslot-gui`（または `recslot gui`）で開きます（[インストール](/recslot/ja/getting-started/installation/)を参照）。
+スタートメニューから開きます。
+PyPI からインストールした場合は、`recslot-gui` で開きます。
 
 ![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
 

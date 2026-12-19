@@ -1,0 +1,60 @@
+---
+title: Overview
+---
+
+recslot is a Python tool for Windows that schedules NVIDIA App recordings, then crops and resizes them
+with ffmpeg.
+
+## Features
+
+- **Scheduled recording**: records the screen at the times you set
+- **Crop and resize**: cuts out the part you need and makes the video smaller
+- **Discord notifications**: tells you when a recording starts and ends (optional)
+
+## Distribution
+
+| | GUI | CLI |
+| --- | --- | --- |
+| Package | [Windows installer](https://github.com/7rikazhexde/recslot/releases/latest) (exe) | [PyPI](https://pypi.org/project/recslot/) package |
+| Launch | Start menu | `recslot` command |
+
+Both have the same features and share their settings.
+
+## Examples
+
+### GUI
+
+Set the times and the processing in the form, then press **Start reservation**.
+See [Using the GUI](/recslot/gui/overview/) for details.
+
+![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
+
+### CLI
+
+`recslot run` schedules a recording. This example uses `--dry-run` to go through it without sending keys.
+See [Schedule a recording](/recslot/cli/run/) for details.
+
+![A terminal running recslot run, with the log of the start and the stop.](../../../assets/screenshots/cli-run.png)
+
+## Workflow
+
+recslot does not record by itself. It operates NVIDIA App and ffmpeg for you.
+
+| | What recslot does | Details |
+| --- | --- | --- |
+| 1. Check | Checks whether a recording is already running | [Important notes](/recslot/reference/notes/) |
+| 2. Start | Sends NVIDIA App's recording hotkey at the start time | [Schedule a recording](/recslot/cli/run/) |
+| 3. Stop | Sends the hotkey again at the stop time | [Schedule a recording](/recslot/cli/run/) |
+| 4. Find the video | Finds the new file in NVIDIA App's gallery folder | [Recording folder](/recslot/settings/recording-folder/) |
+| 5. Crop and resize | Runs ffmpeg on the GPU and saves a new file. The recording is kept | [GUI](/recslot/gui/crop-and-resize/), [CLI](/recslot/cli/crop-and-resize/) |
+
+The hotkey is a toggle: the same key starts and stops a recording. That is why step 1 comes first.
+
+## Requirements
+
+| | What for |
+| --- | --- |
+| Windows 10 or 11 | Running recslot |
+| [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) and an NVIDIA GPU | Recording |
+| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Crop and resize |
+| Python 3.12 or later | CLI only (the exe includes it) |

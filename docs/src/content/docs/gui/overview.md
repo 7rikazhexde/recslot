@@ -2,9 +2,7 @@
 title: Using the GUI
 ---
 
-recslot also has a window where the options of `recslot run` are set in a form. The GUI is
-optional: it needs the `gui` extra ([Flet](https://flet.dev)), and the command line works without
-it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/getting-started/installation/).
+Open recslot from the Start menu, or with `recslot-gui` if you installed it from PyPI.
 
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 

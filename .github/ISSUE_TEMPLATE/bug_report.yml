@@ -28,9 +28,9 @@ body:
       label: Versions / バージョン
       description: >-
         In the window: information button at the top right > "Versions" > "Copy", then paste here.
-        Without that button, or on the command line: `recslot --version`. /
+        Without that button, or with the CLI: `recslot --version`. /
         ウィンドウの右上の情報ボタン >「バージョン情報」>「コピー」で、ここに貼り付けてください。
-        ボタンがない版やコマンドラインでは、`recslot --version` の結果を書いてください。
+        ボタンがない版や CLI では、`recslot --version` の結果を書いてください。
       render: text
     validations:
       required: true
@@ -40,10 +40,10 @@ body:
     attributes:
       label: How did you install it? / インストールの方法
       options:
-        - install.ps1
-        - uv / pip
         - Windows installer (Setup.exe)
+        - PyPI (uv or pip)
         - Clone
+        - Other (such as the earlier install.ps1) / その他
     validations:
       required: true
 

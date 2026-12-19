@@ -7,6 +7,10 @@ import starlightImageZoom from "starlight-image-zoom";
 export default defineConfig({
   site: "https://7rikazhexde.github.io",
   base: "/recslot",
+  redirects: {
+    "/getting-started/requirements": "/recslot/getting-started/overview/",
+    "/ja/getting-started/requirements": "/recslot/ja/getting-started/overview/",
+  },
   integrations: [
     starlight({
       title: "recslot",
@@ -32,7 +36,7 @@ export default defineConfig({
           label: "Getting started",
           translations: { ja: "はじめに" },
           items: [
-            { slug: "getting-started/requirements" },
+            { slug: "getting-started/overview" },
             { slug: "getting-started/installation" },
           ],
         },
@@ -41,8 +45,7 @@ export default defineConfig({
           items: [{ slug: "gui/overview" }, { slug: "gui/crop-and-resize" }, { slug: "gui/log" }],
         },
         {
-          label: "Command line",
-          translations: { ja: "コマンドライン" },
+          label: "CLI",
           items: [
             { slug: "cli/run" },
             { slug: "cli/stop-and-status" },

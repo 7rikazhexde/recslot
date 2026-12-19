@@ -2,7 +2,7 @@
 title: Configuration file
 ---
 
-`%APPDATA%\recslot\config.toml` (optional). Command-line options take precedence.
+`%APPDATA%\recslot\config.toml` (optional). CLI options take precedence.
 
 ```toml
 hotkey = "alt+f9"
@@ -24,11 +24,11 @@ Supported hotkeys: modifiers `ctrl`, `alt`, `shift`, `win` combined with `f1`-`f
 
 ## Display language
 
-The GUI, the Discord notifications and the command-line messages are shown in Japanese (`ja`)
+The GUI, the Discord notifications and the CLI messages are shown in Japanese (`ja`)
 or English (`en`). Both languages are installed; the language is chosen each time recslot
 starts, in this order:
 
-1. `--lang ja` or `--lang en` on the command line (`recslot --lang en gui`)
+1. `--lang ja` or `--lang en` as a CLI option (`recslot --lang en gui`)
 2. The `RECSLOT_LANG` environment variable
 3. `language` in `config.toml` (also in the GUI settings screen)
 4. The Windows display language: `ja` if it is Japanese, otherwise `en`
