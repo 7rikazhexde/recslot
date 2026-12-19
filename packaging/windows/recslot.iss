@@ -25,7 +25,6 @@ MinVersion=10.0
 ; Never let Setup close a running recslot: a recording would be left running.
 AppMutex=recslot.gui
 CloseApplications=no
-LicenseFile={#SourceDir}\LICENSE.txt
 SetupIconFile={#SourceDir}\recslot.ico
 UninstallDisplayIcon={app}\recslot.ico
 OutputDir={#OutputDir}
@@ -35,8 +34,8 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"
-; A translation for reference, followed by the original. Keep it in step with LICENSE.
+; Each license page ends with the text of LICENSE; the Japanese one has a translation first.
+Name: "en"; MessagesFile: "compiler:Default.isl"; LicenseFile: "LICENSE.en.txt"
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"; LicenseFile: "LICENSE.ja.txt"
 
 [Messages]
