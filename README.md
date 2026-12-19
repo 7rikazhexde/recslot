@@ -71,7 +71,8 @@ See [Installation](https://7rikazhexde.github.io/recslot/getting-started/install
 
 ## 🚀 Quick start
 
-> **Caution:** NVIDIA App uses the same hotkey to start and stop. If it is already recording, the start hotkey
+> [!CAUTION]
+> NVIDIA App uses the same hotkey to start and stop. If it is already recording, the start hotkey
 > stops that recording. Check that nothing is being recorded first.
 
 ### With the GUI
