@@ -1,3 +1,21 @@
+# [v0.5.1](https://github.com/7rikazhexde/recslot/compare/v0.5.0...v0.5.1) (2026-12-19)
+
+## 🐛 Bug Fixes
+
+- 🐛 [`09e929c`](https://github.com/7rikazhexde/recslot/commit/09e929c63621aacb20161692c80df0df52adb508) Keep the start and stop choices in place in the GUI form
+- 🐛 [`66b0bfe`](https://github.com/7rikazhexde/recslot/commit/66b0bfe1da075e1021f41b86179091b0024e0cf7) Say in the GUI when a recording stops on the next day
+- 🐛 [`918fea0`](https://github.com/7rikazhexde/recslot/commit/918fea0f1f07f7e41916083799914a9a6f1b0682) Mark an end time on the next day while it is typed
+- 🐛 [`591e0e1`](https://github.com/7rikazhexde/recslot/commit/591e0e14e7bd02b611077ba946c378161e237bbe) Point out short recordings and an end time on the next day
+
+## 🚑 Critical Hotfixes
+
+- 🚑 [`ec08888`](https://github.com/7rikazhexde/recslot/commit/ec08888dc6d76b57399dc67fa20f39d32bad44f8) Judge the times typed in the GUI form as times
+
+## 📝 Documentation
+
+- 📝 [`d8a7d22`](https://github.com/7rikazhexde/recslot/commit/d8a7d22962766abd58bb2e4be3b019df8d156cad) Show version 0.5.0 and the × button in the docs pictures
+- 📝 [`ede97c9`](https://github.com/7rikazhexde/recslot/commit/ede97c977ec2cdd509e5be2e6b7278120bf7ec13) Show the × button in the reservation and README videos
+
 # [v0.5.0](https://github.com/7rikazhexde/recslot/compare/v0.4.1...v0.5.0) (2026-12-19)
 
 ## ✨ New Features
