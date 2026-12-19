@@ -32,7 +32,8 @@ The "Videos" list shows, from top to bottom:
 
 The file button opens the folder in Explorer with the file selected. It does not play the video.
 
-"Clear finished" removes the finished videos from the list. No file is deleted.
+Recorded and finished videos stay, the latest first, until "Clear finished" removes them from the
+list. No file is deleted.
 
 ## Light and dark mode
 

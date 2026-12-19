@@ -473,3 +473,9 @@ class TestRecordingFile:
         session.wait(30)
         assert session.recording_file == output / self.NAME
         assert (output / self.NAME).is_file()
+
+        session.start(FormValues(duration="3s", watch_dir=str(watch), dry_run=True))
+        assert session.earlier_recordings == [output / self.NAME]
+        assert session.recording_file is None
+        session.stop()
+        session.wait(15)

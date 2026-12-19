@@ -1364,15 +1364,17 @@ class RecslotApp:
         self.page.update()
 
     def _show_queue(self) -> None:
-        path = self.session.recording_file
-        recording = None if path is None else Recording(path, self.session.running)
+        recordings = [Recording(path, False) for path in self.session.earlier_recordings]
+        if self.session.recording_file is not None:
+            recordings.append(Recording(self.session.recording_file, self.session.running))
         self.queue_view.show(
-            self.session.crop_queue.snapshot(), recording, self.log_open and self.short
+            self.session.crop_queue.snapshot(), recordings, self.log_open and self.short
         )
 
     def _clear_finished(self) -> None:
         self._event("button: clear finished videos")
         self.session.crop_queue.forget_finished()
+        self.session.earlier_recordings.clear()
         if not self.session.running:
             self.session.recording_file = None
         self._show_queue()

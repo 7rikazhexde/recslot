@@ -82,6 +82,7 @@ class FakeSession:
         self.calls: list[str] = []
         self.shown = Progress(None, None, None, None)
         self.recording_file: Path | None = None
+        self.earlier_recordings: list[Path] = []
 
     def start(self, form: FormValues) -> None:
         if self.error:
@@ -267,6 +268,34 @@ class TestRecordingFile:
         gui._drain()
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
         assert not row.file_button.visible
+
+        app.press(gui.queue_view.clear_button)
+        assert list(gui.queue_view._rows) == [1]
+
+    def test_earlier_recordings_stay_until_cleared(
+        self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
+    ) -> None:
+        gui = app.app
+        first, second = tmp_path / "first.mp4", tmp_path / "second.mp4"
+        for video in (first, second):
+            video.write_bytes(b"x" * 2048)
+        app.session.recording_file = first
+        gui._drain()
+        ffmpeg.submit(tmp_path, "a.mp4")
+        assert ffmpeg.started.wait(5)
+
+        app.session.running = True  # the next reservation
+        app.session.earlier_recordings = [first]
+        app.session.recording_file = second
+        gui._drain()
+        rows = gui.queue_view._rows
+        assert list(rows) == [second, 1, first]
+        assert rows[second].state.value == t("gui.queue.recording", size="2.0 KB")
+        assert rows[first].state.value == t("gui.queue.recorded", size="2.0 KB")
+
+        app.session.running = False
+        gui._drain()
+        assert list(gui.queue_view._rows) == [1, second, first]
 
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]

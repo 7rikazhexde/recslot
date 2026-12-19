@@ -450,6 +450,8 @@ class RunSession:
         self._thread: threading.Thread | None = None
         # The file of the current or last recording, for display only.
         self.recording_file: Path | None = None
+        # Those of the reservations before it, until the list is cleared.
+        self.earlier_recordings: list[Path] = []
         self._watch_dir: Path | None = None
         self._finder: threading.Thread | None = None
         # One queue for the whole session: crops continue while the next run waits or records.
@@ -483,6 +485,8 @@ class RunSession:
         except USER_ERRORS as exc:
             raise FormError(str(exc)) from exc
 
+        if self.recording_file is not None:
+            self.earlier_recordings.append(self.recording_file)
         self.recording_file = None
         self._finder = None
         self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir

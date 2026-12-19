@@ -1,6 +1,6 @@
 """The list of videos: the one being recorded, then those being processed, waiting or finished."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,29 +32,24 @@ SHORT_MAX_HEIGHT = 56
 
 @dataclass(frozen=True)
 class Recording:
-    """The file of the current recording, or of the last one once ``running`` is False."""
+    """The file of the current recording, or of an earlier one if ``running`` is False."""
 
     path: Path
     running: bool
 
 
-def box_height(jobs: list[JobStatus], limit: int, recording: bool = False) -> int:
-    rows = len(jobs) + recording
-    content = sum(
-        ROW_HEIGHT
-        + (BAR_HEIGHT if job.state is JobState.RUNNING else 0)
-        + (ERROR_HEIGHT if job.state is JobState.FAILED else 0)
-        for job in jobs
-    ) + (ROW_HEIGHT if recording else 0)
+def box_height(jobs: list[JobStatus], limit: int, recordings: int = 0) -> int:
+    rows = len(jobs) + recordings
+    content = (
+        sum(
+            ROW_HEIGHT
+            + (BAR_HEIGHT if job.state is JobState.RUNNING else 0)
+            + (ERROR_HEIGHT if job.state is JobState.FAILED else 0)
+            for job in jobs
+        )
+        + ROW_HEIGHT * recordings
+    )
     return min(limit, content + ROW_SPACING * (rows - 1) + 2 * PADDING)
-
-
-def in_display_order(jobs: list[JobStatus]) -> list[JobStatus]:
-    """Running, then waiting in their order, then finished with the latest first."""
-    running = [job for job in jobs if job.state is JobState.RUNNING]
-    waiting = [job for job in jobs if job.state is JobState.WAITING]
-    finished = [job for job in jobs if job.state.finished]
-    return running + waiting + finished[::-1]
 
 
 def title_text(jobs: list[JobStatus]) -> str:
@@ -162,6 +157,8 @@ class QueueView:
     def __init__(self, on_open: Callable[[Path], None], on_clear: Callable[[], None]) -> None:
         self._on_open = on_open
         self._rows: dict[int | Path, _Row] = {}
+        # The finished rows, in the order in which they finished.
+        self._finished: list[int | Path] = []
         self.title = ft.Text(t("gui.queue.title"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.clear_button = ft.TextButton(
             t("gui.queue.clear"),
@@ -191,28 +188,40 @@ class QueueView:
         )
 
     def show(
-        self, jobs: list[JobStatus], recording: Recording | None = None, short: bool = False
+        self, jobs: list[JobStatus], recordings: Sequence[Recording] = (), short: bool = False
     ) -> None:
-        """Update the list; ``short`` leaves it room for little more than one line."""
-        rows: dict[int | Path, _Row] = {}
-        if recording is not None:
+        """Update the list; ``short`` leaves it room for little more than one line.
+
+        The current recording, the running job, those waiting in their order, then
+        everything finished with the latest first.
+        """
+        shown: dict[int | Path, _Row] = {}
+        for recording in recordings:
             path = recording.path
-            rows[path] = self._rows.get(path) or _Row(path, path, self._on_open)
-            rows[path].show_recording(recording)
-        for job in in_display_order(jobs):
+            shown[path] = self._rows.get(path) or _Row(path, path, self._on_open)
+            shown[path].show_recording(recording)
+        for job in jobs:
             row = self._rows.get(job.number)
             if row is None:
                 row = _Row(job.job.source, job.job.output, self._on_open)
             row.show_job(job)
-            rows[job.number] = row
+            shown[job.number] = row
+
+        ended: list[int | Path] = [item.path for item in recordings if not item.running]
+        ended += [job.number for job in jobs if job.state.finished]
+        self._finished = [key for key in self._finished if key in ended]
+        self._finished += [key for key in ended if key not in self._finished]
+        order: list[int | Path] = [item.path for item in recordings if item.running]
+        order += [job.number for job in jobs if job.state is JobState.RUNNING]
+        order += [job.number for job in jobs if job.state is JobState.WAITING]
+        rows = {key: shown[key] for key in order + self._finished[::-1]}
         if list(rows) != list(self._rows):
             self.list.controls = [row.control for row in rows.values()]
         self._rows = rows
 
         self.title.value = title_text(jobs)
-        ended = recording is not None and not recording.running
-        self.clear_button.visible = ended or any(job.state.finished for job in jobs)
+        self.clear_button.visible = bool(ended)
         self.empty.visible = not rows
         self.list.visible = bool(rows)
         limit = SHORT_MAX_HEIGHT if short else MAX_HEIGHT
-        self.box.height = box_height(jobs, limit, recording is not None) if rows else None
+        self.box.height = box_height(jobs, limit, len(recordings)) if rows else None
