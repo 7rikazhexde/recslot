@@ -218,6 +218,17 @@ class TestReservation:
         assert app.app.countdown.value == "01:01:01"
         assert "21:00:00" in (app.app.times.value or "")
 
+    def test_the_panel_does_not_count_after_the_stop(self, app: App) -> None:
+        # Stopped early: the planned stop time is still ahead.
+        app.session.running = True
+        app.session.shown = Progress(
+            Status.STOPPING, 9, datetime(2026, 12, 19, 21), datetime(2026, 12, 19, 22)
+        )
+        app.app._drain()
+        assert app.app.status_label.value == t("gui.status.stopping")
+        assert app.app.countdown.value == "--:--:--"
+        assert app.app.times.value == t("gui.status.saving_file")
+
     def test_the_panel_is_idle_without_a_run(self, app: App) -> None:
         app.app._drain()
         assert app.app.status_label.value == t("gui.status.idle")

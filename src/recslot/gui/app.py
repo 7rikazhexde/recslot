@@ -105,7 +105,7 @@ SOURCE_KEYS = {
 STATUS_KEYS = {
     Status.WAITING: ("gui.status.waiting", ft.Icons.SCHEDULE),
     Status.RECORDING: ("gui.status.recording", ft.Icons.FIBER_MANUAL_RECORD),
-    Status.STOPPING: ("gui.status.stopping", ft.Icons.STOP),
+    Status.STOPPING: ("gui.status.stopping", ft.Icons.SAVE),
 }
 # Room on the right of a scrolling dialog, so that its scrollbar does not cover the fields.
 SCROLLBAR_GUTTER = 16
@@ -1552,6 +1552,11 @@ class RecslotApp:
         self.status_icon.color = (
             ft.Colors.RED if progress.status is Status.RECORDING else ft.Colors.PRIMARY
         )
+        if progress.status is Status.STOPPING:
+            # Nothing is left to count: the planned stop time means nothing after "Stop".
+            self.countdown.value = "--:--:--"
+            self.times.value = t("gui.status.saving_file")
+            return
         self.countdown.value = (
             format_remaining(progress.remaining_seconds)
             if progress.remaining_seconds is not None
