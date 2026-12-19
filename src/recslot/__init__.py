@@ -1,3 +1,3 @@
-"""Schedule screen recordings by sending start/stop hotkeys at given times."""
+"""Schedule NVIDIA App screen recordings, then crop and resize them with ffmpeg."""
 
 __version__ = "0.4.0"

@@ -5,11 +5,11 @@ title: Important notes
 ## How the hotkey works
 
 :::caution[The hotkey is a toggle]
-recslot cannot read the recorder's actual state. If a recording is already running when the start
+recslot cannot read NVIDIA App's actual state. If a recording is already running when the start
 hotkey is sent, that recording is *stopped* instead.
 :::
 
-- Enable the hotkey and the recording feature in your recorder. recslot only presses keys.
+- Enable the hotkey and the recording feature in NVIDIA App. recslot only presses keys.
 - Keys are sent with `SendInput` using scan codes, because some overlay applications ignore events
   that carry only a virtual-key code.
 

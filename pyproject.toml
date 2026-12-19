@@ -1,7 +1,7 @@
 [project]
 name = "recslot"
 version = "0.4.0"
-description = "Schedule screen recordings on Windows by sending start/stop hotkeys at given times."
+description = "Schedule NVIDIA App screen recordings on Windows, then crop and resize them with ffmpeg."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

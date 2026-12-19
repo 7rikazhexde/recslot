@@ -7,8 +7,8 @@ with ffmpeg.
 
 ## Features
 
-- **Scheduled recording**: records the screen at the times you set
-- **Crop and resize**: cuts out the part you need and makes the video smaller
+- **Scheduled recording**: records the screen with NVIDIA App at the times you set
+- **Crop and resize**: cuts the part you need out of a video and makes it smaller
 - **Discord notifications**: tells you when a recording starts and ends (optional)
 
 ## Distribution
@@ -56,5 +56,5 @@ The hotkey is a toggle: the same key starts and stops a recording. That is why s
 | --- | --- |
 | Windows 10 or 11 | Running recslot |
 | [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) and an NVIDIA GPU | Recording |
-| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Crop and resize |
+| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) and an NVIDIA GPU | Crop and resize |
 | Python 3.12 or later | CLI only (the exe includes it) |

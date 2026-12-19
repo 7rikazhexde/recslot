@@ -2,12 +2,12 @@
 title: Schedule a recording (recslot run)
 ---
 
-`recslot run` sends the recorder's hotkey at the time you give to start recording, and sends it
-again at the end time, or after the duration, to stop. With NVIDIA App the default hotkey
-(`Alt+F9`) works as it is.
+`recslot run` uses the recording feature of NVIDIA App. It sends the recording hotkey (`Alt+F9` by
+default) at the time you give to start recording, and sends it again at the end time, or after the
+duration, to stop.
 
 :::caution[The hotkey is a toggle]
-recslot cannot read the recorder's state. If a recording is already running when the start
+recslot cannot read NVIDIA App's state. If a recording is already running when the start
 hotkey is sent, that recording stops instead of starting. So right before the start, recslot
 estimates whether a recording is in progress and, if one seems to be, asks whether to continue.
 See [Important notes](/recslot/reference/notes/) for how the estimate works.
@@ -48,9 +48,9 @@ next day.
 recslot run --start 23:30 --end 01:00
 ```
 
-### Match the recorder's hotkey
+### Match NVIDIA App's hotkey
 
-If you changed the recorder's hotkey, give the same key with `--hotkey`. This starts and stops
+If you changed NVIDIA App's hotkey, give the same key with `--hotkey`. This starts and stops
 with `Ctrl+Shift+F9`.
 
 ```powershell
@@ -71,8 +71,8 @@ recslot run --start 21:00 --duration 30m --dry-run
 
 ### Leave a margin around the recording
 
-`--margin` sends the start hotkey that much earlier and the stop hotkey that much later. A
-recorder takes a moment to react to a hotkey; in testing, a recording came out about 0.25 seconds
+`--margin` sends the start hotkey that much earlier and the stop hotkey that much later.
+NVIDIA App takes a moment to react to a hotkey; in testing, a recording came out about 0.25 seconds
 shorter than asked. A margin of about `1s`, as below, records the whole period.
 
 ```powershell

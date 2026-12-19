@@ -394,7 +394,7 @@ class TestCliCrop:
             gallery_reader=lambda: tmp_path,
         )
         assert code == 0 and waited == [True]
-        assert "Cropping 1 recording(s) in the background" in out.getvalue()
+        assert "Processing 1 recording(s) in the background" in out.getvalue()
 
 
 # ---------------------------------------------------------------- GUI form

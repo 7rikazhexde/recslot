@@ -6,8 +6,8 @@ recslot は、NVIDIA App の録画を予約し、録画した動画を ffmpeg �
 
 ## 機能
 
-- **予約録画**：指定した時刻に画面を録画する
-- **crop処理、resize処理**：動画から必要な範囲を切り出し、サイズを小さくする
+- **予約録画**：NVIDIA App の録画機能を使い、指定した時刻に画面を録画する
+- **crop処理、resize処理**：指定した動画から必要な範囲を切り出し、サイズを小さくする
 - **Discord への通知**：録画の開始と終了を知らせる（任意）
 
 ## 提供形態
@@ -57,5 +57,5 @@ recslot 自体は録画をせず、NVIDIA App と ffmpeg を代わりに操作�
 | --- | --- |
 | Windows 10 または 11 | recslot の実行 |
 | [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) と NVIDIA GPU | 録画 |
-| `ffmpeg` と `ffprobe`（`PATH` の設定が必要。[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | crop処理、resize処理 |
+| `ffmpeg` と `ffprobe`（`PATH` の設定が必要。[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）と NVIDIA GPU | crop処理、resize処理 |
 | Python 3.12 以上 | CLI のみ（exe には同梱） |
