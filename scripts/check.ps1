@@ -1,5 +1,5 @@
 # Rebuild the project environment if needed, then run the formatter check, the linter, the tests
-# and the pre-commit hooks (markdownlint included).
+# and the prek hooks (markdownlint included).
 # Usage (from anywhere): pwsh -NoProfile -File <repo>\scripts\check.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -29,13 +29,13 @@ Write-Host '== pytest' -ForegroundColor Cyan
 uv run pytest -q
 if ($LASTEXITCODE -ne 0) { $failed += 'pytest' }
 
-# pre-commit's --all-files only sees tracked files, so pass every file that would be
+# prek's --all-files only sees tracked files, so pass every file that would be
 # committed (tracked or new, minus .gitignore) explicitly. Hooks that fix files
 # (ruff format, ruff check --fix) report a failure when they changed something.
-Write-Host '== pre-commit (markdownlint and the other hooks)' -ForegroundColor Cyan
+Write-Host '== prek (markdownlint and the other hooks)' -ForegroundColor Cyan
 $files = @(git ls-files --cached --others --exclude-standard)
-uv run pre-commit run --files @files
-if ($LASTEXITCODE -ne 0) { $failed += 'pre-commit' }
+uv run prek run --files @files
+if ($LASTEXITCODE -ne 0) { $failed += 'prek' }
 
 if ($failed) {
     Write-Host "FAILED: $($failed -join ', ')" -ForegroundColor Red

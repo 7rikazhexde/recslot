@@ -1,8 +1,10 @@
-# Install once with: uv run pre-commit install
-# Run on everything with: uv run pre-commit run --all-files
+# Read by prek (https://github.com/j178/prek), not by pre-commit: it does not know `repo: builtin`.
+# Install once with: uv run prek install
+# Run on everything with: uv run prek run --all-files
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+  # These run inside prek. The pre-commit-hooks repository would install an .exe for each of
+  # them, and an antivirus can hold such a file back (Norton CyberCapture did).
+  - repo: builtin
     hooks:
       - id: check-toml
       - id: check-yaml
@@ -26,9 +28,8 @@ repos:
         language: system
         types: [python]
 
-  # markdownlint runs through npx with a pinned version: pre-commit's own
-  # Node.js download fails on this Windows machine (OpenSSL), and the version
-  # matches what the VS Code extension reports. Needs Node.js on PATH.
+  # markdownlint runs through npx with a pinned version, which matches what the
+  # VS Code extension reports. Needs Node.js on PATH.
   - repo: local
     hooks:
       - id: markdownlint-cli2

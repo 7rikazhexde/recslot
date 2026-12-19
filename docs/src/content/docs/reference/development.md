@@ -27,7 +27,7 @@ uv sync --extra gui
 Run the checks automatically before every commit.
 
 ```powershell
-uv run pre-commit install
+uv run prek install
 ```
 
 ## Commands

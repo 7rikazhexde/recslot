@@ -27,7 +27,7 @@ uv sync --extra gui
 コミットの前に、検査を自動で実行するようにします。
 
 ```powershell
-uv run pre-commit install
+uv run prek install
 ```
 
 ## コマンド
