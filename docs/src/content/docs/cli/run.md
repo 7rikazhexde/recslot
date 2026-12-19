@@ -165,5 +165,5 @@ deleted, see [Files recslot makes](/recslot/settings/config-file/#files-recslot-
 - **0**: the recording finished (including when stopped with `recslot stop` while recording)
 - **1**: error, including when a hotkey could not be sent (see [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent))
 - **2**: invalid arguments
-- **3**: cancelled before the recording started (no key was sent)
+- **3**: cancelled before the recording started (no key was sent), including when the end time passed first
 - **130**: interrupted with Ctrl+C

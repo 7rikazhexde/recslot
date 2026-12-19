@@ -35,6 +35,15 @@ No recording ever started with an invalid time: the start button refused it.
 - `24:01` is an error, not 0:01 of the next day.
 - Full-width digits and colons (`１：００`) are an error, in the window and in the
   command. Before, `１:００` with a plain colon was accepted.
+- An end time that has just passed is still taken as the next day.
+- The next day is also pointed out below the start button, in blue and not as a
+  warning: it may be what the user wants.
+- A recording shorter than 10 seconds gets a warning below the start button, and
+  can be started. The check before the start takes 3 seconds or more and 5 are
+  allowed for it; 10 doubles that for slower PCs. It is not a measured value.
+- When the end time passes after the start button but before the start key (a
+  slow check or an answer to "already recording?"), the reservation is cancelled
+  and no key is sent. Before, the stop key followed the start key at once.
 
 ## Tasks
 
@@ -44,5 +53,8 @@ No recording ever started with an invalid time: the start button refused it.
 - [x] Refuse to start with a marked field, with tests
 - [x] Errors instead of an `OverflowError`
 - [x] Try it in the real window in both languages
+- [x] Point out the next day below the start button
+- [x] Warn about a recording shorter than 10 seconds
+- [x] Cancel when the end time passes before the start key
 - [ ] Release it as a patch
 - [ ] Retake the docs pictures and videos that show the form

@@ -53,6 +53,8 @@ mark_next_day = "{name} (next day)"
 mark_past = "{name} (past)"
 mark_error = "{name} (invalid)"
 error_in = "{name}: {reason}"
+next_day_info = "The end time is on the next day"
+short = "The recording is short and may not be captured accurately"
 margin = "Margin (s)"
 hotkey = "Hotkey"
 stop_hotkey = "Stop hotkey"
@@ -348,6 +350,9 @@ none = "No recording found to move"
 cancelled = "Reservation cancelled"
 not_confirmed = "Reservation cancelled (could not ask for confirmation)"
 body = "A recording may already be running, and the start hotkey would stop it, so no key was sent."
+
+[notify.end_passed]
+body = "The end time {time} passed before the recording could start, so no key was sent."
 
 [notify.error]
 title = "recslot ran into an error"

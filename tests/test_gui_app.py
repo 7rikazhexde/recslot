@@ -261,6 +261,35 @@ class TestStartAndStopChoice:
         assert gui.error.visible
         assert (start or end or duration) in (gui.error.value or "") or duration
 
+    def test_the_next_day_is_pointed_out_but_starts(self, app: App) -> None:
+        gui = app.app
+        gui.start_mode.selected, gui.stop_mode.selected = ["time"], ["end"]
+        gui.start_time.value = "23:59:59"
+        gui._drain()
+        assert not gui.next_day_info.visible
+
+        gui.end_time.value = "8:00"
+        gui._drain()
+        assert gui.next_day_info.visible
+        assert not gui.short_warning.visible
+        assert not gui.error.visible
+
+        app.press(gui.start_button)
+        assert len(app.session.started) == 1
+
+    def test_a_short_recording_is_warned_about_but_starts(self, app: App) -> None:
+        gui = app.app
+        gui.duration.value = "10s"
+        gui._drain()
+        assert not gui.short_warning.visible
+
+        gui.duration.value = "5s"
+        gui._drain()
+        assert gui.short_warning.visible
+
+        app.press(gui.start_button)
+        assert len(app.session.started) == 1
+
     def test_a_field_that_is_not_in_use_does_not_matter(self, app: App) -> None:
         gui = app.app
         gui.start_time.value = gui.end_time.value = "24:01"  # "now" and a duration are chosen

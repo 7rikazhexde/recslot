@@ -302,6 +302,38 @@ class TestConfirmation:
         assert check_times[-2]  # [-1] is the check after stopping == START - timedelta(seconds=5)
 
 
+class TestEndPassedBeforeStart:
+    def _run(self, harness: Harness, answer_after: float, margin: float = 0) -> Outcome:
+        harness.detector.results = [Detection.RECORDING_LIKELY]
+        now = harness.clock.now()
+        confirm = harness.prompter.confirm
+
+        def slow_confirm(*args: object) -> Answer:
+            harness.clock.sleep(answer_after)
+            return confirm(*args)  # type: ignore[arg-type]
+
+        harness.prompter.confirm = slow_confirm  # type: ignore[method-assign]
+        planned = Schedule(
+            start_at=now, end_at=now + timedelta(seconds=20), margin=timedelta(seconds=margin)
+        )
+        self.notifier = RecordingNotifier()
+        return harness.runner(planned, watch_dir=WATCH, notifier=self.notifier).run()
+
+    @pytest.mark.parametrize(("seconds", "margin"), [(20, 0), (30, 0), (21, 5)])
+    def test_no_key_is_sent(self, harness: Harness, seconds: float, margin: float) -> None:
+        assert self._run(harness, seconds, margin) is Outcome.CANCELLED
+        assert harness.sender.sent == []
+        assert "passed before the recording started" in harness.log
+        assert [sent.kind for sent in self.notifier.sent] == ["warn"]
+        assert harness.store.read() is None
+
+    def test_an_answer_in_time_records_until_the_end(self, harness: Harness) -> None:
+        end = harness.clock.now() + timedelta(seconds=20)
+        assert self._run(harness, 15) is Outcome.COMPLETED
+        assert len(harness.sender.sent) == 2
+        assert harness.sender.sent[1][0] == end
+
+
 def _raise_keyboard_interrupt() -> None:
     raise KeyboardInterrupt
 

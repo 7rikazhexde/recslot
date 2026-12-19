@@ -14,6 +14,10 @@ from recslot.schedule import (
     validate_duration,
 )
 
+# A recording shorter than this may come out cut short: the check before the start takes
+# 3 s or more (5 s are allowed for it), and this doubles that for a slower PC.
+SHORT_RECORDING = timedelta(seconds=10)
+
 # The beginning of a valid HH:MM[:SS] or duration: no error while it is being typed.
 _TIME_START = re.compile(r"(?:[01]?[0-9]|2[0-3])(?::(?:[0-5][0-9]?(?::(?:[0-5][0-9]?)?)?)?)?")
 _DURATION_START = re.compile(r"(?:[0-9]{1,5}h)?(?:[0-9]{1,5}m)?(?:[0-9]{1,5})?", re.IGNORECASE)
@@ -30,6 +34,7 @@ class Mark(Enum):
 class Check:
     mark: Mark = Mark.NONE
     reason: str = ""
+    short: bool = False  # valid, but shorter than SHORT_RECORDING
 
 
 def _bad_text(error: ScheduleError, text: str, beginning: re.Pattern[str], typing: bool) -> Check:
@@ -71,7 +76,8 @@ def check_end(now: datetime, start: str | None, text: str, *, typing: bool) -> C
         return Check()  # the start time is the wrong one, and is marked itself
     assert schedule.end_at is not None
     next_day = schedule.end_at.date() > schedule.start_at.date()
-    return Check(Mark.NEXT_DAY if next_day else Mark.NONE)
+    short = schedule.end_at - schedule.start_at < SHORT_RECORDING
+    return Check(Mark.NEXT_DAY if next_day else Mark.NONE, short=short)
 
 
 def check_duration(text: str, *, typing: bool) -> Check:
@@ -85,4 +91,4 @@ def check_duration(text: str, *, typing: bool) -> Check:
         validate_duration(duration)
     except ScheduleError as exc:
         return Check(Mark.ERROR, str(exc))
-    return Check()
+    return Check(short=duration < SHORT_RECORDING)

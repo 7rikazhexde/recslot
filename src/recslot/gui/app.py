@@ -341,6 +341,23 @@ class RecslotApp:
         self.notify_menu = ft.ContextMenu(content=self.notify)
         self._refresh_notify()
         self.error = ft.Text("", color=ft.Colors.ERROR, size=13, visible=False)
+        # Blue and not red: an end time on the next day may well be what the user wants.
+        self.next_day_info = ft.Row(
+            [
+                ft.Icon(ft.Icons.INFO_OUTLINE, size=18),
+                ft.Text(t("gui.form.next_day_info"), size=13, expand=True),
+            ],
+            spacing=8,
+            visible=False,
+        )
+        self.short_warning = ft.Row(
+            [
+                ft.Icon(ft.Icons.WARNING_AMBER, size=18, color=ft.Colors.ERROR),
+                ft.Text(t("gui.form.short"), color=ft.Colors.ERROR, size=13, expand=True),
+            ],
+            spacing=8,
+            visible=False,
+        )
 
         form_fields = ft.Column(
             [
@@ -567,6 +584,8 @@ class RecslotApp:
             [
                 self.status_panel,
                 ft.Row([self.start_button, self.stop_button], spacing=8),
+                self.next_day_info,
+                self.short_warning,
                 self.error,
                 self.notice,
                 self.queue_view.control,
@@ -1241,14 +1260,13 @@ class RecslotApp:
             self.video_target.value = path
             self._field_changed(self.video_target)
 
+    def _is_dark(self) -> bool:
+        if self.page.theme_mode is ft.ThemeMode.SYSTEM:
+            return self.page.platform_brightness == ft.Brightness.DARK
+        return self.page.theme_mode is ft.ThemeMode.DARK
+
     def _toggle_theme(self, e: ft.Event[ft.IconButton]) -> None:
-        dark = self.page.platform_brightness == ft.Brightness.DARK
-        if self.page.theme_mode is ft.ThemeMode.DARK or (
-            self.page.theme_mode is ft.ThemeMode.SYSTEM and dark
-        ):
-            self.page.theme_mode = ft.ThemeMode.LIGHT
-        else:
-            self.page.theme_mode = ft.ThemeMode.DARK
+        self.page.theme_mode = ft.ThemeMode.LIGHT if self._is_dark() else ft.ThemeMode.DARK
         self._event(f"button: theme -> {self.page.theme_mode.value}")
         self.page.update()
 
@@ -1587,9 +1605,16 @@ class RecslotApp:
     def _check_times(self) -> None:
         """Mark the time fields with how the start button will read them."""
         if self.session.running:
+            self.short_warning.visible = self.next_day_info.visible = False
             return  # the status card shows the planned stop
-        for field, name, check in self._time_checks():
+        checks = self._time_checks()
+        for field, name, check in checks:
             self._mark_field(field, name, check)
+        self.short_warning.visible = any(check.short for _, _, check in checks)
+        self.next_day_info.visible = any(check.mark is Mark.NEXT_DAY for _, _, check in checks)
+        blue = ft.Colors.BLUE_300 if self._is_dark() else ft.Colors.BLUE_700
+        for part in self.next_day_info.controls:
+            part.color = blue  # type: ignore[attr-defined]
 
     def _mark_field(self, field: ft.TextField, name: str, check: Check) -> None:
         # In the label: an error text under the field would move the form.

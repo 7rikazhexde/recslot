@@ -52,6 +52,8 @@ mark_next_day = "{name}（翌日）"
 mark_past = "{name}（過去）"
 mark_error = "{name}（入力エラー）"
 error_in = "{name}：{reason}"
+next_day_info = "翌日の時刻が入力されています"
+short = "録画時間が短いため、正確に記録できない場合があります"
 margin = "マージン（秒）"
 hotkey = "ホットキー"
 stop_hotkey = "停止キー"
@@ -347,6 +349,9 @@ none = "移動する録画ファイルが見つかりませんでした"
 cancelled = "予約を取り消しました"
 not_confirmed = "確認できないため予約を取り消しました"
 body = "すでに録画中の可能性があり、開始キーを送ると今の録画が止まるため、キーを送りませんでした。"
+
+[notify.end_passed]
+body = "録画を始める前に終了時刻 {time} を過ぎたため、キーを送りませんでした。"
 
 [notify.error]
 title = "recslot でエラーが発生しました"

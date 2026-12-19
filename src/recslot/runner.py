@@ -46,7 +46,9 @@ ALREADY_RECORDING_WARNING = (
 class Outcome(Enum):
     COMPLETED = "completed"  # recorded until the scheduled stop time
     STOPPED = "stopped"  # recording stopped early by `recslot stop`
-    CANCELLED = "cancelled"  # nothing was sent (stop request or declined confirmation)
+    CANCELLED = (
+        "cancelled"  # nothing was sent (stop request, declined confirmation, end time passed)
+    )
     INTERRUPTED = "interrupted"  # Ctrl+C
     # A hotkey could not be sent. Nothing is retried: before the recording the
     # reservation is cancelled; during it the recording is left as it is and
@@ -256,6 +258,8 @@ class Runner:
             return self._cancel_waiting()
 
         started_at = self._clock.now()
+        if schedule.end_at is not None and started_at >= schedule.end_at:
+            return self._cancel_end_passed(schedule.end_at)
         try:
             self._send(self.options.hotkey, "START")
         except HotkeyBlockedError as exc:
@@ -458,6 +462,21 @@ class Runner:
     def _cancel_waiting(self) -> Outcome:
         self._log.event("STOP_REQUEST", "stop requested while waiting")
         self._log.event("CANCEL", "reservation cancelled; no hotkey sent")
+        return Outcome.CANCELLED
+
+    def _cancel_end_passed(self, end_at: datetime) -> Outcome:
+        """The check or the confirmation took until the end time.
+
+        Starting now would send the stop key right after the start key, and a recorder
+        that is still starting may ignore it and go on recording.
+        """
+        self._log.event("WARN", f"the end time {_fmt(end_at)} passed before the recording started")
+        self._log.event("CANCEL", "reservation cancelled; no hotkey sent")
+        self._notify(
+            "warn",
+            t("notify.already.cancelled"),
+            description=t("notify.end_passed.body", time=_hms(end_at)),
+        )
         return Outcome.CANCELLED
 
     # --------------------------------------------------------------- helpers

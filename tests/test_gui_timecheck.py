@@ -74,6 +74,28 @@ def test_durations() -> None:
     assert check_duration("90", typing=False).mark is Mark.ERROR
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "short"),
+    [
+        (None, "22:20:33", True),
+        (None, "22:20:39", True),
+        (None, "22:20:40", False),  # exactly 10 seconds
+        (None, "22:20:30", False),  # the next day
+        ("23:00", "23:00:05", True),
+        ("23:59:58", "0:00:03", True),
+        ("23:00", "23:30", False),
+    ],
+)
+def test_a_short_time_until_the_end(start: str | None, end: str, short: bool) -> None:
+    assert check_end(NOW, start, end, typing=False).short is short
+
+
+def test_a_short_duration() -> None:
+    assert check_duration("9s", typing=True).short
+    assert not check_duration("10s", typing=True).short
+    assert not check_duration("0s", typing=True).short  # an error already
+
+
 def test_every_minute_is_judged_like_the_start_button() -> None:
     for hour in range(30):
         for minute in range(0, 70, 7):
