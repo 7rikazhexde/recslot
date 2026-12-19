@@ -50,8 +50,8 @@ recslot run --start 23:30 --end 01:00
 
 ### Match NVIDIA App's hotkey
 
-If you changed NVIDIA App's hotkey, give the same key with `--hotkey`. This starts and stops
-with `Ctrl+Shift+F9`.
+If you changed NVIDIA App's hotkey, give the same key with `--hotkey`. This records for 30 minutes
+from 21:00, and starts and stops with `Ctrl+Shift+F9`.
 
 ```powershell
 recslot run --start 21:00 --duration 30m --hotkey ctrl+shift+f9
@@ -63,7 +63,7 @@ put it in `hotkey` in the configuration file (see [Configuration file](/recslot/
 ### Try it without sending keys
 
 `--dry-run` sends no keys and logs when they would have been sent, so you can check the times and
-settings without recording.
+settings without recording. This tries a 30-minute reservation from 21:00.
 
 ```powershell
 recslot run --start 21:00 --duration 30m --dry-run
@@ -73,7 +73,8 @@ recslot run --start 21:00 --duration 30m --dry-run
 
 `--margin` sends the start hotkey that much earlier and the stop hotkey that much later.
 NVIDIA App takes a moment to react to a hotkey; in testing, a recording came out about 0.25 seconds
-shorter than asked. A margin of about `1s`, as below, records the whole period.
+shorter than asked. A margin of about `1s` records the whole period. This starts 1 second before 21:00
+and stops 1 second after 22:30.
 
 ```powershell
 recslot run --start 21:00 --end 22:30 --margin 1s
@@ -96,7 +97,8 @@ the outputs are named.
 
 ### Keep the log in a file
 
-`--log-file` appends the console log to a file as well.
+`--log-file` appends the console log to a file as well. This records for 30 minutes from 21:00 and keeps the log
+in `recslot.log` in your user folder.
 
 ```powershell
 recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.log"

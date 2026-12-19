@@ -6,17 +6,25 @@ title: 開発
 
 ## 環境の準備
 
+ソースコードをダウンロードします。
+
 ```powershell
 git clone https://github.com/7rikazhexde/recslot.git
 ```
+
+ダウンロードしたフォルダに移動します。
 
 ```powershell
 cd recslot
 ```
 
+GUI のパッケージも含めて、開発用の環境を作ります。
+
 ```powershell
 uv sync --extra gui
 ```
+
+コミットの前に、検査を自動で実行するようにします。
 
 ```powershell
 uv run pre-commit install

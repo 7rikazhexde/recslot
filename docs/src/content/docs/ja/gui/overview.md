@@ -3,7 +3,7 @@ title: GUI の使い方
 ---
 
 スタートメニューから開きます。
-PyPI からインストールした場合は、`recslot-gui` で開きます。
+[PyPI](https://pypi.org/project/recslot/) からインストールした場合は、`recslot-gui` で開きます。
 
 ![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
 

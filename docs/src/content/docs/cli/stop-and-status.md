@@ -49,7 +49,8 @@ remaining time and the PID. If the recording folder is known, it also shows the 
 estimated from growing files (`recording_likely`, `not_detected`); see
 [Important notes](/recslot/reference/notes/) for how that works.
 
-To check another folder, give it with `--watch-dir`:
+To check another folder, give it with `--watch-dir`. This checks whether a recording is in progress in the
+`Videos` folder:
 
 ```powershell
 recslot status --watch-dir "$env:USERPROFILE\Videos"

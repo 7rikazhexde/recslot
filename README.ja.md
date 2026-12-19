@@ -10,7 +10,7 @@
 
 <p align="center">
 <a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
-<a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
+<a href="https://pypi.org/project/recslot/"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
 <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Platform: Windows"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
 <img src="https://img.shields.io/badge/i18n-ja%20%7C%20en-informational" alt="i18n: ja | en"/>
@@ -37,10 +37,82 @@ NVIDIA App の録画を予約し、録画した動画を ffmpeg でクロップ�
 
 ## 📦 インストール
 
-| | |
-| --- | --- |
-| GUI | [最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行（推奨）または `uv tool install "recslot[gui]"` |
-| CLI | `uv tool install recslot`（推奨）または `pip install recslot` |
+### GUI
+
+[最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行します（推奨）。
+
+[uv](https://docs.astral.sh/uv/) でもインストールできます。
+次のコマンドは、GUI と CLI の両方をインストールします。
+
+```powershell
+uv tool install "recslot[gui]"
+```
+
+### CLI
+
+uv で、CLI の [PyPI のパッケージ](https://pypi.org/project/recslot/)をインストールします（推奨）。
+
+```powershell
+uv tool install recslot
+```
+
+pip を使う場合は、次のコマンドで同じパッケージをインストールします。
+
+```powershell
+pip install recslot
+```
+
+### ffmpeg
+
+クロップとリサイズには、`PATH` の通った `ffmpeg` と `ffprobe` が必要です（[設定方法](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#ffmpeg)）。
+
+更新とアンインストールの方法は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
+
+## 🚀 クイックスタート
+
+> **注意**：NVIDIA App は、録画の開始と停止に同じホットキーを使います。
+> すでに録画中だと、開始のホットキーでその録画が止まります。
+> 録画中でないことを確かめてから始めてください。
+
+### GUI で録画する
+
+1. スタートメニューから recslot を開きます（uv でインストールした場合は `recslot-gui`）。
+2. 開始時刻と、終了時刻または録画時間を設定します。
+3. 「予約を開始」を押します。指定した時刻に録画が始まり、終わります。
+
+録画せずに試すには、手順 3 の前に「キーを送らずに試す」にチェックを入れます。
+詳細は [GUI の使い方](https://7rikazhexde.github.io/recslot/ja/gui/overview/)を参照してください。
+
+### CLI で録画する
+
+まず、録画せずに動作を試します。
+いまから 10 秒間の予約を実行し、キーを送るはずだった時刻をログに出します。
+
+```powershell
+recslot run --now --duration 10s --dry-run
+```
+
+21:00 から 22:30 まで録画します。
+録画が終わるまで、ターミナルは開いたままにしてください。
+
+```powershell
+recslot run --start 21:00 --end 22:30
+```
+
+予約や録画を途中で止めるには、別のターミナルで次のコマンドを実行します。
+
+```powershell
+recslot stop
+```
+
+録画した `video.mp4` を幅 640 に縮めて、`resized\video_resize.mp4` に書き出します。
+元の動画は残ります。
+
+```powershell
+recslot resize video.mp4 -w 640
+```
+
+詳細は[予約録画](https://7rikazhexde.github.io/recslot/ja/cli/run/)と[動画の crop処理と resize処理](https://7rikazhexde.github.io/recslot/ja/cli/crop-and-resize/)を参照してください。
 
 ## 📖 ドキュメント
 

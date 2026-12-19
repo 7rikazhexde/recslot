@@ -50,8 +50,8 @@ Steps to reproduce:
 
 Only versions are copied, no folder names or settings.
 
-If your version has no **Versions** button, or you only use the CLI, write what this
-command shows:
+If your version has no **Versions** button, or you only use the CLI, show the version of recslot
+with this command and write the result:
 
 ```powershell
 recslot --version

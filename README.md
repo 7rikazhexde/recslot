@@ -10,7 +10,7 @@
 
 <p align="center">
 <a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
-<a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
+<a href="https://pypi.org/project/recslot/"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
 <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Platform: Windows"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
 <img src="https://img.shields.io/badge/i18n-ja%20%7C%20en-informational" alt="i18n: ja | en"/>
@@ -37,10 +37,80 @@ A Python tool for Windows that schedules NVIDIA App recordings, then crops and r
 
 ## 📦 Installation
 
-| | |
-| --- | --- |
-| GUI | Run `recslot-Setup-X.Y.Z.exe` from the [latest release](https://github.com/7rikazhexde/recslot/releases/latest) (recommended) or `uv tool install "recslot[gui]"` |
-| CLI | `uv tool install recslot` (recommended) or `pip install recslot` |
+### GUI
+
+Run `recslot-Setup-X.Y.Z.exe` from the
+[latest release](https://github.com/7rikazhexde/recslot/releases/latest) (recommended).
+
+Or use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
+
+```powershell
+uv tool install "recslot[gui]"
+```
+
+### CLI
+
+This installs the CLI from its [PyPI package](https://pypi.org/project/recslot/) with uv (recommended).
+
+```powershell
+uv tool install recslot
+```
+
+This installs the same package with pip instead.
+
+```powershell
+pip install recslot
+```
+
+### ffmpeg
+
+To crop and resize, `ffmpeg` and `ffprobe` must be on `PATH`
+([how to set up](https://7rikazhexde.github.io/recslot/getting-started/installation/#ffmpeg)).
+
+See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/) for updating and uninstalling.
+
+## 🚀 Quick start
+
+> **Caution:** NVIDIA App uses the same hotkey to start and stop. If it is already recording, the start hotkey
+> stops that recording. Check that nothing is being recorded first.
+
+### With the GUI
+
+1. Open recslot from the Start menu (`recslot-gui` if you installed it with uv).
+2. Set the start, and the end time or the duration.
+3. Press **Start reservation**. The recording starts and stops at the times you set.
+
+To try it without recording, check **Try without sending keys** before step 3.
+See [Using the GUI](https://7rikazhexde.github.io/recslot/gui/overview/) for details.
+
+### With the CLI
+
+Try it first. This starts a 10-second reservation now, but only logs when the keys would be sent and records
+nothing.
+
+```powershell
+recslot run --now --duration 10s --dry-run
+```
+
+This records from 21:00 to 22:30. Keep the terminal open until the recording ends.
+
+```powershell
+recslot run --start 21:00 --end 22:30
+```
+
+This stops a reservation or a recording early. Run it in another terminal.
+
+```powershell
+recslot stop
+```
+
+This makes a copy of `video.mp4` with a width of 640 pixels, `resized\video_resize.mp4`.
+
+```powershell
+recslot resize video.mp4 -w 640
+```
+
+See [Schedule a recording](https://7rikazhexde.github.io/recslot/cli/run/) and [Crop and resize videos](https://7rikazhexde.github.io/recslot/cli/crop-and-resize/) for details.
 
 ## 📖 Documentation
 

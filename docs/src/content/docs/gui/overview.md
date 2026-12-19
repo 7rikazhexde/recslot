@@ -2,7 +2,8 @@
 title: Using the GUI
 ---
 
-Open recslot from the Start menu, or with `recslot-gui` if you installed it from PyPI.
+Open recslot from the Start menu, or with `recslot-gui` if you installed it from
+[PyPI](https://pypi.org/project/recslot/).
 
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 

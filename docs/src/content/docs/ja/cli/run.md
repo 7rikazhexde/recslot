@@ -52,7 +52,7 @@ recslot run --start 23:30 --end 01:00
 ### NVIDIA App のホットキーに合わせる
 
 NVIDIA App のホットキーを変えている場合は、`--hotkey` で同じキーを指定します。
-次の例では、`Ctrl+Shift+F9` で開始と停止をします。
+次の例では、21:00 から 30 分の録画を、`Ctrl+Shift+F9` で開始して停止します。
 
 ```powershell
 recslot run --start 21:00 --duration 30m --hotkey ctrl+shift+f9
@@ -65,6 +65,7 @@ recslot run --start 21:00 --duration 30m --hotkey ctrl+shift+f9
 
 `--dry-run` を付けると、キーを送らずに、送るはずだった時刻をログに出します。
 予約の時刻や設定を、録画せずに確かめられます。
+次の例では、21:00 から 30 分の予約を試します。
 
 ```powershell
 recslot run --start 21:00 --duration 30m --dry-run
@@ -74,7 +75,8 @@ recslot run --start 21:00 --duration 30m --dry-run
 
 `--margin` を付けると、開始キーをその時間だけ早く、停止キーをその時間だけ遅く送ります。
 NVIDIA App はホットキーを受けてから反応するまでに少し時間がかかり、検証した環境では録画が指定より約 0.25 秒短くなりました。
-次の例のように `1s` 程度の余裕を持たせると、指定した時間帯を欠けずに録画できます。
+`1s` 程度の余裕を持たせると、指定した時間帯を欠けずに録画できます。
+次の例では、21:00 の 1 秒前に録画を始め、22:30 の 1 秒後に止めます。
 
 ```powershell
 recslot run --start 21:00 --end 22:30 --margin 1s
@@ -97,6 +99,7 @@ recslot run --start 21:00 --duration 30m --output D:\recordings --crop ip --resi
 ### ログをファイルにも残す
 
 `--log-file` を付けると、コンソールに出すログを、指定したファイルにも追記します。
+次の例では、21:00 から 30 分録画し、ログをユーザーフォルダの `recslot.log` にも残します。
 
 ```powershell
 recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.log"

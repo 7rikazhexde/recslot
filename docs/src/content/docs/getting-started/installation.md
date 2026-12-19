@@ -12,8 +12,7 @@ The installer is not signed. If Windows shows a warning, compare the file's SHA-
 file of the release, then choose **More info** > **Run anyway**.
 :::
 
-It can also be installed with [uv](https://docs.astral.sh/uv/). This includes the CLI, and `recslot-gui` opens
-the GUI.
+[uv](https://docs.astral.sh/uv/) works too. This installs both the GUI and the CLI, and `recslot-gui` opens the GUI.
 
 ```powershell
 uv tool install "recslot[gui]"
@@ -31,13 +30,13 @@ Use **Installed apps** in the Windows settings. If you installed it with uv, see
 
 ## CLI
 
-Install with [uv](https://docs.astral.sh/uv/) (recommended).
+This installs the CLI from its [PyPI package](https://pypi.org/project/recslot/) with [uv](https://docs.astral.sh/uv/) (recommended).
 
 ```powershell
 uv tool install recslot
 ```
 
-Or with pip.
+This installs the same [PyPI package](https://pypi.org/project/recslot/) with pip instead.
 
 ```powershell
 pip install recslot
@@ -45,13 +44,13 @@ pip install recslot
 
 ### Update the CLI
 
-With uv:
+This updates a recslot installed with uv to the latest version.
 
 ```powershell
 uv tool upgrade recslot
 ```
 
-With pip:
+This updates a recslot installed with pip to the latest version.
 
 ```powershell
 pip install -U recslot
@@ -59,13 +58,13 @@ pip install -U recslot
 
 ### Uninstall the CLI
 
-With uv:
+This removes a recslot installed with uv.
 
 ```powershell
 uv tool uninstall recslot
 ```
 
-With pip:
+This removes a recslot installed with pip.
 
 ```powershell
 pip uninstall recslot
@@ -77,7 +76,7 @@ Both the GUI and the CLI use `ffmpeg` (5.1 or later) and `ffprobe` to crop and r
 NVENC and CUDA support from the [ffmpeg download page](https://ffmpeg.org/download.html), and add its `bin`
 folder to `PATH`.
 
-This shows `h264_nvenc` if `ffmpeg` is ready.
+This checks that `ffmpeg` can encode on the GPU. It shows `h264_nvenc` if `ffmpeg` is ready.
 
 ```powershell
 ffmpeg -hide_banner -encoders | Select-String h264_nvenc

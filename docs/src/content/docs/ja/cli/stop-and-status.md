@@ -48,6 +48,7 @@ recslot status
 推定の仕組みは[注意事項](/recslot/ja/reference/notes/)を参照してください。
 
 別のフォルダの録画状態を調べるときは、`--watch-dir` でフォルダを指定します。
+次の例では、`Videos` フォルダに録画中のファイルがあるかを調べます。
 
 ```powershell
 recslot status --watch-dir "$env:USERPROFILE\Videos"

@@ -6,17 +6,25 @@ The version and the packages of this project are managed with [uv](https://docs.
 
 ## Set up
 
+Download the source code.
+
 ```powershell
 git clone https://github.com/7rikazhexde/recslot.git
 ```
+
+Move to its folder.
 
 ```powershell
 cd recslot
 ```
 
+Create the development environment, with the packages for the GUI.
+
 ```powershell
 uv sync --extra gui
 ```
+
+Run the checks automatically before every commit.
 
 ```powershell
 uv run pre-commit install

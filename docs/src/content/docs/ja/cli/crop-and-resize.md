@@ -37,6 +37,7 @@ recslot crop video.mp4 -c ip -w 640
 ### 範囲を解析してから crop処理をする
 
 `-c auto` を指定すると、動画の中で映像が変化している部分を探してから、その範囲で crop処理をします。
+次の例では、`video.mp4` の範囲を解析し、`video_crop.mp4` に書き出します。
 
 ```powershell
 recslot crop video.mp4 -c auto
@@ -60,6 +61,7 @@ recslot resize "C:\Videos\today" -w 640
 
 `-o` を付けると、出力するファイルを指定できます。
 入力がフォルダのときは、出力するフォルダを指定します。
+次の例では、`video.mp4` をプリセット `ip` の範囲で切り出し、`D:\clips\video-ip.mp4` に書き出します。
 
 ```powershell
 recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4

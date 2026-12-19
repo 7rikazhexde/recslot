@@ -36,7 +36,8 @@ See [Presets and the resize width](#presets-and-the-resize-width) for how to reg
 
 ### Detect the rectangle, then crop
 
-`-c auto` looks for the part of the video that changes, then crops to it.
+`-c auto` looks for the part of the video that changes, then crops to it. This does so for `video.mp4` and
+writes `video_crop.mp4`.
 
 ```powershell
 recslot crop video.mp4 -c auto
@@ -58,7 +59,8 @@ recslot resize "C:\Videos\today" -w 640
 
 ### Choose the output
 
-`-o` names the output file, or the output folder for a folder input.
+`-o` names the output file, or the output folder for a folder input. This crops `video.mp4` to the preset
+`ip` and writes it to `D:\clips\video-ip.mp4`.
 
 ```powershell
 recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4

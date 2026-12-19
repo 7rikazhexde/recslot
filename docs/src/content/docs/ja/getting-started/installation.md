@@ -13,7 +13,8 @@ Windows の警告が出たら、ファイルの SHA-256 をリリースの `.sha
 :::
 
 [uv](https://docs.astral.sh/uv/) でもインストールできます。
-CLI も一緒に入り、GUI は `recslot-gui` で開きます。
+次のコマンドは、GUI と CLI の両方をインストールします。
+GUI は `recslot-gui` で開きます。
 
 ```powershell
 uv tool install "recslot[gui]"
@@ -31,13 +32,13 @@ uv でインストールした場合は、[CLI のアンインストール](#cli
 
 ## CLI
 
-[uv](https://docs.astral.sh/uv/) でインストールします（推奨）。
+[uv](https://docs.astral.sh/uv/) で、CLI の [PyPI のパッケージ](https://pypi.org/project/recslot/)をインストールします（推奨）。
 
 ```powershell
 uv tool install recslot
 ```
 
-pip でもインストールできます。
+pip を使う場合は、次のコマンドで同じ [PyPI のパッケージ](https://pypi.org/project/recslot/)をインストールします。
 
 ```powershell
 pip install recslot
@@ -45,13 +46,13 @@ pip install recslot
 
 ### CLI の更新
 
-uv の場合：
+uv でインストールした recslot を、最新の版に更新します。
 
 ```powershell
 uv tool upgrade recslot
 ```
 
-pip の場合：
+pip でインストールした recslot を、最新の版に更新します。
 
 ```powershell
 pip install -U recslot
@@ -59,13 +60,13 @@ pip install -U recslot
 
 ### CLI のアンインストール
 
-uv の場合：
+uv でインストールした recslot を削除します。
 
 ```powershell
 uv tool uninstall recslot
 ```
 
-pip の場合：
+pip でインストールした recslot を削除します。
 
 ```powershell
 pip uninstall recslot
@@ -76,7 +77,8 @@ pip uninstall recslot
 crop処理と resize処理には、GUI でも CLI でも `ffmpeg`（5.1 以降）と `ffprobe` を使います。
 NVENC と CUDA に対応したものを [ffmpeg のダウンロードページ](https://ffmpeg.org/download.html)から入手し、`bin` フォルダを `PATH` に追加してください。
 
-次のコマンドで `h264_nvenc` が表示されれば、準備は完了です。
+`ffmpeg` が GPU でのエンコードに対応しているかを確かめます。
+`h264_nvenc` が表示されれば、準備は完了です。
 
 ```powershell
 ffmpeg -hide_banner -encoders | Select-String h264_nvenc
