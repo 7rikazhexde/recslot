@@ -64,7 +64,8 @@ Processing (1 running, 1 waiting)
 - [x] Docs: retake the pictures (`gui-*`, `crop-select-*`, and a new one of the open
       log for the log page), both languages
 - [x] Docs: retake the videos `process-videos-*` and `select-area-*`
-- [ ] Docs: retake the video `reserve-flow-*`, a real recording
+- [x] Docs: retake the video `reserve-flow-*`, a real recording
+- [x] With `--output`, the row of a moved recording stayed at "recording"
 
 ## Keep working (no regressions)
 

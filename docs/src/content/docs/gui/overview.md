@@ -66,7 +66,7 @@ In this video, NVIDIA App really records a screen where VLC plays a sample video
 - **Processing**: crop with the preset "desktop-vlc" (`896:504:18:212`, the VLC video area in the
   recording), then resize to a width of 640.
 - **What happens**: the countdown runs out and the recording starts, then stops 10 seconds later.
-  The recording is moved, cropped and resized, and the log ends with the done line.
+  The recording is moved, cropped and resized, and the list says "done".
 
 The box that shows up at the top right for a moment is NVIDIA App's notice that recording started
 or stopped. The video shows only the VLC and recslot windows, cut out and placed side by side.
