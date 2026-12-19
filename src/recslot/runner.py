@@ -134,6 +134,8 @@ class Runner:
         self._recording = False
         self._stop_sent = False
         self._unknown_reported = False
+        # Where --output moved each recording, for the GUI's list.
+        self.moved_files: dict[Path, Path] = {}
         # What went wrong when the outcome is FAILED, for the GUI to show.
         self.failure: str | None = None
 
@@ -386,6 +388,7 @@ class Runner:
         for source, destination in result.moved:
             self._log.event("MOVE", f"{source} -> {destination}")
             self._moved.append(destination)
+            self.moved_files[source] = destination
         for path in result.pending:
             self._warn(
                 f"not moved (still being written or locked): {path}",

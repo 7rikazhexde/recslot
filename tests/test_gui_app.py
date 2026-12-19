@@ -256,17 +256,17 @@ class TestRecordingFile:
         row = gui.queue_view._rows[video]
         assert list(gui.queue_view._rows) == [video, 1]
         assert row.state.value == t("gui.queue.recording", size="2.0 KB")
-        assert not row.folder.visible
+        assert not row.file_button.visible
 
         app.session.running = False
         gui._drain()
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
-        assert row.folder.visible and gui.queue_view.clear_button.visible
+        assert row.file_button.visible and gui.queue_view.clear_button.visible
 
         video.unlink()  # moved away by --output
         gui._drain()
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
-        assert not row.folder.visible
+        assert not row.file_button.visible
 
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
@@ -289,7 +289,7 @@ class TestRecordingFile:
         app.session.running = False
         gui._drain()
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
-        assert not row.folder.visible
+        assert not row.file_button.visible
 
 
 class TestConfirmation:
@@ -558,7 +558,7 @@ class TestProcessingList:
         app.app._drain()
         assert view.title.value == t("gui.queue.title")
         assert self.names(app) == ["c.mp4", "b.mp4", "a.mp4"]  # the latest first
-        assert all(row.folder.visible for row in view._rows.values())
+        assert all(row.file_button.visible for row in view._rows.values())
 
         app.press(view.clear_button)
         assert view.empty.visible and self.names(app) == []
@@ -572,12 +572,21 @@ class TestProcessingList:
         (row,) = app.app.queue_view._rows.values()
         assert row.state.value == t("gui.queue.failed")
         assert row.error.visible and row.error.value == "ffmpeg failed"
-        assert not row.folder.visible
+        assert not row.file_button.visible
 
     def test_the_percentage_and_the_time_left(self, tmp_path: Path) -> None:
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))
         status = JobStatus(1, job, JobState.RUNNING, 52, 190.0)
         assert state_text(status) == t("gui.queue.progress", percent=52, left="3:10")
+
+    def test_a_finished_video_shows_the_size_of_its_output(self, app: App, tmp_path: Path) -> None:
+        output = tmp_path / "b.mp4"
+        output.write_bytes(b"x" * 2048)
+        job = CropJob(tmp_path / "a.mp4", output, CropRect(2, 2, 0, 0))
+        view = app.app.queue_view
+        view.show([JobStatus(1, job, JobState.DONE)])
+        assert view._rows[1].state.value == t("gui.queue.done", size="2.0 KB")
+        assert view._rows[1].file_button.tooltip == t("gui.queue.show_file", name="b.mp4")
 
     def test_the_box_is_as_tall_as_its_rows(self, tmp_path: Path) -> None:
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))

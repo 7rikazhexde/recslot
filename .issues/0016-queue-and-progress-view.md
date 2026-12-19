@@ -66,6 +66,10 @@ Processing (1 running, 1 waiting)
 - [x] Docs: retake the videos `process-videos-*` and `select-area-*`
 - [x] Docs: retake the video `reserve-flow-*`, a real recording
 - [x] With `--output`, the row of a moved recording stayed at "recording"
+- [x] Finished rows: the size in brackets for a recording and a processed video,
+      and a file button on both, also after `--output` moved the recording
+- [ ] Docs: retake the pictures and videos that show finished rows (`gui-*`,
+      `process-videos-*`, `reserve-flow-*`) once the look is settled
 
 ## Keep working (no regressions)
 

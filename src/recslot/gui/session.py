@@ -495,6 +495,10 @@ class RunSession:
             except Exception as exc:
                 self._on_finish(None, f"{type(exc).__name__}: {exc}")
             else:
+                if self.recording_file is not None:
+                    self.recording_file = runner.moved_files.get(
+                        self.recording_file, self.recording_file
+                    )
                 # A hotkey that could not be sent is shown like an error.
                 self._on_finish(outcome, runner.failure if outcome is Outcome.FAILED else None)
 

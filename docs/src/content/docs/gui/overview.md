@@ -24,12 +24,13 @@ it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/g
 The "Videos" list shows, from top to bottom:
 
 - **The video being recorded**: its file name and its growing size. After the recording it says
-  "recorded".
+  "recorded" and gets a file button.
 - **The video being processed**: how far it has got and about how long is left. While the crop area
   is detected, or when the length of the video is unknown, the bar just keeps moving.
 - **Waiting videos**: they are processed one at a time, in the order they were accepted.
-- **Finished videos**: how long each one took, with a button that opens its folder in Explorer. A
-  failed one shows the reason.
+- **Finished videos**: the size of the processed file, and a file button. A failed one shows the reason.
+
+The file button opens the folder in Explorer with the file selected. It does not play the video.
 
 "Clear finished" removes the finished videos from the list. No file is deleted.
 

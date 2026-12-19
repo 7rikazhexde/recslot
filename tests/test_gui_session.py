@@ -452,3 +452,24 @@ class TestRecordingFile:
         session.stop()
         session.wait(15)
         assert session.recording_file == video
+
+    def test_it_is_followed_to_where_output_moves_it(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        watch, output = tmp_path / "watch", tmp_path / "out"
+        watch.mkdir()
+        video = watch / self.NAME
+        monkeypatch.setattr(
+            "recslot.sender.SendInputSender.send", lambda self, hotkey: video.write_bytes(b"x")
+        )
+        monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
+        session, _ = TestRunSession().make(tmp_path)
+        session.start(FormValues(duration="3s", watch_dir=str(watch), output_dir=str(output)))
+        deadline = time.monotonic() + 10
+        while session.recording_file is None and time.monotonic() < deadline:
+            session.progress()
+            time.sleep(0.05)
+        session.stop()
+        session.wait(30)
+        assert session.recording_file == output / self.NAME
+        assert (output / self.NAME).is_file()

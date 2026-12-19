@@ -65,8 +65,8 @@ def title_text(jobs: list[JobStatus]) -> str:
     return t("gui.queue.title_active", running=running, waiting=waiting)
 
 
-def state_text(job: JobStatus) -> str:
-    """The short text at the end of a job's line."""
+def state_text(job: JobStatus, size: str = "") -> str:
+    """The short text at the end of a job's line; ``size`` is that of its output."""
     if job.state is JobState.RUNNING:
         if job.percent is None:
             return t("gui.queue.running")
@@ -74,9 +74,8 @@ def state_text(job: JobStatus) -> str:
             return f"{job.percent} %"
         left = format_duration(job.seconds_left)
         return t("gui.queue.progress", percent=job.percent, left=left)
-    if job.state is JobState.DONE and job.result is not None:
-        # At least a second: "0:00" looks as if nothing had been done.
-        return t("gui.queue.done", time=format_duration(max(1.0, job.result.seconds)))
+    if job.state is JobState.DONE:
+        return t("gui.queue.done", size=size)
     return t(f"gui.queue.{job.state.value}")
 
 
@@ -84,13 +83,13 @@ class _Row:
     """One video; its controls are kept and updated, so that the list does not flicker."""
 
     def __init__(self, source: Path, output: Path, on_open: Callable[[Path], None]) -> None:
-        self.size = ""  # of a recording, kept once the file is moved away
+        self.size = ""  # of the recording or the output, kept once the file is gone
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.folder = ft.IconButton(
-            ft.Icons.FOLDER_OPEN,
+        self.file_button = ft.IconButton(
+            ft.Icons.VIDEO_FILE_OUTLINED,
             icon_size=16,
-            tooltip=t("gui.queue.open_folder"),
+            tooltip=t("gui.queue.show_file", name=output.name),
             visible=False,
             on_click=lambda e: on_open(output),
             style=ft.ButtonStyle(padding=4),
@@ -121,7 +120,7 @@ class _Row:
                             tooltip=hide_home(str(source)),
                         ),
                         self.state,
-                        self.folder,
+                        self.file_button,
                     ],
                     spacing=8,
                     height=ROW_HEIGHT,
@@ -135,8 +134,10 @@ class _Row:
 
     def show_job(self, job: JobStatus) -> None:
         self.icon.icon, self.icon.color = _ICONS[job.state]
-        self.state.value = state_text(job)
-        self.folder.visible = job.state is JobState.DONE
+        if job.state is JobState.DONE and not self.size:
+            self.size = format_size(job.job.output)
+        self.state.value = state_text(job, self.size)
+        self.file_button.visible = job.state is JobState.DONE
         self.bar.visible = job.state is JobState.RUNNING
         self.bar.value = None if job.percent is None else job.percent / 100
         failed = job.state is JobState.FAILED and job.result is not None
@@ -146,7 +147,7 @@ class _Row:
             self.error.tooltip = self.error.value
 
     def show_recording(self, recording: Recording) -> None:
-        self.icon.icon = ft.Icons.FIBER_MANUAL_RECORD if recording.running else ft.Icons.VIDEO_FILE
+        self.icon.icon = ft.Icons.FIBER_MANUAL_RECORD if recording.running else ft.Icons.VIDEOCAM
         self.icon.color = ft.Colors.RED if recording.running else ft.Colors.ON_SURFACE_VARIANT
         exists = recording.path.is_file()
         if exists:  # --output moves it away, possibly before the run ends
@@ -154,7 +155,7 @@ class _Row:
         if self.size:
             key = "recording" if recording.running else "recorded"
             self.state.value = t(f"gui.queue.{key}", size=self.size)
-        self.folder.visible = exists and not recording.running
+        self.file_button.visible = exists and not recording.running
 
 
 class QueueView:
