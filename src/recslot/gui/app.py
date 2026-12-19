@@ -25,7 +25,7 @@ from recslot.config import (
 from recslot.crop import AUTO_CROP, preset_label
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
-from recslot.gui.queue_view import QueueView, Recording
+from recslot.gui.queue_view import QueueView, Recording, RecordingState
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
     DEFAULT_LOG_SOURCE,
@@ -530,6 +530,7 @@ class RecslotApp:
             padding=ft.Padding.only(left=12, right=4, top=4, bottom=4),
             visible=False,
         )
+        self.saving = False  # the stop hotkey is sent, but the run has not ended
         self.queue_view = QueueView(
             on_open=lambda output: self._reveal(hide_home(str(output))),
             on_clear=self._clear_finished,
@@ -1364,12 +1365,23 @@ class RecslotApp:
         self.page.update()
 
     def _show_queue(self) -> None:
-        recordings = [Recording(path, False) for path in self.session.earlier_recordings]
+        paths = list(self.session.earlier_recordings)
         if self.session.recording_file is not None:
-            recordings.append(Recording(self.session.recording_file, self.session.running))
+            paths.append(self.session.recording_file)
+        recordings = [Recording(path, self._recording_state(path)) for path in paths]
         self.queue_view.show(
             self.session.crop_queue.snapshot(), recordings, self.log_open and self.short
         )
+
+    def _recording_state(self, path: Path) -> RecordingState:
+        outcome = self.session.recording_outcomes.get(path)
+        if outcome is Outcome.FAILED:
+            return RecordingState.NOT_STOPPED
+        if outcome in (Outcome.STOPPED, Outcome.INTERRUPTED):
+            return RecordingState.STOPPED
+        if outcome is None and path == self.session.recording_file and self.session.running:
+            return RecordingState.SAVING if self.saving else RecordingState.RECORDING
+        return RecordingState.RECORDED
 
     def _clear_finished(self) -> None:
         self._event("button: clear finished videos")
@@ -1518,7 +1530,10 @@ class RecslotApp:
             self._set_running(False)
         if self.notice_until is not None and time.monotonic() >= self.notice_until:
             self._hide_notice()
-        self._show_progress(self.session.progress())
+        progress = self.session.progress()
+        if progress.status is not None:  # None while the run ends: still saving then
+            self.saving = progress.status is Status.STOPPING
+        self._show_progress(progress)
         self.cancel_crops_button.disabled = not self.session.crop_queue.pending
         self._show_queue()
         self.page.update()

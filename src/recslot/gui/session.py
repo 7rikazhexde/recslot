@@ -452,6 +452,8 @@ class RunSession:
         self.recording_file: Path | None = None
         # Those of the reservations before it, until the list is cleared.
         self.earlier_recordings: list[Path] = []
+        # How the reservation of each of these files ended.
+        self.recording_outcomes: dict[Path, Outcome] = {}
         self._watch_dir: Path | None = None
         self._finder: threading.Thread | None = None
         # One queue for the whole session: crops continue while the next run waits or records.
@@ -500,9 +502,9 @@ class RunSession:
                 self._on_finish(None, f"{type(exc).__name__}: {exc}")
             else:
                 if self.recording_file is not None:
-                    self.recording_file = runner.moved_files.get(
-                        self.recording_file, self.recording_file
-                    )
+                    path = runner.moved_files.get(self.recording_file, self.recording_file)
+                    self.recording_outcomes[path] = outcome
+                    self.recording_file = path
                 # A hotkey that could not be sent is shown like an error.
                 self._on_finish(outcome, runner.failure if outcome is Outcome.FAILED else None)
 

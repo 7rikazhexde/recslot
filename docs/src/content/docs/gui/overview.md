@@ -23,8 +23,9 @@ it. Open it with `recslot-gui` (or `recslot gui`); see [Installation](/recslot/g
 
 The "Videos" list shows, from top to bottom:
 
-- **The video being recorded**: its file name and its growing size. After the recording it says
-  "recorded" and gets a file button.
+- **The video being recorded**: its file name and its growing size. After the stop it says
+  "saving", then "recorded" and gets a file button. One that you stopped before its time says
+  "stopped early".
 - **The video being processed**: how far it has got and about how long is left. While the crop area
   is detected, or when the length of the video is unknown, the bar just keeps moving.
 - **Waiting videos**: they are processed one at a time, in the order they were accepted.

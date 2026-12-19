@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 import flet as ft
@@ -30,12 +31,33 @@ MAX_HEIGHT = 170
 SHORT_MAX_HEIGHT = 56
 
 
+class RecordingState(Enum):
+    RECORDING = "recording"
+    SAVING = "saving"  # the stop hotkey is sent; the file is being checked and moved
+    RECORDED = "recorded"
+    STOPPED = "stopped"  # stopped before its time; recorded up to there
+    NOT_STOPPED = "not_stopped"  # the stop hotkey could not be sent
+
+    @property
+    def finished(self) -> bool:
+        return self not in (RecordingState.RECORDING, RecordingState.SAVING)
+
+
+_RECORDING_ICONS = {
+    RecordingState.RECORDING: (ft.Icons.FIBER_MANUAL_RECORD, ft.Colors.RED),
+    RecordingState.SAVING: (ft.Icons.SAVE, ft.Colors.ON_SURFACE_VARIANT),
+    RecordingState.RECORDED: (ft.Icons.VIDEOCAM, ft.Colors.ON_SURFACE_VARIANT),
+    RecordingState.STOPPED: (ft.Icons.VIDEOCAM, ft.Colors.ON_SURFACE_VARIANT),
+    RecordingState.NOT_STOPPED: (ft.Icons.WARNING, ft.Colors.ERROR),
+}
+
+
 @dataclass(frozen=True)
 class Recording:
-    """The file of the current recording, or of an earlier one if ``running`` is False."""
+    """The file of the current recording or of an earlier one."""
 
     path: Path
-    running: bool
+    state: RecordingState
 
 
 def box_height(jobs: list[JobStatus], limit: int, recordings: int = 0) -> int:
@@ -142,15 +164,13 @@ class _Row:
             self.error.tooltip = self.error.value
 
     def show_recording(self, recording: Recording) -> None:
-        self.icon.icon = ft.Icons.FIBER_MANUAL_RECORD if recording.running else ft.Icons.VIDEOCAM
-        self.icon.color = ft.Colors.RED if recording.running else ft.Colors.ON_SURFACE_VARIANT
+        self.icon.icon, self.icon.color = _RECORDING_ICONS[recording.state]
         exists = recording.path.is_file()
         if exists:  # --output moves it away, possibly before the run ends
             self.size = format_size(recording.path)
         if self.size:
-            key = "recording" if recording.running else "recorded"
-            self.state.value = t(f"gui.queue.{key}", size=self.size)
-        self.file_button.visible = exists and not recording.running
+            self.state.value = t(f"gui.queue.{recording.state.value}", size=self.size)
+        self.file_button.visible = exists and recording.state.finished
 
 
 class QueueView:
@@ -207,11 +227,11 @@ class QueueView:
             row.show_job(job)
             shown[job.number] = row
 
-        ended: list[int | Path] = [item.path for item in recordings if not item.running]
+        ended: list[int | Path] = [item.path for item in recordings if item.state.finished]
         ended += [job.number for job in jobs if job.state.finished]
         self._finished = [key for key in self._finished if key in ended]
         self._finished += [key for key in ended if key not in self._finished]
-        order: list[int | Path] = [item.path for item in recordings if item.running]
+        order: list[int | Path] = [item.path for item in recordings if not item.state.finished]
         order += [job.number for job in jobs if job.state is JobState.RUNNING]
         order += [job.number for job in jobs if job.state is JobState.WAITING]
         rows = {key: shown[key] for key in order + self._finished[::-1]}

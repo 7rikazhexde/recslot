@@ -472,6 +472,7 @@ class TestRecordingFile:
         session.stop()
         session.wait(30)
         assert session.recording_file == output / self.NAME
+        assert session.recording_outcomes == {output / self.NAME: Outcome.STOPPED}
         assert (output / self.NAME).is_file()
 
         session.start(FormValues(duration="3s", watch_dir=str(watch), dry_run=True))

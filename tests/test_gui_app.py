@@ -83,6 +83,7 @@ class FakeSession:
         self.shown = Progress(None, None, None, None)
         self.recording_file: Path | None = None
         self.earlier_recordings: list[Path] = []
+        self.recording_outcomes: dict[Path, Outcome] = {}
 
     def start(self, form: FormValues) -> None:
         if self.error:
@@ -299,6 +300,37 @@ class TestRecordingFile:
 
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
+
+    @pytest.mark.parametrize(
+        ("outcome", "key"),
+        [
+            (Outcome.COMPLETED, "recorded"),
+            (Outcome.STOPPED, "stopped"),
+            (Outcome.FAILED, "not_stopped"),
+        ],
+    )
+    def test_it_is_saving_after_the_stop_and_then_says_how_it_ended(
+        self, app: App, tmp_path: Path, outcome: Outcome, key: str
+    ) -> None:
+        gui = app.app
+        video = tmp_path / "a.mp4"
+        video.write_bytes(b"x" * 2048)
+        app.session.running = True
+        app.session.recording_file = video
+        app.session.shown = Progress(Status.STOPPING, 0, None, None)
+        gui._drain()
+        row = gui.queue_view._rows[video]
+        assert row.state.value == t("gui.queue.saving", size="2.0 KB")
+        app.session.shown = Progress(None, None, None, None)  # the run is ending
+        gui._drain()
+        assert row.state.value == t("gui.queue.saving", size="2.0 KB")
+        assert not row.file_button.visible
+
+        app.session.recording_outcomes[video] = outcome
+        app.session.running = False
+        gui._drain()
+        assert row.state.value == t(f"gui.queue.{key}", size="2.0 KB")
+        assert row.file_button.visible
 
     def test_it_is_recorded_even_if_moved_before_the_run_ends(
         self, app: App, tmp_path: Path
