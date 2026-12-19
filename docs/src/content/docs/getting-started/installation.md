@@ -4,20 +4,30 @@ title: Installation
 
 ## GUI
 
-Run `recslot-Setup-X.Y.Z.exe` from the [latest release](https://github.com/7rikazhexde/recslot/releases/latest).
+Use the installer (recommended): run `recslot-Setup-X.Y.Z.exe` from the
+[latest release](https://github.com/7rikazhexde/recslot/releases/latest).
 
 :::note
 The installer is not signed. If Windows shows a warning, compare the file's SHA-256 with the `.sha256`
 file of the release, then choose **More info** > **Run anyway**.
 :::
 
+It can also be installed with [uv](https://docs.astral.sh/uv/). This includes the CLI, and `recslot-gui` opens
+the GUI.
+
+```powershell
+uv tool install "recslot[gui]"
+```
+
 ### Update the GUI
 
-Close recslot and run the installer of the new version.
+Close recslot and run the installer of the new version. If you installed it with uv, see
+[Update the CLI](#update-the-cli).
 
 ### Uninstall the GUI
 
-Use **Installed apps** in the Windows settings.
+Use **Installed apps** in the Windows settings. If you installed it with uv, see
+[Uninstall the CLI](#uninstall-the-cli).
 
 ## CLI
 
@@ -32,8 +42,6 @@ Or with pip.
 ```powershell
 pip install recslot
 ```
-
-To get the GUI too, install `"recslot[gui]"` and open it with `recslot-gui`.
 
 ### Update the CLI
 

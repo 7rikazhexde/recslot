@@ -39,7 +39,7 @@ NVIDIA App の録画を予約し、録画した動画を ffmpeg でクロップ�
 
 | | |
 | --- | --- |
-| GUI | [最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行 |
+| GUI | [最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行（推奨）または `uv tool install "recslot[gui]"` |
 | CLI | `uv tool install recslot`（推奨）または `pip install recslot` |
 
 ## 📖 ドキュメント

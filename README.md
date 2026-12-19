@@ -39,7 +39,7 @@ A Python tool for Windows that schedules NVIDIA App recordings, then crops and r
 
 | | |
 | --- | --- |
-| GUI | Run `recslot-Setup-X.Y.Z.exe` from the [latest release](https://github.com/7rikazhexde/recslot/releases/latest) |
+| GUI | Run `recslot-Setup-X.Y.Z.exe` from the [latest release](https://github.com/7rikazhexde/recslot/releases/latest) (recommended) or `uv tool install "recslot[gui]"` |
 | CLI | `uv tool install recslot` (recommended) or `pip install recslot` |
 
 ## 📖 Documentation

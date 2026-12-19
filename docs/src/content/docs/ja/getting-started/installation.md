@@ -4,6 +4,7 @@ title: インストール
 
 ## GUI
 
+インストーラーを使います（推奨）。
 [最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行します。
 
 :::note
@@ -11,13 +12,22 @@ title: インストール
 Windows の警告が出たら、ファイルの SHA-256 をリリースの `.sha256` ファイルと比べてから、「詳細情報」>「実行」を選んでください。
 :::
 
+[uv](https://docs.astral.sh/uv/) でもインストールできます。
+CLI も一緒に入り、GUI は `recslot-gui` で開きます。
+
+```powershell
+uv tool install "recslot[gui]"
+```
+
 ### GUI の更新
 
 recslot を閉じて、新しい版のインストーラーを実行します。
+uv でインストールした場合は、[CLI の更新](#cli-の更新)と同じです。
 
 ### GUI のアンインストール
 
 Windows の設定の「インストールされているアプリ」から行います。
+uv でインストールした場合は、[CLI のアンインストール](#cli-のアンインストール)と同じです。
 
 ## CLI
 
@@ -32,8 +42,6 @@ pip でもインストールできます。
 ```powershell
 pip install recslot
 ```
-
-GUI も使う場合は、`"recslot[gui]"` をインストールし、`recslot-gui` で開きます。
 
 ### CLI の更新
 
