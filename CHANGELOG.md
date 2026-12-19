@@ -1,3 +1,20 @@
+# [v0.4.0](https://github.com/7rikazhexde/recslot/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+## ✨ New Features
+
+- ✨ [`4ed403c`](https://github.com/7rikazhexde/recslot/commit/4ed403c1dc1de90b567d69bd954854790c2bf50d) Show a link to the release page when a newer version is available
+
+## 🐛 Bug Fixes
+
+- 🐛 [`bc3bc73`](https://github.com/7rikazhexde/recslot/commit/bc3bc73daefa7722245324fdb4df6269e86fce61) Keep HTTPS requests from ending Python when antivirus sets SSLKEYLOGFILE
+
+## 📝 Documentation
+
+- 📝 [`5509306`](https://github.com/7rikazhexde/recslot/commit/5509306d61083cfe4c818eb99e9ed5d36c2377fd) Show version 0.3.0 in the docs pictures and close the list issue
+- 📝 [`168092f`](https://github.com/7rikazhexde/recslot/commit/168092f642e0462c2796289b6ab6e4041b935c54) Show a short demo at the top of both READMEs
+- 📝 [`3dfa9ac`](https://github.com/7rikazhexde/recslot/commit/3dfa9acd295a89daf5227da619765e2afd5379f2) Rewrite the setup docs and the README, and drop install.ps1
+- 📝 [`44a2202`](https://github.com/7rikazhexde/recslot/commit/44a22026d0a457bdbd6f25ed5ff4ac326ba6a245) Describe installing the GUI with uv
+
 # [v0.3.0](https://github.com/7rikazhexde/recslot/compare/v0.2.0...v0.3.0) (2026-12-19)
 
 ## ✨ New Features
