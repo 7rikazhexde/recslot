@@ -1,7 +1,7 @@
 ---
 id: 21
 title: Measure how the documentation is used
-status: in-progress
+status: done
 labels: [documentation]
 created: 2026-12-19
 ---
@@ -29,4 +29,5 @@ readers follow the links to PyPI and the releases.
 - [x] The banner in both languages and both themes, and GA4 behind it
 - [x] The privacy page, which also says what the application connects to
 - [x] Check accepting, rejecting and withdrawing in a browser
-- [ ] See the first page view in GA4 after publishing
+- [x] See the first page view in GA4 after publishing: recorded from Chrome after
+      accepting. Brave blocks analytics by itself, so its readers are not counted
