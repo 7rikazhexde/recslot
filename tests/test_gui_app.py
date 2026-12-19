@@ -199,21 +199,76 @@ class TestStartAndStopChoice:
         assert not gui.duration.visible
         assert gui.end_time.visible
 
-    def test_an_end_time_on_the_next_day_is_marked_while_typing(self, app: App) -> None:
+    def test_the_fields_show_how_their_text_is_read(self, app: App) -> None:
         gui = app.app
         gui.start_mode.selected = ["time"]
+        gui.stop_mode.selected = ["end"]
         gui.start_time.value = "23:59:59"
-        gui.end_time.value = "8:0"  # not finished yet
-        gui._drain()
-        assert gui.end_time.label == t("gui.form.end_time")
+        end = t("gui.form.end_time")
 
-        gui.end_time.value = "8:00"
+        gui.end_time.value = "24:01"
         gui._drain()
-        assert gui.end_time.label == t("gui.form.end_time_next_day")
+        assert gui.end_time.label == t("gui.form.mark_error", name=end)
+        assert gui.end_time.border_color == ft.Colors.ERROR
+        assert "24:01" in str(gui.end_time.tooltip)
 
-        gui.end_time.value = ""
+        gui.end_time.value = "0:01"
         gui._drain()
-        assert gui.end_time.label == t("gui.form.end_time")
+        assert gui.end_time.label == t("gui.form.mark_next_day", name=end)
+        assert gui.end_time.border_color is None
+        assert gui.end_time.tooltip is None
+
+    def test_the_start_time_is_marked_too(self, app: App) -> None:
+        gui = app.app
+        gui.start_mode.selected = ["time"]
+        for text in ("24:01", "24:00900", "8:0"):
+            gui.start_time.value = text
+            gui._drain()
+            name = t("gui.form.start_time")
+            assert gui.start_time.label == t("gui.form.mark_error", name=name)
+            assert gui.start_time.border_color == ft.Colors.ERROR
+
+    def test_an_unfinished_time_is_marked_when_the_field_is_left(self, app: App) -> None:
+        gui = app.app
+        gui.stop_mode.selected = ["end"]
+        field = gui.end_time
+        event: Any = SimpleNamespace(control=field)
+        gui._on_time_focus(event)
+        field.value = "8:0"
+        gui._drain()
+        assert field.label == t("gui.form.end_time")
+
+        gui._on_field_blur(event)
+        gui._drain()
+        assert field.label == t("gui.form.mark_error", name=t("gui.form.end_time"))
+
+    @pytest.mark.parametrize(
+        ("start", "end", "duration"),
+        [("", "24:01", ""), ("", "8:0", ""), ("24:00", "8:00", ""), ("", "", "25h")],
+    )
+    def test_a_marked_field_does_not_start(
+        self, app: App, start: str, end: str, duration: str
+    ) -> None:
+        gui = app.app
+        gui.start_mode.selected = ["time"] if start else ["now"]
+        gui.stop_mode.selected = ["end"] if end else ["duration"]
+        gui.start_time.value, gui.end_time.value, gui.duration.value = start, end, duration
+        gui.typing_in = gui.end_time  # the cursor is still in the field
+
+        app.press(gui.start_button)
+
+        assert app.session.started == []
+        assert gui.error.visible
+        assert (start or end or duration) in (gui.error.value or "") or duration
+
+    def test_a_field_that_is_not_in_use_does_not_matter(self, app: App) -> None:
+        gui = app.app
+        gui.start_time.value = gui.end_time.value = "24:01"  # "now" and a duration are chosen
+        gui.duration.value = "1h"
+
+        app.press(gui.start_button)
+
+        assert len(app.session.started) == 1
 
     def test_the_selectors_keep_one_width(self, app: App) -> None:
         # Without a width, the check mark makes them wider or narrower with the choice.

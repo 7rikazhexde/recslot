@@ -1,10 +1,10 @@
+# ruff: noqa: RUF001 - full-width text as a Japanese IME types it
 from datetime import datetime, time, timedelta
 
 import pytest
 
 from recslot.schedule import (
     ScheduleError,
-    ends_next_day,
     format_timedelta,
     parse_duration,
     parse_margin,
@@ -184,18 +184,27 @@ class TestMargin:
             resolve_schedule(NOW, start_now=True, duration=timedelta(minutes=1), margin=margin)
 
 
-@pytest.mark.parametrize(
-    ("start", "end", "expected"),
-    [
-        (None, "8:00", True),  # NOW is 20:00
-        (None, "20:30", False),
-        ("23:30", "1:00", True),
-        ("21:00", "22:00", False),
-        ("19:00", "8:00", False),  # a start in the past is an error of its own
-        ("", "8:00", False),
-        (None, "8:0", False),
-        (None, "", False),
-    ],
-)
-def test_ends_next_day(start: str | None, end: str, expected: bool) -> None:
-    assert ends_next_day(NOW, start, end) is expected
+@pytest.mark.parametrize("text", ["１：００", "１:００", "1：00", "\u30001:00"])
+def test_a_full_width_time_is_an_error(text: str) -> None:
+    with pytest.raises(ScheduleError):
+        parse_time_of_day(text)
+
+
+@pytest.mark.parametrize("text", ["１ｈ", "９０m", "2．5"])
+def test_a_full_width_duration_or_margin_is_an_error(text: str) -> None:
+    with pytest.raises(ScheduleError):
+        parse_duration(text)
+    with pytest.raises(ScheduleError):
+        parse_margin(text)
+
+
+@pytest.mark.parametrize("text", ["9" * 12 + "h", "9" * 20 + "s"])
+def test_a_huge_duration_is_an_error_of_its_own(text: str) -> None:
+    with pytest.raises(ScheduleError):
+        parse_duration(text)
+
+
+@pytest.mark.parametrize("text", ["9" * 20, "9" * 400])
+def test_a_huge_margin_is_an_error_of_its_own(text: str) -> None:
+    with pytest.raises(ScheduleError):
+        parse_margin(text)

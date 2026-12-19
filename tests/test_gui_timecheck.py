@@ -1,0 +1,89 @@
+# ruff: noqa: RUF001 - full-width text as a Japanese IME types it
+"""The marks on the typed times agree with what the start button accepts."""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from recslot.gui.timecheck import Mark, check_duration, check_end, check_start
+from recslot.schedule import ScheduleError, parse_time_of_day, resolve_schedule
+
+NOW = datetime(2026, 12, 19, 22, 20, 30, tzinfo=timezone(timedelta(hours=9)))
+BAD_TIMES = [
+    "24:00",
+    "24:01",
+    "24:00900",
+    "9:60",
+    "001:00",
+    "1:000",
+    "-1:00",
+    "8-00",
+    "abc",
+    "１：００",
+    "１:００",
+    "1：00",
+    "１",
+    "1:00:60",
+]
+
+
+@pytest.mark.parametrize("typing", [True, False])
+@pytest.mark.parametrize("text", BAD_TIMES)
+def test_no_time_is_an_error_even_while_typing(text: str, typing: bool) -> None:
+    assert check_end(NOW, None, text, typing=typing).mark is Mark.ERROR
+    start = check_start(NOW, text, typing=typing)
+    assert start.mark is Mark.ERROR
+    assert text in start.reason
+
+
+@pytest.mark.parametrize("text", ["2", "23", "23:", "23:5", "23:59:", "23:59:5"])
+def test_the_beginning_of_a_time_is_an_error_only_after_leaving(text: str) -> None:
+    assert check_end(NOW, None, text, typing=True).mark is Mark.NONE
+    assert check_end(NOW, None, text, typing=False).mark is Mark.ERROR
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "mark"),
+    [
+        (None, "8:00", Mark.NEXT_DAY),
+        (None, "22:20", Mark.NEXT_DAY),  # 30 seconds ago
+        (None, "22:21", Mark.NONE),
+        ("23:30", "1:00", Mark.NEXT_DAY),
+        ("22:30", "23:00", Mark.NONE),
+        ("21:00", "8:00", Mark.NONE),  # the start is the wrong one
+        ("24:01", "8:00", Mark.NONE),
+        (None, "", Mark.NONE),
+    ],
+)
+def test_the_end_is_compared_with_the_start(start: str | None, end: str, mark: Mark) -> None:
+    assert check_end(NOW, start, end, typing=False).mark is mark
+
+
+def test_a_start_that_has_passed() -> None:
+    assert check_start(NOW, "22:20", typing=False).mark is Mark.NONE  # within the grace
+    assert check_start(NOW, "21:00", typing=False).mark is Mark.PAST
+    assert check_start(NOW, "", typing=False).mark is Mark.NONE
+
+
+def test_durations() -> None:
+    for text in ("1h30m", "90m", "24h", ""):
+        assert check_duration(text, typing=False).mark is Mark.NONE
+    for text in ("25h", "0m", "1:30", "abc", "１ｈ", "９０m", "9" * 12 + "h"):
+        assert check_duration(text, typing=True).mark is Mark.ERROR
+    assert check_duration("90", typing=True).mark is Mark.NONE
+    assert check_duration("90", typing=False).mark is Mark.ERROR
+
+
+def test_every_minute_is_judged_like_the_start_button() -> None:
+    for hour in range(30):
+        for minute in range(0, 70, 7):
+            text = f"{hour}:{minute:02d}"
+            try:
+                schedule = resolve_schedule(NOW, start_now=True, end=parse_time_of_day(text))
+            except ScheduleError:
+                expected = Mark.ERROR
+            else:
+                assert schedule.end_at is not None
+                tomorrow = schedule.end_at.date() > NOW.date()
+                expected = Mark.NEXT_DAY if tomorrow else Mark.NONE
+            assert check_end(NOW, None, text, typing=False).mark is expected, text

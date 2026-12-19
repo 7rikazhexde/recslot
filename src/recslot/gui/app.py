@@ -51,6 +51,7 @@ from recslot.gui.session import (
     shows_source,
     split_link,
 )
+from recslot.gui.timecheck import Check, Mark, check_duration, check_end, check_start
 from recslot.gui.update import newer_version, release_url
 from recslot.gui.versions import as_text, ffmpeg_version, tool_versions
 from recslot.home import hide_home
@@ -76,7 +77,6 @@ from recslot.notify import (
     resolve_settings,
 )
 from recslot.runner import Outcome
-from recslot.schedule import ends_next_day
 from recslot.settings import (
     SettingsForm,
     UserEnvironment,
@@ -123,6 +123,11 @@ SELECTOR_WIDTH = 244
 # videos room for one line only: the list shrank to nothing at the minimum height.
 SHORT_HEIGHT = 760
 
+MARK_KEYS = {
+    Mark.NEXT_DAY: "gui.form.mark_next_day",
+    Mark.PAST: "gui.form.mark_past",
+    Mark.ERROR: "gui.form.mark_error",
+}
 OUTCOME_KEYS = {
     Outcome.COMPLETED: "gui.outcome.completed",
     Outcome.STOPPED: "gui.outcome.stopped",
@@ -151,7 +156,7 @@ def _choice_row(selector: ft.SegmentedButton, *fields: ft.Control) -> ft.Row:
 
     The height is fixed, so the form below stays where it is when a field appears.
     """
-    return ft.Row([selector, *fields], spacing=16, height=40)
+    return ft.Row([selector, *fields], spacing=12, height=40)
 
 
 class RecslotApp:
@@ -618,6 +623,10 @@ class RecslotApp:
         self._fit_to_height(page.height or page.window.height)
         self._show_queue()
         self.field_values: dict[int, str] = {}
+        # The time field with the cursor: the beginning of a valid time is no error there yet.
+        self.typing_in: ft.TextField | None = None
+        for field in (self.start_time, self.end_time, self.duration):
+            field.on_focus = self._on_time_focus
         self._track_fields(
             self.start_time,
             self.duration,
@@ -690,7 +699,12 @@ class RecslotApp:
             self.field_values[id(text_field)] = text_field.value or ""
             text_field.on_blur = self._on_field_blur
 
+    def _on_time_focus(self, e: ft.Event[ft.TextField]) -> None:
+        self.typing_in = e.control
+
     def _on_field_blur(self, e: ft.Event[ft.TextField]) -> None:
+        if self.typing_in is e.control:
+            self.typing_in = None
         self._field_changed(e.control)
 
     def _field_changed(self, text_field: ft.TextField) -> None:
@@ -1243,6 +1257,15 @@ class RecslotApp:
     def _on_start(self, e: ft.Event[ft.Button]) -> None:
         self._event("button: start")
         self._show_error(None)
+        self.typing_in = None  # an unfinished time is wrong from here on
+        self._check_times()
+        for _, name, check in self._time_checks():
+            if check.mark is Mark.ERROR:
+                self._show_error(t("gui.form.error_in", name=t(name), reason=check.reason))
+                return
+            if check.mark is Mark.PAST:  # names the start time itself
+                self._show_error(check.reason)
+                return
         try:
             self.session.start(self._form())
         except FormError as exc:
@@ -1542,13 +1565,43 @@ class RecslotApp:
         self.update_link.tooltip = t("gui.update.tooltip", version=version)
         self.update_link.visible = True
 
-    def _refresh_end_label(self) -> None:
-        """Say beside a typed end time that it is taken as the next day, before the start."""
+    def _time_checks(self) -> list[tuple[ft.TextField, str, Check]]:
+        """Judge the times in use: each field, the key of its name, and the result."""
+        now = datetime.now().astimezone()
+        start = None
+        checks = []
+        if self.start_mode.selected == ["time"]:
+            start = self.start_time.value or ""
+            result = check_start(now, start, typing=self.typing_in is self.start_time)
+            checks.append((self.start_time, "gui.form.start_time", result))
+        if self.stop_mode.selected == ["duration"]:
+            text = self.duration.value or ""
+            result = check_duration(text, typing=self.typing_in is self.duration)
+            checks.append((self.duration, "gui.form.duration", result))
+        else:
+            text = self.end_time.value or ""
+            result = check_end(now, start, text, typing=self.typing_in is self.end_time)
+            checks.append((self.end_time, "gui.form.end_time", result))
+        return checks
+
+    def _check_times(self) -> None:
+        """Mark the time fields with how the start button will read them."""
         if self.session.running:
             return  # the status card shows the planned stop
-        start = None if self.start_mode.selected == ["now"] else self.start_time.value or ""
-        next_day = ends_next_day(datetime.now().astimezone(), start, self.end_time.value or "")
-        self.end_time.label = t("gui.form.end_time_next_day" if next_day else "gui.form.end_time")
+        for field, name, check in self._time_checks():
+            self._mark_field(field, name, check)
+
+    def _mark_field(self, field: ft.TextField, name: str, check: Check) -> None:
+        # In the label: an error text under the field would move the form.
+        label = t(name)
+        if check.mark is not Mark.NONE:
+            label = t(MARK_KEYS[check.mark], name=label)
+        wrong = check.mark in (Mark.PAST, Mark.ERROR)
+        field.label = label
+        field.tooltip = check.reason or None
+        field.border_color = field.focused_border_color = ft.Colors.ERROR if wrong else None
+        # Smaller than the default 16, so the longest label stays on one line at MIN_WIDTH.
+        field.label_style = ft.TextStyle(color=ft.Colors.ERROR, size=14) if wrong else None
 
     async def tick(self) -> None:
         while True:
@@ -1556,7 +1609,7 @@ class RecslotApp:
             await asyncio.sleep(TICK_SECONDS)
 
     def _drain(self) -> None:
-        self._refresh_end_label()
+        self._check_times()
         while not self.updates.empty():
             self._show_update(self.updates.get_nowait())
         while not self.lines.empty():

@@ -12,17 +12,22 @@ MAX_MARGIN = timedelta(minutes=10)
 # so that a command typed right at the scheduled minute is not rejected.
 PAST_START_GRACE = timedelta(seconds=60)
 
-_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$")
-_DURATION_RE = re.compile(r"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$", re.IGNORECASE)
+_TIME_RE = re.compile(r"^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?$")
+_DURATION_RE = re.compile(r"^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s)?$", re.IGNORECASE)
 
 
 class ScheduleError(ValueError):
     pass
 
 
+def strip_spaces(text: str) -> str:
+    """Strip plain spaces only: full-width text, spaces included, is no valid time."""
+    return text.strip(" \t\r\n")
+
+
 def parse_time_of_day(text: str) -> time:
     """Parse ``HH:MM`` or ``HH:MM:SS`` into a :class:`datetime.time`."""
-    match = _TIME_RE.match(text.strip())
+    match = _TIME_RE.match(strip_spaces(text))
     if not match:
         raise ScheduleError(t("error.schedule.time", text=repr(text)))
     hour, minute = int(match.group(1)), int(match.group(2))
@@ -34,22 +39,28 @@ def parse_time_of_day(text: str) -> time:
 
 def parse_duration(text: str) -> timedelta:
     """Parse durations such as ``90m``, ``1h30m``, ``45s`` or ``2h``."""
-    stripped = text.strip()
+    stripped = strip_spaces(text)
     match = _DURATION_RE.match(stripped)
     if not stripped or not match or not any(match.groups()):
         raise ScheduleError(t("error.schedule.duration", text=repr(text)))
     hours, minutes, seconds = (int(g) if g else 0 for g in match.groups())
-    return timedelta(hours=hours, minutes=minutes, seconds=seconds)
+    try:
+        return timedelta(hours=hours, minutes=minutes, seconds=seconds)
+    except OverflowError:
+        raise ScheduleError(t("error.schedule.duration_long")) from None
 
 
-_SECONDS_RE = re.compile(r"^\d+(?:\.\d+)?$")
+_SECONDS_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
 
 def parse_margin(text: str) -> timedelta:
     """Parse a margin: a plain number of seconds (``2``, ``1.5``) or a duration (``2s``)."""
-    stripped = text.strip()
+    stripped = strip_spaces(text)
     if _SECONDS_RE.match(stripped):
-        return timedelta(seconds=float(stripped))
+        try:
+            return timedelta(seconds=float(stripped))
+        except OverflowError:
+            raise ScheduleError(t("error.schedule.margin_long")) from None
     try:
         return parse_duration(stripped)
     except ScheduleError:
@@ -144,25 +155,6 @@ def resolve_schedule(
         end_at += timedelta(days=1)
     validate_duration(end_at - start_at)
     return Schedule(start_at=start_at, end_at=end_at, margin=margin)
-
-
-def ends_next_day(now: datetime, start: str | None, end: str) -> bool:
-    """Tell whether the end time typed in a form falls on the day after the start.
-
-    ``start`` is the typed start time, or None to start now. Text that is no valid
-    time yet gives False.
-    """
-    try:
-        schedule = resolve_schedule(
-            now,
-            start=None if start is None else parse_time_of_day(start),
-            start_now=start is None,
-            end=parse_time_of_day(end),
-        )
-    except ScheduleError:
-        return False
-    assert schedule.end_at is not None
-    return schedule.end_at.date() > schedule.start_at.date()
 
 
 def format_timedelta(delta: timedelta) -> str:

@@ -41,3 +41,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [19](0019-update-notice.md) | Show in the GUI when a newer version is available | done |
 | [20](0020-cancel-one-video.md) | Cancel the processing of a single video | done |
 | [21](0021-docs-analytics.md) | Measure how the documentation is used | done |
+| [22](0022-judge-typed-times.md) | Judge the times typed in the GUI form as times | in-progress |

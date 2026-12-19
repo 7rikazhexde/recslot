@@ -13,6 +13,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
 - An end time before the start time is taken as the next day: the label of the field changes to
   "End time (next day)", and the stop time is shown with "(next day)" once the reservation has started.
+- Text that is no valid time or duration, such as `24:01` or full-width digits, turns the field red with "(invalid)" in its
+  label. A start time that has passed gets "(past)". The reservation cannot start with either. Hover over the field to see the reason.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
   from the GUI can also be checked and stopped with `recslot status` and `recslot stop`.
 - If a recording seems to be in progress already, a dialog asks whether to continue.
