@@ -1,3 +1,36 @@
+# [v0.3.0](https://github.com/7rikazhexde/recslot/compare/v0.2.0...v0.3.0) (2026-12-19)
+
+## ✨ New Features
+
+- ✨ [`96f00a3`](https://github.com/7rikazhexde/recslot/commit/96f00a3f22e02d40a97babf725a0c0bde6e0bef2) Let the crop queue report its jobs and their progress
+- ✨ [`3a38362`](https://github.com/7rikazhexde/recslot/commit/3a38362612fe5b5b9770ef4a05b40ffb2b75b2f6) Show the processing queue, and the log on demand
+- ✨ [`67455ff`](https://github.com/7rikazhexde/recslot/commit/67455ffe61c8cd2222df95e7f7d3d3f565c2331b) List the file being recorded, and keep the list compact
+- ✨ [`5efef42`](https://github.com/7rikazhexde/recslot/commit/5efef42bf8a7280e6e6d447bae5717fa5149e1ff) Tell saving and stopped recordings apart in the list
+
+## 🐛 Bug Fixes
+
+- 🐛 [`01c7424`](https://github.com/7rikazhexde/recslot/commit/01c74249bcc87fe72ee0fcf3ea90f0753d5fefee) Send the start key on time with a large recording folder
+- 🐛 [`8ac4a34`](https://github.com/7rikazhexde/recslot/commit/8ac4a34f8edfc918e7bac631c98b6818ea48a052) Show a moved recording as recorded
+- 🐛 [`e64c9f8`](https://github.com/7rikazhexde/recslot/commit/e64c9f80cfa2ce9c51be266c8265132bb73b96e9) Keep every recording in the list until it is cleared
+
+## 💄 UI and Style
+
+- 💄 [`d77c6d8`](https://github.com/7rikazhexde/recslot/commit/d77c6d81dd2649765cc8b3d6237f6845cd0e2aa5) Keep the running video visible on a short window
+- 💄 [`412b0a2`](https://github.com/7rikazhexde/recslot/commit/412b0a2ec88b0d3d130cd7447e0ed36df849fc58) Keep the window wide enough for one-line labels
+- 💄 [`52cea51`](https://github.com/7rikazhexde/recslot/commit/52cea5105b5da05d616d3093cffcba1d7a84be00) Show sizes and a file button on finished videos
+- 💄 [`6556dd6`](https://github.com/7rikazhexde/recslot/commit/6556dd6cc6eaecfa9d21ab06fc54e26a4eb95d18) Stop the countdown once the recording is stopped
+
+## 📝 Documentation
+
+- 📝 [`ad59b9d`](https://github.com/7rikazhexde/recslot/commit/ad59b9d78f86a388e574fa6d2f846e6c895ae4e8) Make the dialog pictures' corners transparent
+- 📝 [`a04519e`](https://github.com/7rikazhexde/recslot/commit/a04519e309dfdb82ca628d0af74a5cfabbd9299f) Close the Windows installer issue
+- 📝 [`d5acbea`](https://github.com/7rikazhexde/recslot/commit/d5acbeadf0e767f3426c91f6c233526a758173c4) Describe the list of videos and the closed log
+- 📝 [`a1cd993`](https://github.com/7rikazhexde/recslot/commit/a1cd99351127b05202e258173fd66943e497406c) Add an issue for a video in the README
+- 📝 [`82ce3a0`](https://github.com/7rikazhexde/recslot/commit/82ce3a0b5253a738b3ac1ea8b87d9792ec93a431) Retake the GUI pictures and two videos with the new window
+- 📝 [`eb6aebc`](https://github.com/7rikazhexde/recslot/commit/eb6aebc97024560e9203a4f83c7f13d9b54b96d9) Retake the reservation videos with the new window
+- 📝 [`89aef62`](https://github.com/7rikazhexde/recslot/commit/89aef629cafc3e503b54ec552c108f4b6654514c) Record the manual checks of the new window
+- 📝 [`384f632`](https://github.com/7rikazhexde/recslot/commit/384f63221566f4fdee617543554b5927fba5a4fa) Retake the pictures and videos with the final list
+
 # [v0.2.0](https://github.com/7rikazhexde/recslot/compare/v0.1.1...v0.2.0) (2026-12-18)
 
 ## ✨ New Features

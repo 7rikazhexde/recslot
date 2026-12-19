@@ -1,6 +1,6 @@
 [project]
 name = "recslot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Schedule screen recordings on Windows by sending start/stop hotkeys at given times."
 readme = "README.md"
 license = "MIT"
