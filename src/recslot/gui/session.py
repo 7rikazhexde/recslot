@@ -544,7 +544,8 @@ class RunSession:
         jobs = plan_video_jobs(target, crop_preset, resize_width, self._config)
         batch = _VideoBatch(self._on_line, notifier, self._clock, len(jobs), crop_preset.strip())
         batch.notify_start(jobs, Path(target.strip()).name)
-        for job in jobs:
+        for planned in jobs:
+            job = self.crop_queue.with_free_output(planned)
             self._on_line(f"VIDEO queued {job.source.name} -> {job.output} ({job.describe()})")
             self.crop_queue.submit(job, lambda line: self._on_line(f"VIDEO {line}"), batch.report)
         return len(jobs)

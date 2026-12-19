@@ -68,6 +68,9 @@ class FakeQueue:
     def pending(self) -> int:
         return 0
 
+    def with_free_output(self, job: CropJob) -> CropJob:
+        return job
+
     def submit(self, job: CropJob, log, on_result) -> None:  # type: ignore[no-untyped-def]
         self.jobs.append(job)
         if self.ok:

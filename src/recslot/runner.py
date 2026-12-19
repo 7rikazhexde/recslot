@@ -342,7 +342,7 @@ class Runner:
         if plan is None or self.crop_queue is None:
             return
         for source in self._crop_sources:
-            job = plan.job_for(source)
+            job = self.crop_queue.with_free_output(plan.job_for(source))
             self._log.event("CROP", f"queued {source.name} -> {job.output.name}")
             self.crop_queue.submit(
                 job, lambda line: self._log.event("CROP", line), self._report_crop

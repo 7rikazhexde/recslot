@@ -8,7 +8,8 @@ The "Crop and resize" group sets what is done:
   `[resize]`). The preset list ends with "Auto detect" (`auto`), which detects the rectangle in each
   video and needs no registered preset.
 - "Select area" opens a frame of the video (the file in "Videos to process", or one you choose) to pick
-  the rectangle by hand. It starts from the preset selected in the drop-down (cut to the video if
+  the rectangle by hand. A window too small for this screen is enlarged while it is open, and gets its
+  old size back afterwards. A large video is scaled down to show the whole frame. It starts from the preset selected in the drop-down (cut to the video if
   it goes outside); with "Auto detect" or no preset selected, it starts with no rectangle. Drag on the
   frame, or type W/H/X/Y in the video's own pixels. A 4x
   magnifier follows the cursor, the slider and buttons move through the video (5 s or one frame),

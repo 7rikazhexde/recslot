@@ -22,15 +22,51 @@ from recslot.cropselect import (
     rect_between,
     rect_text,
 )
+from recslot.gui.window import WindowRoom
 from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.settings import save_crop_preset
 
+# The largest frame, and how much a small video is magnified at most.
 DISPLAY_WIDTH = 800
+DISPLAY_HEIGHT = 520
+MAX_SCALE = 2
+# The column beside the frame is about this tall, so a lower frame would save nothing.
+SIDE_HEIGHT = 370
+# The dialog's content besides the frame, and the window besides that content.
+CONTENT_WIDTH = 226
+CONTENT_HEIGHT = 210
+OUTER_WIDTH = 104
+OUTER_HEIGHT = 230
+# Narrower, the slider would be too short. It is what the smallest window has room for.
+MIN_CONTENT_WIDTH = 856
 LENS = Lens(zoom=4, size=176)
 SELECTION_COLOR = ft.Colors.RED
 CROSSHAIR_COLOR = ft.Colors.YELLOW
 FIELD_KEYS = ("w", "h", "x", "y")
+
+
+def frame_size(
+    video_width: int,
+    video_height: int,
+    room_width: float = DISPLAY_WIDTH,
+    room_height: float = DISPLAY_HEIGHT,
+) -> tuple[float, float]:
+    """The size at which the whole frame is shown in the room there is for it."""
+    factor = min(
+        MAX_SCALE,
+        min(room_width, DISPLAY_WIDTH) / video_width,
+        min(room_height, DISPLAY_HEIGHT) / video_height,
+    )
+    return video_width * factor, video_height * factor
+
+
+def content_size(frame_width: float, frame_height: float) -> tuple[float, float]:
+    """The size of the dialog's content around a frame of this size."""
+    return (
+        max(frame_width + CONTENT_WIDTH, MIN_CONTENT_WIDTH),
+        max(frame_height, SIDE_HEIGHT) + CONTENT_HEIGHT,
+    )
 
 
 class CropSelectDialog:
@@ -61,6 +97,8 @@ class CropSelectDialog:
         self.position = 0.0
         self.overwrite_name = ""  # a preset name the user was warned about
         self.loading = False
+        self.window = WindowRoom(page)
+        self.closed = False
 
     # ------------------------------------------------------------------ build
 
@@ -183,9 +221,10 @@ class CropSelectDialog:
         )
         self.dialog = ft.AlertDialog(
             modal=True,
+            inset_padding=ft.Padding.symmetric(horizontal=16, vertical=16),
             title=ft.Text(t("select.title")),
             content=ft.Container(
-                width=DISPLAY_WIDTH + LENS.size + 50,
+                width=DISPLAY_WIDTH + CONTENT_WIDTH,
                 content=ft.Column(
                     [
                         ft.Text(
@@ -227,10 +266,12 @@ class CropSelectDialog:
             self._show_error(str(exc))
             return
         facts = self.facts
-        self.scale = Scale(facts.width, facts.height, DISPLAY_WIDTH)
-        height = self.scale.display_height
-        self.stack.height = height
-        self.frame.width, self.frame.height = DISPLAY_WIDTH, height
+        if self.closed:
+            return
+        width, height = self._fit(facts)
+        self.scale = Scale(facts.width, facts.height, width)
+        self.stack.width, self.stack.height = width, height
+        self.frame.width, self.frame.height = width, height
         self.slider.max = max(facts.duration - facts.frame_seconds, 0.001)
         self.rect_text.value = t(
             "select.video_facts",
@@ -242,6 +283,21 @@ class CropSelectDialog:
             self.rect = clamp_rect(self.rect, facts.width, facts.height)
         await self._load_at(facts.duration / 2)
         self._show_rect()
+
+    def _fit(self, facts: VideoFacts) -> tuple[float, float]:
+        """Fit the dialog to the video and the window to the dialog; return the frame's size."""
+        content = content_size(*frame_size(facts.width, facts.height))
+        window = self.window.enlarge(content[0] + OUTER_WIDTH, content[1] + OUTER_HEIGHT)
+        # Less than asked for on a small screen.
+        frame = frame_size(
+            facts.width,
+            facts.height,
+            window[0] - OUTER_WIDTH - CONTENT_WIDTH,
+            max(window[1] - OUTER_HEIGHT - CONTENT_HEIGHT, SIDE_HEIGHT),
+        )
+        assert isinstance(self.dialog.content, ft.Container)
+        self.dialog.content.width, self.dialog.content.height = content_size(*frame)
+        return frame
 
     async def _load_at(self, seconds: float) -> None:
         if self.facts is None or self.loading:
@@ -400,12 +456,16 @@ class CropSelectDialog:
             self._show_error(t("select.save_failed", error=exc))
             return
         self.log(f"button: select crop save ({name} = {self.rect})")
+        self.closed = True
         self.page.pop_dialog()
+        self.page.run_task(self.window.restore)
         self.on_saved(config, name)
 
     def _on_close(self, e: ft.Event[ft.TextButton]) -> None:
         self.log("button: select crop close")
+        self.closed = True
         self.page.pop_dialog()
+        self.page.run_task(self.window.restore)
         self.page.update()
 
     # -------------------------------------------------------------- helpers

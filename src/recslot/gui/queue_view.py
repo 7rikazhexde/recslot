@@ -107,6 +107,10 @@ class _Row:
         on_open: Callable[[Path], None],
         on_cancel: Callable[[], None] | None = None,
     ) -> None:
+        # The name of the saved file. Its end tells the results of one recording apart, so a
+        # narrow window shortens only the part before it.
+        self.name = output.name
+        head = source.stem if output.name.startswith(source.stem) else output.stem
         self.size = ""  # of the recording or the output, kept once the file is gone
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -146,13 +150,21 @@ class _Row:
                 ft.Row(
                     [
                         self.icon,
-                        ft.Text(
-                            source.name,
-                            size=13,
+                        ft.Row(
+                            [
+                                ft.Text(
+                                    head,
+                                    size=13,
+                                    expand=True,
+                                    expand_loose=True,
+                                    max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    tooltip=hide_home(str(output)),
+                                ),
+                                ft.Text(output.name.removeprefix(head), size=13, no_wrap=True),
+                            ],
+                            spacing=0,
                             expand=True,
-                            max_lines=1,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                            tooltip=hide_home(str(source)),
                         ),
                         self.state,
                         self.file_button,

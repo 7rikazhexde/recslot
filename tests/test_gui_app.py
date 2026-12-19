@@ -25,7 +25,15 @@ from recslot.crop import (
     Printer,
 )
 from recslot.gui.app import SELECTOR_WIDTH, RecslotApp
-from recslot.gui.queue_view import BAR_HEIGHT, MAX_HEIGHT, ROW_HEIGHT, box_height, state_text
+from recslot.gui.queue_view import (
+    BAR_HEIGHT,
+    MAX_HEIGHT,
+    ROW_HEIGHT,
+    Recording,
+    RecordingState,
+    box_height,
+    state_text,
+)
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.i18n import t
 from recslot.runner import Outcome
@@ -766,7 +774,11 @@ class TestClosedLog:
 class TestProcessingList:
     def names(self, app: App) -> list[str]:
         view = app.app.queue_view
-        return [row.control.controls[0].controls[1].value for row in view._rows.values()]  # type: ignore[attr-defined]
+        names = []
+        for row in view._rows.values():
+            parts = row.control.controls[0].controls[1].controls  # type: ignore[attr-defined]
+            names.append("".join(part.value for part in parts))
+        return names
 
     def test_it_says_that_nothing_is_processed(self, app: App) -> None:
         app.app._drain()
@@ -780,7 +792,7 @@ class TestProcessingList:
         assert ffmpeg.started.wait(5)
         app.app._drain()
         assert view.title.value == t("gui.queue.title_active", running=1, waiting=2)
-        assert self.names(app) == ["a.mp4", "b.mp4", "c.mp4"]
+        assert self.names(app) == ["out_a.mp4", "out_b.mp4", "out_c.mp4"]
         first, second, _ = view._rows.values()
         assert first.bar.visible and first.bar.value is None  # no length known: a moving bar
         assert second.state.value == t("gui.queue.waiting") and not second.bar.visible
@@ -789,7 +801,7 @@ class TestProcessingList:
         assert ffmpeg.queue.wait(5)
         app.app._drain()
         assert view.title.value == t("gui.queue.title")
-        assert self.names(app) == ["c.mp4", "b.mp4", "a.mp4"]  # the latest first
+        assert self.names(app) == ["out_c.mp4", "out_b.mp4", "out_a.mp4"]  # the latest first
         assert all(row.file_button.visible for row in view._rows.values())
 
         app.press(view.clear_button)
@@ -809,7 +821,7 @@ class TestProcessingList:
         assert not waiting.cancel_button.visible and not waiting.file_button.visible
         assert t("gui.log.cancelled_one", name="b.mp4") in app.shown_log
         assert view.title.value == t("gui.queue.title_active", running=1, waiting=1)
-        assert self.names(app) == ["a.mp4", "c.mp4", "b.mp4"]
+        assert self.names(app) == ["out_a.mp4", "out_c.mp4", "out_b.mp4"]
 
         ffmpeg.started.clear()
         app.press(running.cancel_button)
@@ -844,6 +856,36 @@ class TestProcessingList:
         view.show([JobStatus(1, job, JobState.DONE)])
         assert view._rows[1].state.value == t("gui.queue.done", size="2.0 KB")
         assert view._rows[1].file_button.tooltip == t("gui.queue.show_file", name="b.mp4")
+
+    def test_the_names_are_those_of_the_saved_files(self, app: App, tmp_path: Path) -> None:
+        source = tmp_path / "rec.mp4"
+        jobs = [
+            JobStatus(n, CropJob(source, tmp_path / name, CropRect(2, 2, 0, 0)), JobState.DONE)
+            for n, name in enumerate(("rec_crop_resize.mp4", "rec_crop_resize_2.mp4"), 1)
+        ]
+        view = app.app.queue_view
+        view.show(jobs, [Recording(source, RecordingState.RECORDED)])
+        assert sorted(self.names(app)) == sorted(
+            ["rec.mp4", "rec_crop_resize.mp4", "rec_crop_resize_2.mp4"]
+        )
+        # Only the part before the ending is shortened in a narrow window.
+        head, ending = view._rows[2].control.controls[0].controls[1].controls  # type: ignore[attr-defined]
+        assert (head.value, ending.value) == ("rec", "_crop_resize_2.mp4")
+        assert head.overflow is ft.TextOverflow.ELLIPSIS
+
+    def test_two_jobs_never_write_the_same_file(
+        self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
+    ) -> None:
+        ffmpeg.submit(tmp_path, "a.mp4")
+        job = CropJob(tmp_path / "a.mp4", tmp_path / "out_a.mp4", CropRect(2, 2, 0, 0))
+        second = ffmpeg.queue.with_free_output(job)
+        assert second.output.name == "out_a_2.mp4"
+        ffmpeg.queue.submit(second, lambda line: None, lambda result: None)
+        assert ffmpeg.queue.with_free_output(job).output.name == "out_a_3.mp4"
+
+        ffmpeg.release.set()
+        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.with_free_output(job) == job  # ended without leaving a file
 
     def test_the_box_is_as_tall_as_its_rows(self, tmp_path: Path) -> None:
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))

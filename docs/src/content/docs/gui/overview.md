@@ -35,7 +35,10 @@ The "Videos" list shows, from top to bottom:
 - **The video being processed**: how far it has got and about how long is left. While the crop area
   is detected, or when the length of the video is unknown, the bar just keeps moving.
 - **Waiting videos**: they are processed one at a time, in the order they were accepted.
-- **Finished videos**: the size of the processed file, and a file button. A failed one shows the reason.
+- **Finished videos**: the name and size of the processed file, and a file button. A failed one shows the reason.
+
+From the start, a video to process is listed under the name of the processed file, such as one ending in
+`_crop_resize`.
 
 The file button opens the folder in Explorer with the file selected. It does not play the video.
 

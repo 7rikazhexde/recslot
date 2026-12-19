@@ -17,7 +17,7 @@ import subprocess
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Container, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
@@ -651,14 +651,17 @@ def find_videos(folder: Path) -> list[Path]:
     )
 
 
-def unique_path(path: Path) -> Path:
-    """``path``, or the first free ``name_2``, ``name_3``, ... next to it."""
-    if not path.exists():
+def unique_path(path: Path, taken: Container[Path] = ()) -> Path:
+    """``path``, or the first free ``name_2``, ``name_3``, ... next to it.
+
+    ``taken`` holds paths that are not there yet but will be.
+    """
+    if not path.exists() and path not in taken:
         return path
     counter = 2
     while True:
         candidate = path.with_stem(f"{path.stem}_{counter}")
-        if not candidate.exists():
+        if not candidate.exists() and candidate not in taken:
             return candidate
         counter += 1
 
@@ -816,6 +819,16 @@ class CropQueue:
         # The worker is a daemon thread: without this, a closed GUI or a Ctrl+C at exit
         # left its ffmpeg running on its own (issue #11).
         atexit.register(self.cancel_all)
+
+    def with_free_output(self, job: CropJob) -> CropJob:
+        """``job``, with another output name if an unfinished job will write the same file.
+
+        A waiting job has no file yet, so a video processed twice got the same name twice
+        and the second result replaced the first.
+        """
+        with self._lock:
+            taken = {s.job.output for s in self._statuses.values() if not s.state.finished}
+        return replace(job, output=unique_path(job.output, taken)) if job.output in taken else job
 
     def submit(self, job: CropJob, log: Printer, on_result: ResultHandler) -> None:
         with self._lock:
