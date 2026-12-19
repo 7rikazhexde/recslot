@@ -39,5 +39,5 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [17](0017-faster-long-jobs.md) | Shorten the processing of long recordings | done |
 | [18](0018-readme-video.md) | Show an example video at the top of the README | done |
 | [19](0019-update-notice.md) | Show in the GUI when a newer version is available | done |
-| [20](0020-cancel-one-video.md) | Cancel the processing of a single video | in-progress |
+| [20](0020-cancel-one-video.md) | Cancel the processing of a single video | done |
 | [21](0021-docs-analytics.md) | Measure how the documentation is used | done |

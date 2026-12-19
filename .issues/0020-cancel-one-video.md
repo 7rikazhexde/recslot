@@ -1,7 +1,7 @@
 ---
 id: 20
 title: Cancel the processing of a single video
-status: in-progress
+status: done
 labels: [feature]
 created: 2026-12-19
 ---
@@ -28,5 +28,5 @@ no way to drop one video and keep the others (left out of #16).
 - [x] Try it in the real window with ffmpeg: a waiting video, then the running
       one; the third video was completed and no unfinished file was left
 - [x] Describe it in the docs
-- [ ] Retake the pictures and videos that show the list without the button
-      (`gui-*`, `process-videos-*`, `reserve-flow-*`)
+- [x] Retake the pictures and videos that show the list without the button
+      (`gui-*`, `process-videos-*`, `reserve-flow-*`, and the README's `demo-*`)
