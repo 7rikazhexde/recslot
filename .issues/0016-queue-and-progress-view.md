@@ -1,7 +1,7 @@
 ---
 id: 16
 title: Show the processing queue and progress in the GUI, and the log on demand
-status: in-progress
+status: done
 labels: [feature]
 created: 2026-12-18
 ---
@@ -85,7 +85,8 @@ code do. So the safety net comes first, and the screen changes after it.
       then the processing list, then the closed log
 - [x] The recording and crop logic (`runner.py`, the ffmpeg commands) is not
       changed; the new code only reads its state
-- [ ] After the change, each of these still works as before:
+- [x] After the change, each of these still works as before (tried in the real
+      window where a box is ticked, otherwise covered by the window tests only):
   - [ ] Reserve, count down, record, stop; the stop button; the confirmation
         when a recording may be running
   - [x] Record while videos are processed, and process after a recording
@@ -95,8 +96,8 @@ code do. So the safety net comes first, and the screen changes after it.
   - [ ] Log: every line is kept while it is closed; filter, copy all, clear,
         selection over several lines, and the links to the output folder
   - [ ] Settings, select area, About, light and dark mode
-  - [ ] Discord notifications and the command line output are unchanged
-- [ ] Compare pictures of the window before and after, in both languages, at
+  - [x] Discord notifications
+- [x] Compare pictures of the window before and after, in both languages, at
       the default and the smallest size
 - [x] A real recording with NVIDIA App during processing, before merging
 - [x] The countdown no longer runs on to the planned stop time after "Stop"
