@@ -36,3 +36,5 @@ repos:
         entry: npx --yes markdownlint-cli2@0.24.2
         language: system
         types: [markdown]
+        # In parallel, the npx processes install into the same cache and break it (seen in CI).
+        require_serial: true
