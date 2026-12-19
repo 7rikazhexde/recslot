@@ -1,3 +1,22 @@
+# [v0.4.1](https://github.com/7rikazhexde/recslot/compare/v0.4.0...v0.4.1) (2026-12-19)
+
+## 💄 UI and Style
+
+- 💄 [`53af36b`](https://github.com/7rikazhexde/recslot/commit/53af36b5f40f5c174367e77df80690c79dc35c9d) Break the Japanese "recslot is running" message between its sentences
+
+## 🌐 Internationalization
+
+- 🌐 [`26dc9bf`](https://github.com/7rikazhexde/recslot/commit/26dc9bf041f241c34637ddccb87b663ffb95f0bb) Show the license in Japanese in the Japanese installer
+- 🌐 [`da9bc46`](https://github.com/7rikazhexde/recslot/commit/da9bc46b9531b6fb2a8b164627b4269babe4db36) Say what crop and resize do in the command list, not what they run on
+- 🌐 [`8340a8b`](https://github.com/7rikazhexde/recslot/commit/8340a8be3743c09ba94c56191fd0811607444873) Say in the help and the docs that NVIDIA App makes the recording
+- 🌐 [`90bf0d4`](https://github.com/7rikazhexde/recslot/commit/90bf0d4b09aa097469dfa2522ad2a2832decf34d) Start both license pages of the installer with a sentence about recslot
+- 🌐 [`47ab679`](https://github.com/7rikazhexde/recslot/commit/47ab679dd89c156df6d9ca5b9d9fa4cc5d95a3fa) Say what recslot stop does before and during a recording
+
+## 📝 Documentation
+
+- 📝 [`ae13b04`](https://github.com/7rikazhexde/recslot/commit/ae13b04c22c5d170b3ea7a74937fcd96cfc43700) Show version 0.4.0 in the docs pictures and close the README video issue
+- 📝 [`5db5dca`](https://github.com/7rikazhexde/recslot/commit/5db5dcae526ad8b6de9ee66fe8f216949860eeed) State the license in the same words in the READMEs and the docs
+
 # [v0.4.0](https://github.com/7rikazhexde/recslot/compare/v0.3.0...v0.4.0) (2026-12-19)
 
 ## ✨ New Features
