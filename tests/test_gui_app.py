@@ -24,7 +24,7 @@ from recslot.crop import (
     JobStatus,
     Printer,
 )
-from recslot.gui.app import RecslotApp
+from recslot.gui.app import SELECTOR_WIDTH, RecslotApp
 from recslot.gui.queue_view import BAR_HEIGHT, MAX_HEIGHT, ROW_HEIGHT, box_height, state_text
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.i18n import t
@@ -182,6 +182,26 @@ class App:
 @pytest.fixture
 def app(ffmpeg: Ffmpeg, tmp_path: Path) -> App:
     return App(ffmpeg, tmp_path / "config.toml")
+
+
+class TestStartAndStopChoice:
+    def test_each_choice_shows_its_field(self, app: App) -> None:
+        gui = app.app
+        assert not gui.start_time.visible
+        assert gui.duration.visible
+        assert not gui.end_time.visible
+
+        gui.start_mode.selected = ["time"]
+        gui.stop_mode.selected = ["end"]
+        gui._on_mode_change(SimpleNamespace())  # type: ignore[arg-type]
+
+        assert gui.start_time.visible
+        assert not gui.duration.visible
+        assert gui.end_time.visible
+
+    def test_the_selectors_keep_one_width(self, app: App) -> None:
+        # Without a width, the check mark makes them wider or narrower with the choice.
+        assert app.app.start_mode.width == app.app.stop_mode.width == SELECTOR_WIDTH
 
 
 class TestUpdateLink:

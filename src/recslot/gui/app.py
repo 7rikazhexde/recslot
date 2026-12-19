@@ -114,6 +114,9 @@ SCROLLBAR_GUTTER = 16
 # Wide enough that no label, button or NVIDIA App file name ("Desktop 2026.12.19 -
 # 21.00.00.01.mp4") wraps or is cut; half of a 1920 px screen.
 MIN_WIDTH = 960
+# The check mark on the chosen segment makes a selector as wide as its longest label plus the
+# mark, so without a fixed width it grows and shrinks with the choice.
+SELECTOR_WIDTH = 244
 
 # Below this page height the countdown is smaller, and an open log leaves the list of
 # videos room for one line only: the list shrank to nothing at the minimum height.
@@ -140,6 +143,14 @@ def _section(title: str, *controls: ft.Control, gap: int = 6) -> ft.Column:
     if gap == 6:
         return ft.Column([title_text, *controls], spacing=6)
     return ft.Column([title_text, ft.Column(list(controls), spacing=gap)], spacing=6)
+
+
+def _choice_row(selector: ft.SegmentedButton, *fields: ft.Control) -> ft.Row:
+    """Return a selector with the field of its choice beside it.
+
+    The height is fixed, so the form below stays where it is when a field appears.
+    """
+    return ft.Row([selector, *fields], spacing=16, height=40)
 
 
 class RecslotApp:
@@ -203,12 +214,13 @@ class RecslotApp:
             ],
             selected=["now"],
             on_change=self._on_mode_change,
+            width=SELECTOR_WIDTH,
         )
         self.start_time = ft.TextField(
             label=t("gui.form.start_time"),
             hint_text="21:00 / 21:00:30",
             dense=True,
-            width=150,
+            expand=True,
             visible=False,
         )
         self.stop_mode = ft.SegmentedButton(
@@ -218,12 +230,13 @@ class RecslotApp:
             ],
             selected=["duration"],
             on_change=self._on_mode_change,
+            width=SELECTOR_WIDTH,
         )
         self.duration = ft.TextField(
-            label=t("gui.form.duration"), hint_text="1h30m / 90m / 45s", dense=True, width=150
+            label=t("gui.form.duration"), hint_text="1h30m / 90m / 45s", dense=True, expand=True
         )
         self.end_time = ft.TextField(
-            label=t("gui.form.end_time"), hint_text="22:30", dense=True, width=150, visible=False
+            label=t("gui.form.end_time"), hint_text="22:30", dense=True, expand=True, visible=False
         )
         self.margin = ft.TextField(
             label=t("gui.form.margin"),
@@ -325,13 +338,9 @@ class RecslotApp:
 
         form_fields = ft.Column(
             [
-                # The segmented buttons get the same gap as the form rows below them.
-                _section(t("gui.form.start"), self.start_mode, self.start_time, gap=16),
+                _section(t("gui.form.start"), _choice_row(self.start_mode, self.start_time)),
                 _section(
-                    t("gui.form.stop"),
-                    self.stop_mode,
-                    ft.Row([self.duration, self.end_time]),
-                    gap=16,
+                    t("gui.form.stop"), _choice_row(self.stop_mode, self.duration, self.end_time)
                 ),
                 ft.Row([self.margin, self.hotkey, self.stop_hotkey], spacing=8),
                 _section(
