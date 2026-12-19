@@ -59,4 +59,4 @@ belong to their owners.
 
 ## 📄 License
 
-[MIT](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)
+recslot is released under the [MIT License](https://github.com/7rikazhexde/recslot/blob/main/LICENSE).

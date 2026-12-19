@@ -60,4 +60,4 @@ NVIDIA と NVIDIA App は NVIDIA Corporation の商標です。
 
 ## 📄 ライセンス
 
-[MIT](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)
+recslot は、[MIT ライセンス](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)に基づいて公開されています。

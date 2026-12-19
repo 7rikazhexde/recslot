@@ -114,3 +114,11 @@ recslot は非公式のツールです。
 NVIDIA とは関係がなく、NVIDIA による承認やサポートも受けていません。
 NVIDIA と NVIDIA App は NVIDIA Corporation の商標です。
 そのほかの製品名と商標は、それぞれの所有者に帰属します。
+
+## ライセンス
+
+recslot は、[MIT ライセンス](https://github.com/7rikazhexde/recslot/blob/main/LICENSE)に基づいて公開されています。
+無保証で提供され、作者は recslot の使用によって生じた損害に責任を負いません。
+
+インストーラーには、Python や Flet など、ほかのソフトウェアも含まれています。
+それぞれのライセンスは、インストール先の `licenses` フォルダの `THIRD-PARTY-NOTICES.txt` を参照してください。

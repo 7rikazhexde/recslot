@@ -1,4 +1,4 @@
-recslot is released under the MIT license (LICENSE.txt). This installation also
+recslot is released under the MIT License (LICENSE.txt). This installation also
 contains the following unmodified third-party software.
 
 Python (python folder)

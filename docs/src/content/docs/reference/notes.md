@@ -120,3 +120,11 @@ a crop preset when it does not fit.
 recslot is an unofficial tool. It is not affiliated with, endorsed by, or supported by NVIDIA.
 NVIDIA and NVIDIA App are trademarks of NVIDIA Corporation; other product names and trademarks
 belong to their owners.
+
+## License
+
+recslot is released under the [MIT License](https://github.com/7rikazhexde/recslot/blob/main/LICENSE). It comes without any warranty, and the author is not
+liable for damage that results from using it.
+
+The installer also contains other software, such as Python and Flet. For their licenses, see
+`THIRD-PARTY-NOTICES.txt` in the `licenses` folder of the installation.
