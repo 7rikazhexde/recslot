@@ -194,6 +194,10 @@ delete = "削除"
 add_preset = "プリセットを追加"
 unreadable = "今の設定ファイルを読めないため、保存できません: {error}"
 
+[gui.update]
+available = "更新あり"
+tooltip = "バージョン {version} のリリースページを開く"
+
 [gui.about]
 title = "recslot について"
 version = "バージョン {version}"

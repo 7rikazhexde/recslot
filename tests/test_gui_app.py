@@ -184,6 +184,30 @@ def app(ffmpeg: Ffmpeg, tmp_path: Path) -> App:
     return App(ffmpeg, tmp_path / "config.toml")
 
 
+class TestUpdateLink:
+    def test_a_newer_release_shows_a_link_to_its_page(self, app: App) -> None:
+        link = app.app.update_link
+        assert not link.visible
+
+        app.app.check_for_update(lambda: "9.8.7").join(10)
+        app.app._drain()
+
+        assert link.visible
+        assert link.content == t("gui.update.available")
+        assert link.url == "https://github.com/7rikazhexde/recslot/releases/tag/v9.8.7"
+        assert "9.8.7" in str(link.tooltip)
+
+    def test_nothing_is_shown_without_one(self, app: App) -> None:
+        app.app.check_for_update(lambda: None).join(10)
+        app.app._drain()
+        assert not app.app.update_link.visible
+
+    def test_the_link_is_the_leftmost_of_the_buttons(self, app: App) -> None:
+        header: Any = app.page.controls[0]
+        buttons = [c for c in header.controls if isinstance(c, (ft.TextButton, ft.IconButton))]
+        assert buttons[0] is app.app.update_link
+
+
 class TestReservation:
     def test_start_passes_the_form_and_switches_the_buttons(self, app: App) -> None:
         app.app.duration.value = "30m"

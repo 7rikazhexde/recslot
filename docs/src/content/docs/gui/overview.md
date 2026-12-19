@@ -44,6 +44,17 @@ window opens it follows the Windows setting again.
 
 ![The recslot window in dark mode.](../../../assets/screenshots/gui-dark-en.png)
 
+## Updates
+
+When the window opens, recslot asks GitHub whether there is a newer version. Only then,
+**Update available** appears at the top right. It opens the release page of that version in the
+browser.
+
+![The Update available link, left of the buttons at the top right.](../../../assets/screenshots/update-en.png)
+
+See [Installation](/recslot/getting-started/installation/#update-the-gui) for how to update. Without
+an internet connection nothing is shown, and recslot works as usual.
+
 ## Version and app information
 
 The information button at the top right, left of the settings button, opens **About recslot**. It

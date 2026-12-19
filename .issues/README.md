@@ -38,3 +38,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [16](0016-queue-and-progress-view.md) | Show the processing queue and progress in the GUI, and the log on demand | done |
 | [17](0017-faster-long-jobs.md) | Shorten the processing of long recordings | done |
 | [18](0018-readme-video.md) | Show an example video at the top of the README | in-progress |
+| [19](0019-update-notice.md) | Show in the GUI when a newer version is available | in-progress |

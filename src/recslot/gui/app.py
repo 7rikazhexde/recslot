@@ -7,6 +7,7 @@ import re
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -50,6 +51,7 @@ from recslot.gui.session import (
     shows_source,
     split_link,
 )
+from recslot.gui.update import newer_version, release_url
 from recslot.gui.versions import as_text, ffmpeg_version, tool_versions
 from recslot.home import hide_home
 from recslot.i18n import (
@@ -157,6 +159,7 @@ class RecslotApp:
         self.ask_queue: queue.Queue[ConfirmRequest] = queue.Queue()
         self.dismiss_queue: queue.Queue[ConfirmRequest] = queue.Queue()
         self.finished: queue.Queue[tuple[Outcome | None, str | None]] = queue.Queue()
+        self.updates: queue.Queue[str] = queue.Queue()
         self.open_request: ConfirmRequest | None = None
         self.closing = False
         self.last_result = ""  # how the last run ended; the log may be closed
@@ -562,12 +565,14 @@ class RecslotApp:
             expand=True,
         )
 
+        self.update_link = ft.TextButton(t("gui.update.available"), visible=False)
         header = ft.Row(
             [
                 ft.Icon(ft.Icons.VIDEOCAM, color=ft.Colors.PRIMARY),
                 ft.Text("recslot", size=20, weight=ft.FontWeight.W_500),
                 ft.Text(t("gui.subtitle"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Container(expand=True),
+                self.update_link,
                 ft.IconButton(
                     ft.Icons.INFO_OUTLINE, tooltip=t("gui.about.title"), on_click=self._open_about
                 ),
@@ -1501,12 +1506,31 @@ class RecslotApp:
 
     # ---------------------------------------------------------------- ticker
 
+    def check_for_update(self, find: Callable[[], str | None] = newer_version) -> threading.Thread:
+        """Look for a newer release without delaying the window, or its closing."""
+
+        def check() -> None:
+            version = find()
+            if version is not None:
+                self.updates.put(version)
+
+        thread = threading.Thread(target=check, name="recslot-update", daemon=True)
+        thread.start()
+        return thread
+
+    def _show_update(self, version: str) -> None:
+        self.update_link.url = release_url(version)
+        self.update_link.tooltip = t("gui.update.tooltip", version=version)
+        self.update_link.visible = True
+
     async def tick(self) -> None:
         while True:
             self._drain()
             await asyncio.sleep(TICK_SECONDS)
 
     def _drain(self) -> None:
+        while not self.updates.empty():
+            self._show_update(self.updates.get_nowait())
         while not self.lines.empty():
             line = self.lines.get_nowait()
             self._log(line, source=line_source(line))
@@ -1647,6 +1671,7 @@ def main(config_path: Path | None = None, language: str | None = None) -> None:
 
     async def start(page: ft.Page) -> None:
         app = RecslotApp(page, config, config_error, config_path)
+        app.check_for_update()
         await app.tick()
 
     # The window belongs to the Flet client process; give it recslot's taskbar identity

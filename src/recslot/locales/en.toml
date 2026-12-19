@@ -195,6 +195,10 @@ delete = "Delete"
 add_preset = "Add preset"
 unreadable = "Cannot save because the current settings file cannot be read: {error}"
 
+[gui.update]
+available = "Update available"
+tooltip = "Open the release page of version {version}"
+
 [gui.about]
 title = "About recslot"
 version = "Version {version}"
