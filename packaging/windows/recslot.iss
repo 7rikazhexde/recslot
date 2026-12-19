@@ -43,6 +43,9 @@ Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"; LicenseFile: "LICEN
 ; The default text says that all components are removed, which sounds like the settings too.
 en.ConfirmUninstall=Uninstall %1?%n%nThe next step asks whether to delete the settings file and the logs too.
 ja.ConfirmUninstall=%1 をアンインストールしますか？%n%n設定ファイルとログも削除するかは、次の画面で確認します。
+; The default texts, with a line break before the second sentence: it used to wrap after 「.
+ja.SetupAppRunningError=セットアップは実行中の %1 を検出しました。%n%n開いているアプリケーションをすべて閉じてから「OK」をクリックしてください。%n「キャンセル」をクリックすると、セットアップを終了します。
+ja.UninstallAppRunningError=アンインストールは実行中の %1 を検出しました。%n%n開いているアプリケーションをすべて閉じてから「OK」をクリックしてください。%n「キャンセル」をクリックすると、セットアップを終了します。
 
 [CustomMessages]
 en.RemoveSettings=Also delete the settings file and the logs of recslot?%n%n%1%n%nChoose No to keep them, for example to install recslot again.
