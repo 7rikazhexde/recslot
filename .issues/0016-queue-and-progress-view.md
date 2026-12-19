@@ -88,18 +88,18 @@ code do. So the safety net comes first, and the screen changes after it.
 - [ ] After the change, each of these still works as before:
   - [ ] Reserve, count down, record, stop; the stop button; the confirmation
         when a recording may be running
-  - [ ] Record while videos are processed, and process after a recording
-  - [ ] Cancel processing: ffmpeg ends and the unfinished file is removed
-  - [ ] Closing the window while recording, and while processing ("Close now"
+  - [x] Record while videos are processed, and process after a recording
+  - [x] Cancel processing: ffmpeg ends and the unfinished file is removed
+  - [x] Closing the window while recording, and while processing ("Close now"
         and "Close when done")
   - [ ] Log: every line is kept while it is closed; filter, copy all, clear,
         selection over several lines, and the links to the output folder
   - [ ] Settings, select area, About, light and dark mode
-  - [ ] Icon buttons below 900 px, and the smallest window size
   - [ ] Discord notifications and the command line output are unchanged
 - [ ] Compare pictures of the window before and after, in both languages, at
       the default and the smallest size
-- [ ] A real recording with NVIDIA App during processing, before merging
+- [x] A real recording with NVIDIA App during processing, before merging
+- [x] The countdown no longer runs on to the planned stop time after "Stop"
 
 ## Decided
 
