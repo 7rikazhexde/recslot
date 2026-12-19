@@ -1,0 +1,40 @@
+---
+// Starlight's footer, with the privacy page and a way to change the cookie choice.
+import Default from "@astrojs/starlight/components/Footer.astro";
+import "vanilla-cookieconsent/dist/cookieconsent.css";
+import "../styles/consent.css";
+
+const ja = Astro.currentLocale === "ja";
+const privacy = `${import.meta.env.BASE_URL.replace(/\/*$/, "/")}${ja ? "ja/" : ""}reference/privacy/`;
+---
+
+<Default />
+<p class="privacy">
+  <a href={privacy}>{ja ? "プライバシー" : "Privacy"}</a>
+  <button type="button" data-cookie-settings>{ja ? "Cookie の設定" : "Cookie settings"}</button>
+</p>
+
+<script>
+  import "../scripts/analytics";
+</script>
+
+<style>
+  .privacy {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+    font-size: var(--sl-text-sm);
+  }
+  .privacy > * {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .privacy > *:hover {
+    color: var(--sl-color-white);
+  }
+</style>

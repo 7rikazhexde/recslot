@@ -1,0 +1,19 @@
+/* The consent banner in the colors of Starlight, which follow its light and dark theme. */
+#cc-main {
+  --cc-font-family: var(--sl-font);
+  --cc-bg: var(--sl-color-bg-nav);
+  --cc-primary-color: var(--sl-color-white);
+  --cc-secondary-color: var(--sl-color-gray-2);
+  --cc-link-color: var(--sl-color-text-accent);
+  --cc-separator-border-color: var(--sl-color-hairline);
+  --cc-btn-primary-bg: var(--sl-color-text-accent);
+  --cc-btn-primary-border-color: var(--sl-color-text-accent);
+  --cc-btn-primary-color: var(--sl-color-black);
+  --cc-btn-primary-hover-bg: var(--sl-color-white);
+  --cc-btn-primary-hover-border-color: var(--sl-color-white);
+  --cc-btn-primary-hover-color: var(--sl-color-black);
+}
+
+#cc-main .cm__desc a {
+  text-decoration: underline;
+}
