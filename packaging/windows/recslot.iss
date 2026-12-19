@@ -36,7 +36,8 @@ WizardStyle=modern
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+; A translation for reference, followed by the original. Keep it in step with LICENSE.
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"; LicenseFile: "LICENSE.ja.txt"
 
 [Messages]
 ; The default text says that all components are removed, which sounds like the settings too.
