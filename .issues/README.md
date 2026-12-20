@@ -45,3 +45,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [23](0023-saved-names-and-crop-screen.md) | Show the saved file names and the whole crop selection screen | in-progress |
 | [24](0024-recording-stops-early.md) | Notice a recording that stops before its planned end | in-progress |
 | [25](0025-discord-status-bot.md) | Answer /status from Discord | open |
+| [26](0026-hint-for-missing-files.md) | Say that a finished video was deleted or moved, and copy its name | in-progress |

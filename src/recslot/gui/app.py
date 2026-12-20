@@ -571,6 +571,7 @@ class RecslotApp:
             on_open=lambda output: self._reveal(hide_home(str(output))),
             on_clear=self._clear_finished,
             on_cancel=self._cancel_video,
+            on_copy=self._copy_name,
         )
         self.log_box = ft.Container(
             # The selection area lets a drag select across several lines.
@@ -1543,6 +1544,11 @@ class RecslotApp:
         self.page.show_dialog(
             ft.SnackBar(ft.Text(t("gui.log.copied", count=len(lines))), duration=2000)
         )
+
+    async def _copy_name(self, name: str) -> None:
+        """Copy a video's file name from the list, to search for it or to use it elsewhere."""
+        await self.clipboard.set(name)
+        self.page.show_dialog(ft.SnackBar(ft.Text(t("gui.queue.copied", name=name)), duration=2000))
 
     # -------------------------------------------------------------- dialogs
 

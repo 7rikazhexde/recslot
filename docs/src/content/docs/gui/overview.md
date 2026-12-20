@@ -44,6 +44,11 @@ From the start, a video to process is listed under the name of the processed fil
 
 The file button opens the folder in Explorer with the file selected. It does not play the video.
 
+Click a file name to copy it. This works for every video in the list, also when its file is gone.
+
+When you delete or move a finished video yourself, its file button disappears. Point at the name or
+the state to see "The video was deleted or moved. Search for it by its file name." and the file name.
+
 Recorded and finished videos stay, the latest first, until "Clear finished" removes them from the
 list. No file is deleted.
 

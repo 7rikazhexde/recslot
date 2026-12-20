@@ -1,7 +1,7 @@
 """The list of videos: the one being recorded, then those being processed, waiting or finished."""
 
 import functools
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -105,15 +105,38 @@ class _Row:
         source: Path,
         output: Path,
         on_open: Callable[[Path], None],
+        on_copy: Callable[[str], Awaitable[None]],
         on_cancel: Callable[[], None] | None = None,
     ) -> None:
         # The name of the saved file. Its end tells the results of one recording apart, so a
         # narrow window shortens only the part before it.
         self.name = output.name
+        self.path = output
         head = source.stem if output.name.startswith(source.stem) else output.stem
         self.size = ""  # of the recording or the output, kept once the file is gone
         self.icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=16)
         self.state = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.head = ft.Text(
+            head,
+            size=13,
+            expand=True,
+            expand_loose=True,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
+        self.ending = ft.Text(self.name.removeprefix(head), size=13, no_wrap=True)
+
+        async def copy(e: ft.TapEvent[ft.GestureDetector]) -> None:
+            await on_copy(self.name)
+
+        # Only as wide as the name, so that a click beside it does nothing.
+        self.name_area = ft.GestureDetector(
+            content=ft.Row([self.head, self.ending], spacing=0, tight=True),
+            mouse_cursor=ft.MouseCursor.CLICK,
+            on_tap=copy,
+            expand=True,
+            expand_loose=True,
+        )
         self.file_button = ft.IconButton(
             ft.Icons.VIDEO_FILE_OUTLINED,
             icon_size=16,
@@ -124,6 +147,7 @@ class _Row:
             width=28,
             height=28,
         )
+        self._show_file(exists=False, finished=False)
         # In the place of the file button, which shows only once the job is done.
         self.cancel_button = ft.IconButton(
             ft.Icons.CLOSE,
@@ -150,22 +174,7 @@ class _Row:
                 ft.Row(
                     [
                         self.icon,
-                        ft.Row(
-                            [
-                                ft.Text(
-                                    head,
-                                    size=13,
-                                    expand=True,
-                                    expand_loose=True,
-                                    max_lines=1,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                    tooltip=hide_home(str(output)),
-                                ),
-                                ft.Text(output.name.removeprefix(head), size=13, no_wrap=True),
-                            ],
-                            spacing=0,
-                            expand=True,
-                        ),
+                        ft.Row([self.name_area], expand=True),
                         self.state,
                         self.file_button,
                         self.cancel_button,
@@ -180,12 +189,25 @@ class _Row:
             spacing=2,
         )
 
+    def _show_file(self, exists: bool, finished: bool) -> None:
+        """Offer the file of a finished row, or say that the user deleted or moved it.
+
+        recslot cannot tell the two apart, nor where the file went.
+        """
+        self.file_button.visible = finished and exists
+        gone = finished and not exists
+        self.state.tooltip = t("gui.queue.file_gone") if gone else None
+        about = f"{t('gui.queue.file_gone')}\n{self.name}" if gone else hide_home(str(self.path))
+        self.name_area.tooltip = f"{about}\n{t('gui.queue.copy_name')}"
+
     def show_job(self, job: JobStatus) -> None:
         self.icon.icon, self.icon.color = _ICONS[job.state]
-        if job.state is JobState.DONE and not self.size:
+        done = job.state is JobState.DONE
+        exists = done and job.job.output.is_file()
+        if exists and not self.size:
             self.size = format_size(job.job.output)
-        self.state.value = state_text(job, self.size)
-        self.file_button.visible = job.state is JobState.DONE
+        self.state.value = state_text(job, self.size or "?")
+        self._show_file(exists, done)
         self.cancel_button.visible = not job.state.finished
         self.bar.visible = job.state is JobState.RUNNING
         self.bar.value = None if job.percent is None else job.percent / 100
@@ -202,7 +224,7 @@ class _Row:
             self.size = format_size(recording.path)
         if self.size:
             self.state.value = t(f"gui.queue.{recording.state.value}", size=self.size)
-        self.file_button.visible = exists and recording.state.finished
+        self._show_file(exists, recording.state.finished)
 
 
 class QueueView:
@@ -211,8 +233,10 @@ class QueueView:
         on_open: Callable[[Path], None],
         on_clear: Callable[[], None],
         on_cancel: Callable[[JobStatus], None],
+        on_copy: Callable[[str], Awaitable[None]],
     ) -> None:
         self._on_open = on_open
+        self._on_copy = on_copy
         self._on_cancel = on_cancel
         self._rows: dict[int | Path, _Row] = {}
         # The finished rows, in the order in which they finished.
@@ -256,13 +280,13 @@ class QueueView:
         shown: dict[int | Path, _Row] = {}
         for recording in recordings:
             path = recording.path
-            shown[path] = self._rows.get(path) or _Row(path, path, self._on_open)
+            shown[path] = self._rows.get(path) or _Row(path, path, self._on_open, self._on_copy)
             shown[path].show_recording(recording)
         for job in jobs:
             row = self._rows.get(job.number)
             if row is None:
                 cancel = functools.partial(self._on_cancel, job)
-                row = _Row(job.job.source, job.job.output, self._on_open, cancel)
+                row = _Row(job.job.source, job.job.output, self._on_open, self._on_copy, cancel)
             row.show_job(job)
             shown[job.number] = row
 

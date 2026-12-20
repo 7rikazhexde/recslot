@@ -35,6 +35,7 @@ from recslot.gui.queue_view import (
     state_text,
 )
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
+from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.runner import Outcome
 from recslot.state import Status
@@ -450,10 +451,16 @@ class TestRecordingFile:
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
         assert row.file_button.visible and gui.queue_view.clear_button.visible
 
-        video.unlink()  # moved away by --output
+        copy = t("gui.queue.copy_name")
+        assert row.state.tooltip is None
+        assert row.name_area.tooltip == f"{hide_home(str(video))}\n{copy}"
+
+        video.unlink()  # deleted or moved by the user
         gui._drain()
         assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
         assert not row.file_button.visible
+        assert row.state.tooltip == t("gui.queue.file_gone")
+        assert row.name_area.tooltip == f"{t('gui.queue.file_gone')}\n{video.name}\n{copy}"
 
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
@@ -532,6 +539,7 @@ class TestRecordingFile:
         video.unlink()  # moved away by --output while the run is still ending
         gui._drain()
         assert row.state.value == t("gui.queue.recording", size="2.0 KB")
+        assert row.state.tooltip is None  # recslot itself is moving it
 
         app.session.running = False
         gui._drain()
@@ -781,11 +789,7 @@ class TestClosedLog:
 class TestProcessingList:
     def names(self, app: App) -> list[str]:
         view = app.app.queue_view
-        names = []
-        for row in view._rows.values():
-            parts = row.control.controls[0].controls[1].controls  # type: ignore[attr-defined]
-            names.append("".join(part.value for part in parts))
-        return names
+        return [f"{row.head.value}{row.ending.value}" for row in view._rows.values()]
 
     def test_it_says_that_nothing_is_processed(self, app: App) -> None:
         app.app._drain()
@@ -806,6 +810,8 @@ class TestProcessingList:
 
         ffmpeg.release.set()
         assert ffmpeg.queue.wait(5)
+        for name in ("a.mp4", "b.mp4", "c.mp4"):
+            (tmp_path / f"out_{name}").write_bytes(b"x")
         app.app._drain()
         assert view.title.value == t("gui.queue.title")
         assert self.names(app) == ["out_c.mp4", "out_b.mp4", "out_a.mp4"]  # the latest first
@@ -835,6 +841,7 @@ class TestProcessingList:
         assert ffmpeg.started.wait(5)  # c.mp4 takes over
         ffmpeg.release.set()
         assert ffmpeg.queue.wait(5)
+        (tmp_path / "out_c.mp4").write_bytes(b"x")
         app.app._drain()
         assert running.state.value == t("gui.queue.cancelled")
         assert last.file_button.visible and not last.cancel_button.visible
@@ -864,6 +871,43 @@ class TestProcessingList:
         assert view._rows[1].state.value == t("gui.queue.done", size="2.0 KB")
         assert view._rows[1].file_button.tooltip == t("gui.queue.show_file", name="b.mp4")
 
+    def test_a_finished_video_that_is_gone_says_so(self, app: App, tmp_path: Path) -> None:
+        output = tmp_path / "b.mp4"
+        output.write_bytes(b"x" * 2048)
+        job = CropJob(tmp_path / "a.mp4", output, CropRect(2, 2, 0, 0))
+        view = app.app.queue_view
+        view.show([JobStatus(1, job, JobState.RUNNING)])
+        row = view._rows[1]
+        assert row.state.tooltip is None and not row.file_button.visible
+        view.show([JobStatus(1, job, JobState.DONE)])
+        assert row.file_button.visible and row.state.tooltip is None
+
+        output.unlink()
+        view.show([JobStatus(1, job, JobState.DONE)])
+        assert row.state.value == t("gui.queue.done", size="2.0 KB")
+        assert not row.file_button.visible
+        assert row.state.tooltip == t("gui.queue.file_gone")
+
+        output.write_bytes(b"x" * 2048)  # restored from the recycle bin
+        view.show([JobStatus(1, job, JobState.DONE)])
+        assert row.file_button.visible and row.state.tooltip is None
+
+    @pytest.mark.parametrize("state", [JobState.WAITING, JobState.RUNNING, JobState.DONE])
+    def test_a_click_on_the_name_copies_it(self, app: App, tmp_path: Path, state: JobState) -> None:
+        copied: list[str] = []
+
+        async def set_clipboard(text: str) -> None:
+            copied.append(text)
+
+        app.app.clipboard = SimpleNamespace(set=set_clipboard)  # type: ignore[assignment]
+        job = CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", CropRect(2, 2, 0, 0))
+        view = app.app.queue_view
+        view.show([JobStatus(1, job, state)])  # there or not, the name can be copied
+        asyncio.run(view._rows[1].name_area.on_tap(None))  # type: ignore[misc, arg-type]
+        assert copied == ["a_crop.mp4"]
+        (message,) = app.page.dialogs
+        assert message.content.value == t("gui.queue.copied", name="a_crop.mp4")
+
     def test_the_names_are_those_of_the_saved_files(self, app: App, tmp_path: Path) -> None:
         source = tmp_path / "rec.mp4"
         jobs = [
@@ -876,7 +920,7 @@ class TestProcessingList:
             ["rec.mp4", "rec_crop_resize.mp4", "rec_crop_resize_2.mp4"]
         )
         # Only the part before the ending is shortened in a narrow window.
-        head, ending = view._rows[2].control.controls[0].controls[1].controls  # type: ignore[attr-defined]
+        head, ending = view._rows[2].head, view._rows[2].ending
         assert (head.value, ending.value) == ("rec", "_crop_resize_2.mp4")
         assert head.overflow is ft.TextOverflow.ELLIPSIS
 
