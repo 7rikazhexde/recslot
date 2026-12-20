@@ -21,6 +21,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
   from the GUI can also be checked and stopped with `recslot status` and `recslot stop`.
 - If a recording seems to be in progress already, a dialog asks whether to continue.
+- If a recording stops early, the reservation ends and the time it stopped is shown in red (see
+  [When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early)).
 - Closing the window during a recording sends the stop hotkey before the window closes.
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
   `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.

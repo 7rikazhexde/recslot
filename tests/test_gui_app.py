@@ -421,6 +421,12 @@ class TestReservation:
         assert app.app.error.value == "SendInput failed"
         assert app.app.log_entries[-1][0] == "warn"
 
+    def test_a_recording_that_stopped_early_shows_why_and_the_result(self, app: App) -> None:
+        app.app.finished.put((Outcome.ENDED_EARLY, "It stopped early"))
+        app.app._drain()
+        assert app.app.error.value == "It stopped early"
+        assert t("gui.outcome.ended_early") in app.app.last_result
+
 
 class TestRecordingFile:
     def test_it_leads_the_list_and_stays_after_the_recording(
@@ -485,6 +491,7 @@ class TestRecordingFile:
         [
             (Outcome.COMPLETED, "recorded"),
             (Outcome.STOPPED, "stopped"),
+            (Outcome.ENDED_EARLY, "stopped"),
             (Outcome.FAILED, "not_stopped"),
         ],
     )

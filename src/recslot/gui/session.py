@@ -505,8 +505,10 @@ class RunSession:
                     path = runner.moved_files.get(self.recording_file, self.recording_file)
                     self.recording_outcomes[path] = outcome
                     self.recording_file = path
-                # A hotkey that could not be sent is shown like an error.
-                self._on_finish(outcome, runner.failure if outcome is Outcome.FAILED else None)
+                # A hotkey that could not be sent, or a recording that stopped by itself, is
+                # shown like an error.
+                failed = outcome in (Outcome.FAILED, Outcome.ENDED_EARLY)
+                self._on_finish(outcome, runner.failure if failed else None)
 
         self._thread = threading.Thread(target=work, name="recslot-run", daemon=True)
         self._thread.start()

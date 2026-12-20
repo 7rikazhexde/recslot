@@ -93,6 +93,7 @@ from recslot.state import (
     Status,
     is_process_alive,
 )
+from recslot.watch import RecordingWatch
 
 EXIT_ERROR = 1
 STOP_CONFIRM_TIMEOUT = 5.0
@@ -376,6 +377,7 @@ def build_runner(
         keep_awake=prevent_sleep,
         notifier=notifier,
         crop_queue=crop_queue,
+        watcher=functools.partial(RecordingWatch, recorder=config.detect.recorder()),
     )
 
 
@@ -524,7 +526,11 @@ def cmd_status(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     if watch_dir is not None:
-        _echo(t("cli.status.recording", path=watch_dir, source=source, state=detector(watch_dir)))
+        detection = detector(watch_dir)
+        _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))
+        recording = state is not None and state.status is Status.RECORDING
+        if recording and detection is Detection.NOT_DETECTED:
+            _echo(t("cli.status.not_recording"))
     _echo(t("cli.status.notifications", value=describe_notifications(config, environ)))
     return 0
 

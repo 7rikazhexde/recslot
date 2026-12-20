@@ -20,8 +20,11 @@ from recslot.prompt import Answer, Prompter
 from recslot.schedule import Schedule, format_timedelta
 from recslot.sender import HotkeyBlockedError, KeySender
 from recslot.state import ProcessChecker, RunState, StateStore, Status
+from recslot.watch import RecordingWatch, Watched
 
 Detector = Callable[[Path | None], Detection]
+# Makes the watch from the recording folder and the videos already in it.
+Watcher = Callable[[Path, set[Path]], RecordingWatch]
 
 DEFAULT_POLL_INTERVAL = 1.0
 DEFAULT_CONFIRM_TIMEOUT = 60.0
@@ -32,6 +35,14 @@ DEFAULT_DETECT_LEAD = 5.0
 # After the stop hotkey, wait this long before checking that recording really
 # stopped, so that the recorder can finish writing its file.
 DEFAULT_POST_STOP_DELAY = 2.0
+# While recording, look at the recording's file this often. The first look comes earlier, as a
+# recorder that cannot record gives up within seconds.
+WATCH_INTERVAL = timedelta(seconds=30)
+FIRST_WATCH = timedelta(seconds=10)
+# A recording that seems to have stopped is looked at again after this time to be sure.
+WATCH_CONFIRM = timedelta(seconds=5)
+# The same right before the stop hotkey, where a recording that goes on must not wait long.
+STOP_CONFIRM_SECONDS = 2.0
 # How long to wait for notifications still being sent when the run ends.
 NOTIFY_FLUSH_TIMEOUT = 10.0
 # Extra time allowed on top of a measured check duration.
@@ -50,6 +61,9 @@ class Outcome(Enum):
         "cancelled"  # nothing was sent (stop request, declined confirmation, end time passed)
     )
     INTERRUPTED = "interrupted"  # Ctrl+C
+    # The recorder stopped by itself (or by hand) before recslot stopped it. No stop hotkey
+    # is sent, as it would start a new recording; what was recorded is moved and processed.
+    ENDED_EARLY = "ended_early"
     # A hotkey could not be sent. Nothing is retried: before the recording the
     # reservation is cancelled; during it the recording is left as it is and
     # is neither moved nor processed.
@@ -62,6 +76,7 @@ class Outcome(Enum):
             Outcome.STOPPED: 0,
             Outcome.CANCELLED: 3,
             Outcome.INTERRUPTED: 130,
+            Outcome.ENDED_EARLY: 4,
             Outcome.FAILED: 1,
         }[self]
 
@@ -107,6 +122,7 @@ class Runner:
         notifier: Notifier | None = None,
         notify_flush_timeout: float = NOTIFY_FLUSH_TIMEOUT,
         crop_queue: CropQueue | None = None,
+        watcher: Watcher | None = None,
     ) -> None:
         self.options = options
         self._sender = sender
@@ -130,6 +146,12 @@ class Runner:
         self._moved: list[Path] = []
         self.crop_queue = crop_queue
         self._crop_sources: list[Path] = []
+        self._watcher = watcher
+        self._watch: RecordingWatch | None = None
+        self._next_watch: datetime | None = None
+        self._last_watched: Watched | None = None
+        self._missing_reported = False
+        self._ended_early = False
 
         self._state: RunState | None = None
         self._last_detect_duration: timedelta | None = None
@@ -138,7 +160,7 @@ class Runner:
         self._unknown_reported = False
         # Where --output moved each recording, for the GUI's list.
         self.moved_files: dict[Path, Path] = {}
-        # What went wrong when the outcome is FAILED, for the GUI to show.
+        # What went wrong when the outcome is FAILED or ENDED_EARLY, for the GUI to show.
         self.failure: str | None = None
 
     # ----------------------------------------------------------------- public
@@ -248,11 +270,13 @@ class Runner:
         if not self._pre_start_check():
             return Outcome.CANCELLED
 
-        if (opts.output_dir is not None or opts.crop is not None) and opts.watch_dir is not None:
+        if opts.watch_dir is not None:
             # Remember what already exists so that only this recording is handled later.
             # Done before the last wait: listing a large folder takes long enough to
             # make the start key late.
             self._videos_before = list_videos(opts.watch_dir)
+            if self._watcher is not None and not opts.dry_run:
+                self._watch = self._watcher(opts.watch_dir, self._videos_before)
 
         if not self._wait_until(schedule.start_key_at, self._countdown):
             return self._cancel_waiting()
@@ -272,16 +296,26 @@ class Runner:
         )
         self._notify_start(started_at, stop_at)
 
-        reached = self._wait_until(stop_at, lambda remaining: self._recording_status(stop_at))
-        if not reached:
-            self._log.event("STOP_REQUEST", "stop requested while recording")
+        self._next_watch = started_at + FIRST_WATCH
+
+        def tick(remaining: float) -> None:
+            self._recording_status(stop_at)
+            self._watch_recording(remaining)
+
+        reached = self._wait_until(stop_at, tick, lambda: self._ended_early)
         self._update_state(status=Status.STOPPING)
-        try:
-            self._send_stop()
-        except HotkeyBlockedError as exc:
-            return self._stop_blocked(exc)
+        if not self._ended_early:
+            if not reached:
+                self._log.event("STOP_REQUEST", "stop requested while recording")
+            try:
+                self._send_stop()
+            except HotkeyBlockedError as exc:
+                return self._stop_blocked(exc)
         self._after_stop()
-        outcome = Outcome.COMPLETED if reached else Outcome.STOPPED
+        if self._ended_early:
+            outcome = Outcome.ENDED_EARLY
+        else:
+            outcome = Outcome.COMPLETED if reached else Outcome.STOPPED
         self._notify_complete(outcome)
         # Queued only now so that the crop report always comes after the complete notice.
         self._queue_crops()
@@ -302,7 +336,7 @@ class Runner:
                 )
             return
         self._clock.sleep(self._post_stop_delay)
-        if self._detector(opts.watch_dir) is Detection.RECORDING_LIKELY:
+        if not self._ended_early and self._detector(opts.watch_dir) is Detection.RECORDING_LIKELY:
             # The hotkey only toggles, so a recording that was already running
             # (or a missed key) leaves the recorder in the opposite state.
             self._warn(
@@ -502,8 +536,13 @@ class Runner:
             self._log.event("DETECT", str(result))
         return result
 
-    def _wait_until(self, target: datetime, on_tick: Callable[[float], None]) -> bool:
-        """Wait until ``target``; return False if a stop was requested first.
+    def _wait_until(
+        self,
+        target: datetime,
+        on_tick: Callable[[float], None],
+        ended: Callable[[], bool] = lambda: False,
+    ) -> bool:
+        """Wait until ``target``; return False if a stop was requested, or ``ended``, first.
 
         Polls the wall clock instead of sleeping once, so that resuming from
         sleep or a clock adjustment cannot make the wait overshoot.
@@ -515,6 +554,8 @@ class Runner:
             if remaining <= 0:
                 return True
             on_tick(remaining)
+            if ended():
+                return False
             self._clock.sleep(min(self._poll_interval, remaining))
 
     def _countdown(self, remaining: float) -> None:
@@ -532,6 +573,58 @@ class Runner:
         self._log.status(
             f"Recording: {format_timedelta(remaining)} remaining (stops at {_fmt(stop_at)})"
         )
+
+    def _watch_recording(self, remaining: float) -> None:
+        """Look now and then whether the recorder is still recording."""
+        now = self._clock.now()
+        if self._watch is None or self._next_watch is None or now < self._next_watch:
+            return
+        if remaining <= FIRST_WATCH.total_seconds():
+            return  # the check before the stop hotkey follows, and must not be late
+        earlier, seen = self._last_watched, self._watch.check()
+        self._last_watched = seen
+        self._next_watch = now + WATCH_INTERVAL
+        if seen is Watched.STOPPED and earlier is Watched.STOPPED:
+            self._end_early()
+        elif seen in (Watched.STOPPED, Watched.CHANGED):
+            self._next_watch = now + WATCH_CONFIRM
+        elif seen is Watched.MISSING and earlier is Watched.MISSING and not self._missing_reported:
+            self._missing_reported = True
+            self._log.clear_status()
+            self._log.event(
+                "WARN",
+                f"no new recording found in {self.options.watch_dir}; "
+                "the recorder may not be recording. Check it",
+            )
+            self._notify(
+                "warn",
+                t("notify.no_recording.title"),
+                description=t("notify.no_recording.body"),
+                also_for=frozenset({"start"}),
+            )
+
+    def _already_stopped(self) -> bool:
+        """Whether the recording is surely over, so that the stop hotkey would start a new one."""
+        if self._watch is None or self._watch.check() not in (Watched.STOPPED, Watched.CHANGED):
+            return False
+        self._clock.sleep(STOP_CONFIRM_SECONDS)
+        return self._watch.check() is Watched.STOPPED
+
+    def _end_early(self) -> None:
+        assert self._watch is not None
+        self._ended_early = True
+        self._recording = False
+        now = self._clock.now()
+        self._stopped_at = min((self._watch.stopped_at or now).astimezone(now.tzinfo), now)
+        if self._started_at is not None:
+            self._stopped_at = max(self._stopped_at, self._started_at)
+        self._log.clear_status()
+        self._log.event(
+            "WARN",
+            f"the recording already stopped at {_fmt(self._stopped_at)}, before recslot stopped "
+            "it; no stop hotkey sent, as it would start a new recording",
+        )
+        self.failure = t("notify.ended_early.summary", time=_hms(self._stopped_at))
 
     def _send(self, hotkey: Hotkey, kind: str) -> None:
         self._log.clear_status()
@@ -589,6 +682,9 @@ class Runner:
         )
 
     def _send_stop(self) -> None:
+        if self._already_stopped():
+            self._end_early()
+            return
         # Mark first: a second Ctrl+C during sending must not toggle recording again.
         self._stop_sent = True
         # Taken before sending, like the start time, so both measure the same point.
@@ -657,6 +753,17 @@ class Runner:
             count = len(self._crop_sources)
             action = self.options.crop.action
             fields.append((action, t("notify.processing", count=count)))
+        if self._ended_early:
+            if self._state is not None:
+                fields.insert(2, (t("notify.field.stop_at"), _hms(self._state.stop_at)))
+            self._notify(
+                "warn",
+                t("notify.ended_early.title"),
+                tuple(fields),
+                description=t("notify.ended_early.body"),
+                also_for=frozenset({"complete"}),
+            )
+            return
         title = t(
             "notify.recording.completed"
             if outcome is Outcome.COMPLETED
@@ -681,6 +788,7 @@ OUTCOME_KEYS = {
     Outcome.COMPLETED: "notify.outcome.completed",
     Outcome.STOPPED: "notify.outcome.stopped",
     Outcome.INTERRUPTED: "notify.outcome.interrupted",
+    Outcome.ENDED_EARLY: "notify.outcome.ended_early",
     Outcome.FAILED: "notify.outcome.failed",
 }
 

@@ -33,6 +33,7 @@ from recslot.prompt import Answer
 from recslot.runner import Outcome
 from recslot.sender import DryRunSender, HotkeyBlockedError
 from recslot.state import RunState, StateStore, Status
+from recslot.watch import Watched
 from tests.conftest import T0, FakeClock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -453,6 +454,26 @@ class TestRecordingFile:
         session.wait(15)
         assert session.recording_file == video
 
+    def test_a_recording_that_stopped_by_itself_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sent: list[str] = []
+
+        def send(self: object, hotkey: Hotkey) -> None:
+            sent.append(hotkey.text)
+            (tmp_path / TestRecordingFile.NAME).write_bytes(b"x")  # and closed at once
+
+        monkeypatch.setattr("recslot.sender.SendInputSender.send", send)
+        monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
+        monkeypatch.setattr("recslot.watch.file_holders", lambda path: [])
+        session, finished = TestRunSession().make(tmp_path)
+        session.start(FormValues(duration="2s", watch_dir=str(tmp_path)))
+        session.wait(30)
+        ((outcome, error),) = finished
+        assert outcome is Outcome.ENDED_EARLY
+        assert error is not None and "途中で止まりました" in error
+        assert len(sent) == 1
+
     def test_it_is_followed_to_where_output_moves_it(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -463,6 +484,8 @@ class TestRecordingFile:
             "recslot.sender.SendInputSender.send", lambda self, hotkey: video.write_bytes(b"x")
         )
         monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
+        # Nothing has the "recording" open, which would look like one that stopped by itself.
+        monkeypatch.setattr("recslot.watch.RecordingWatch.check", lambda self: Watched.ONGOING)
         session, _ = TestRunSession().make(tmp_path)
         session.start(FormValues(duration="3s", watch_dir=str(watch), output_dir=str(output)))
         deadline = time.monotonic() + 10

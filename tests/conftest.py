@@ -128,6 +128,7 @@ class Harness:
         crop: object = None,
         crop_skipped: str = "",
         crop_queue: object = None,
+        watcher: object = None,
     ) -> Runner:
         options = RunOptions(
             crop=crop,  # type: ignore[arg-type]
@@ -153,6 +154,7 @@ class Harness:
             pid=1000,
             notifier=notifier,  # type: ignore[arg-type]
             crop_queue=crop_queue,  # type: ignore[arg-type]
+            watcher=watcher,  # type: ignore[arg-type]
         )
 
     @property

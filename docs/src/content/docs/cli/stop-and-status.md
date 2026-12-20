@@ -11,7 +11,8 @@ recslot stop
 ```
 
 - If `run` is **waiting**, the reservation is cancelled without sending a key.
-- If `run` is recording, `run` sends the stop hotkey and then exits.
+- If `run` is recording, `run` sends the stop hotkey and then exits. If the recording has already
+  stopped, no key is sent.
 - `stop` waits up to 5 seconds for `run` to exit and reports the result.
 
 Ctrl+C in the terminal running `run` does the same: before the recording starts nothing is sent,
@@ -47,7 +48,8 @@ recslot status
 It shows the state (`waiting`, `recording`, `stopping`), the planned start and stop times, the
 remaining time and the PID. If the recording folder is known, it also shows the recording state
 estimated from growing files (`recording_likely`, `not_detected`); see
-[Important notes](/recslot/reference/notes/) for how that works.
+[Important notes](/recslot/reference/notes/) for how that works. When the reservation is recording
+but no file grows, it also says that the recording may have stopped.
 
 To check another folder, give it with `--watch-dir`. This checks whether a recording is in progress in the
 `Videos` folder:

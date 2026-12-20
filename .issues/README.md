@@ -43,3 +43,5 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [21](0021-docs-analytics.md) | Measure how the documentation is used | done |
 | [22](0022-judge-typed-times.md) | Judge the times typed in the GUI form as times | done |
 | [23](0023-saved-names-and-crop-screen.md) | Show the saved file names and the whole crop selection screen | in-progress |
+| [24](0024-recording-stops-early.md) | Notice a recording that stops before its planned end | in-progress |
+| [25](0025-discord-status-bot.md) | Answer /status from Discord | open |

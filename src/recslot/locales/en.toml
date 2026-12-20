@@ -39,6 +39,7 @@ completed = "Recording finished"
 stopped = "Stopped"
 cancelled = "Cancelled"
 interrupted = "Interrupted"
+ended_early = "The recording stopped early"
 failed = "Stopped: the hotkey could not be sent"
 
 [gui.form]
@@ -333,6 +334,7 @@ stopped = "Recording stopped"
 completed = "Finished as scheduled"
 stopped = "Stopped early (recslot stop)"
 interrupted = "Interrupted (Ctrl+C)"
+ended_early = "Stopped before the planned time"
 failed = "Stopped: the hotkey could not be sent"
 
 [notify.crop]
@@ -371,6 +373,15 @@ summary = "{title}: {reason}. {body}"
 title = "The recording seems to continue after the stop hotkey"
 body = "The recorder may be out of sync. Check it and stop it by hand if needed."
 
+[notify.ended_early]
+title = "The recording stopped early"
+body = "The recorder stopped before recslot stopped it. No stop hotkey was sent, as it would start a new recording. To go on, make a new reservation."
+summary = "The recording stopped early, at {time}. No stop hotkey was sent, as it would start a new recording. To go on, start a new reservation."
+
+[notify.no_recording]
+title = "No recording file found"
+body = "The start hotkey was sent, but no new file appeared in the recording folder. Check whether the recorder is recording."
+
 [notify.test]
 title = "recslot test notification"
 body = "If you see this, Discord notifications are set up correctly."
@@ -400,7 +411,7 @@ use_force = "Use --force to send the stop hotkey anyway."
 sent = "Stop hotkey sent ({hotkey})."
 requested = "Stop requested (PID {pid}, status {status}). Waiting for it to finish..."
 cancelled = "Reservation cancelled before recording; no hotkey was sent."
-stopped = "Recording stopped; stop hotkey sent ({hotkey})."
+stopped = "The recording is stopped and the reservation has ended (stop hotkey: {hotkey})."
 timeout = "recslot (PID {pid}) did not finish within {seconds} seconds. It may still be busy; check with `recslot status`."
 blocked = "The stop hotkey could not be sent: {reason}."
 blocked_hint = "To stop the recording, stop it in the recorder, or move the administrator window out of the front and run recslot stop --force again."
@@ -409,6 +420,7 @@ partly_sent = "Part of the hotkey went out. Check whether the recorder stopped."
 [cli.status]
 stale = "(A stale state file from PID {pid} exists; the next run will remove it.)"
 recording = "Recording (estimated from {path}, {source}): {state}"
+not_recording = "            The reservation is recording, but no file is growing: the recording may have stopped."
 notifications = "Notifications: {value}"
 notify_off = "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config.toml)"
 

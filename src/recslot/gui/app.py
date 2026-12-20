@@ -133,6 +133,7 @@ OUTCOME_KEYS = {
     Outcome.STOPPED: "gui.outcome.stopped",
     Outcome.CANCELLED: "gui.outcome.cancelled",
     Outcome.INTERRUPTED: "gui.outcome.interrupted",
+    Outcome.ENDED_EARLY: "gui.outcome.ended_early",
     Outcome.FAILED: "gui.outcome.failed",
 }
 
@@ -1442,7 +1443,7 @@ class RecslotApp:
         outcome = self.session.recording_outcomes.get(path)
         if outcome is Outcome.FAILED:
             return RecordingState.NOT_STOPPED
-        if outcome in (Outcome.STOPPED, Outcome.INTERRUPTED):
+        if outcome in (Outcome.STOPPED, Outcome.INTERRUPTED, Outcome.ENDED_EARLY):
             return RecordingState.STOPPED
         if outcome is None and path == self.session.recording_file and self.session.running:
             return RecordingState.SAVING if self.saving else RecordingState.RECORDING
@@ -1651,7 +1652,8 @@ class RecslotApp:
             if error:
                 self._show_error(error)
                 self._log(t("gui.log.error", error=error), "warn", "recording", notice=False)
-            elif outcome is not None:
+            # A recording that stopped early has both: it was made, but not as planned.
+            if outcome is not None and (not error or outcome is Outcome.ENDED_EARLY):
                 label = t(OUTCOME_KEYS[outcome]) if outcome in OUTCOME_KEYS else outcome.name
                 self._log(f"— {label}", source="recording")
                 self.last_result = t(

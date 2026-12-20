@@ -72,6 +72,35 @@ Closing the terminal window running `recslot run` during a recording does not se
 hotkey.
 :::
 
+## When a recording stops early
+
+While recording, recslot looks at the recording's file about every 30 seconds. When the recorder has
+closed the file and it no longer grows, twice in a row, the recording has stopped. The same check is
+made right before the stop hotkey.
+
+When the recording has stopped:
+
+- **Stop hotkey**: not sent. The hotkey is a toggle and would start a new recording.
+- **Reservation**: ends at once. To go on recording, make a new reservation.
+- **Recorded file**: what was recorded is moved and processed as the reservation says.
+- **How you learn of it**: the log, the GUI and a Discord notification. `recslot run` exits with code 4.
+
+Stopping the recording by hand in the recorder has the same effect.
+
+If no new file appears after the start hotkey, recslot tells you that the recording may not have
+started. The reservation goes on and the stop hotkey is sent, because the recording may be running
+with only the recording folder set wrongly.
+
+:::note[Security software can stop a recording]
+When a recording stopped early, check the history of your security software for a detection at that
+time.
+:::
+
+:::note[When recslot cannot tell]
+If the recording folder is unknown, or Windows does not say which programs have the file open, an
+early stop goes unnoticed, and the stop hotkey is sent at the planned time.
+:::
+
 ## Estimating whether a recording is in progress
 
 Right before the start time, recslot estimates whether a recording is already in progress. If one

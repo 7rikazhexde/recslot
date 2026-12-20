@@ -38,6 +38,7 @@ completed = "録画が終わりました"
 stopped = "停止しました"
 cancelled = "取り消しました"
 interrupted = "中断しました"
+ended_early = "録画が途中で止まりました"
 failed = "キーを送れなかったため止めました"
 
 [gui.form]
@@ -332,6 +333,7 @@ stopped = "録画を停止しました"
 completed = "予定どおり終了"
 stopped = "途中で停止（recslot stop）"
 interrupted = "中断（Ctrl+C）"
+ended_early = "予定より前に停止"
 failed = "キーを送れなかったため止めました"
 
 [notify.crop]
@@ -370,6 +372,15 @@ summary = "{title}：{reason}。{body}"
 title = "停止キーのあとも録画が続いているようです"
 body = "録画ソフトの状態と食い違っている可能性があります。確認して、必要なら手動で止めてください。"
 
+[notify.ended_early]
+title = "録画が途中で止まりました"
+body = "recslot が止める前に、録画ソフトが録画を止めました。停止キーを送ると新しい録画が始まるため、送っていません。続きを録画するときは、予約し直してください。"
+summary = "録画が {time} に途中で止まりました。停止キーを送ると新しい録画が始まるため、送っていません。続きを録画するときは、予約し直してください。"
+
+[notify.no_recording]
+title = "録画ファイルが見つかりません"
+body = "開始キーを送りましたが、録画の保存先に新しいファイルがありません。録画ソフトが録画しているか確かめてください。"
+
 [notify.test]
 title = "recslot のテスト通知です"
 body = "この通知が届いていれば、Discord への通知は正しく設定されています。"
@@ -399,7 +410,7 @@ use_force = "それでも停止キーを送るときは --force を付けてく�
 sent = "停止キーを送りました（{hotkey}）。"
 requested = "停止を要求しました（PID {pid}、状態 {status}）。終わるのを待っています…"
 cancelled = "録画の前に予約を取り消しました。キーは送っていません。"
-stopped = "録画を停止しました。停止キーを送りました（{hotkey}）。"
+stopped = "録画を止めて、予約を終えました（停止キー: {hotkey}）。"
 timeout = "recslot（PID {pid}）が {seconds} 秒以内に終わりませんでした。まだ処理中かもしれないので、`recslot status` で確かめてください。"
 blocked = "停止キーを送れませんでした：{reason}。"
 blocked_hint = "録画を止めるには、録画ソフトで止めるか、管理者権限のウィンドウを前面から外してから、もう一度 recslot stop --force を実行してください。"
@@ -408,6 +419,7 @@ partly_sent = "キーの一部は送られています。録画ソフトが止�
 [cli.status]
 stale = "（PID {pid} の古い状態ファイルがあります。次の実行で削除されます）"
 recording = "録画（{path} から推定、{source}）: {state}"
+not_recording = "            予約は録画中ですが、増えているファイルがありません。録画が止まっている可能性があります。"
 notifications = "通知: {value}"
 notify_off = "オフ（RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します）"
 

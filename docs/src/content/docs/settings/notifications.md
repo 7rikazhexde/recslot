@@ -50,12 +50,16 @@ mention = ""
 | --- | --- |
 | `start` | Right after the start hotkey: start time, planned stop, length, margin |
 | `complete` | After stopping (and moving the file): stop time, recorded length, result, moved file |
-| `warn` | Reservation cancelled because a recording seemed to be running, recorder out of sync, file not moved |
+| `warn` | Reservation cancelled because a recording seemed to be running, recording stopped early, no recording file found, recorder out of sync, file not moved |
 | `error` | An unexpected error, or a hotkey that could not be sent |
 
 A hotkey that could not be sent is reported even when `error` is not chosen: a failed start when
 `start` is chosen, a failed stop when `complete` is chosen (see
 [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)).
+
+In the same way, a recording that stopped early is reported when `complete` is chosen, and a missing
+recording file when `start` is chosen (see
+[When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early)).
 
 ## Try it
 

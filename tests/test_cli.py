@@ -182,7 +182,7 @@ class TestStopCommand:
 
     @pytest.mark.parametrize(
         ("status", "message"),
-        [(Status.WAITING, "no hotkey was sent"), (Status.RECORDING, "stop hotkey sent")],
+        [(Status.WAITING, "no hotkey was sent"), (Status.RECORDING, "the reservation has ended")],
     )
     def test_requests_stop_and_waits(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str], status: Status, message: str
@@ -272,6 +272,23 @@ class TestStatusCommand:
         assert "Status:     recording" in out
         assert "Remaining:  stops in 0:20:00" in out
         assert "recording_likely" in out
+        assert "may have stopped" not in out
+
+    def test_recording_without_a_growing_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        store = StateStore(tmp_path)
+        for status, expected in ((Status.WAITING, False), (Status.RECORDING, True)):
+            store.write(make_state(status))
+            cmd_status(
+                parse("status", "--watch-dir", str(tmp_path)),
+                Config(),
+                clock=FakeClock(),
+                store=store,
+                is_alive=lambda pid: True,
+                detector=lambda path: Detection.NOT_DETECTED,
+            )
+            assert ("may have stopped" in capsys.readouterr().out) is expected
 
 
 class TestPrompt:
@@ -374,7 +391,7 @@ class TestEndToEnd:
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
-        assert "Recording stopped" in stop.stdout
+        assert "the reservation has ended" in stop.stdout
         assert process.returncode == 0
         assert "START hotkey not sent (dry-run: alt+f9)" in output
         assert "STOP_REQUEST stop requested while recording" in output
