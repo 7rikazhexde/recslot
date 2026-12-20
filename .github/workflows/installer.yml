@@ -56,7 +56,7 @@ jobs:
         run: test "${TAG}" = "v$(uv version --short)"
 
       - name: Run tests
-        run: uv run --frozen pytest -q
+        run: uv run --frozen --all-extras pytest -q
 
       # Inno Setup 6 is part of the runner image.
       - name: Build the installer
