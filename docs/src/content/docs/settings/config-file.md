@@ -47,7 +47,7 @@ default". Before saving, every value is checked; the previous file is kept as `c
 The file is rewritten, so comments in it are not kept.
 The file name at the top is a link that shows the file in Explorer, and says when there is no file yet.
 
-![The settings screen: Display, Recording, Discord notifications, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
+![The settings screen: Display, Recording, Discord notifications, /status on Discord, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
 
 This example sets the margin, the events to notify, the resize width and the preset "player":
 the VLC video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
