@@ -12,14 +12,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   open the folder in Explorer.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
-- An end time before the start time is taken as the next day: the label of the field changes to
-  "End time (next day)", and a blue note appears below "Start reservation". The reservation can
-  still be started. The stop time is shown with "(next day)" once the reservation has started.
 - Text that is no valid time or duration, such as `24:01` or full-width digits, turns the field red with "(invalid)" in its
   label. The reservation cannot start with it. Hover over the field to see the reason.
-- A start time that passed at most 60 seconds ago starts the recording at once. A start time
-  further in the past gets "(past)", and the reservation cannot start with it. Choose "Now" to
-  record right away.
 - When the recording would be shorter than 10 seconds, a warning below "Start reservation" says that it may
   not be captured accurately. The reservation can still be started.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
@@ -30,6 +24,28 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 - Closing the window during a recording sends the stop hotkey before the window closes.
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
   `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.
+
+## Start and end times
+
+![How start and end times are read. A start time that passed at most 60 seconds ago records at once; one further in the past cannot start. An end time the same as or before the start is on the next day. When the start is late, a duration keeps its length, and a recording up to an end time is shorter.](../../../assets/diagrams/time-rules-en.svg)
+
+- **Start time**: a time that passed at most 60 seconds ago starts the recording at once. A time
+  further in the past gets "(past)", and the reservation cannot start with it. Pressing "Start
+  reservation" then shows the reason in red under the start row and under the button, with the
+  current time in it updated every second. Choose "Now" to record right away.
+- **End time**: a time the same as or before the start is taken as the next day. The label of the
+  field changes to "End time (next day)", and a blue note appears below "Start reservation". The
+  reservation can still be started. The stop time is shown with "(next day)" once the reservation
+  has started.
+- **When the start is late**: a duration counts from when the start hotkey is sent, so the
+  recording keeps its length. An end time does not move, so the recording is shorter by the delay.
+  When the end time would pass before the recording starts, the reservation is cancelled without
+  sending a key.
+
+:::caution[An entry that records for almost 24 hours]
+An end time the same as or a little before the start time records until the next day (0:40 to
+0:40 is 24 hours). Check that the label does not say "End time (next day)" before starting.
+:::
 
 ## The list of videos
 
