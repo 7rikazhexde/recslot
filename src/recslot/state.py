@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -15,6 +16,12 @@ STATE_FILE_NAME = "state.json"
 STOP_REQUEST_FILE_NAME = "stop.request"
 
 ProcessChecker = Callable[[int], bool]
+
+# On Windows, os.replace fails with PermissionError while another process (``recslot status``,
+# the GUI) has the state file open for reading. The reader closes it within milliseconds,
+# so the writer tries again for this long before it gives up.
+REPLACE_RETRY_SECONDS = 2.0
+REPLACE_RETRY_WAIT = 0.01
 
 
 class Status(StrEnum):
@@ -122,7 +129,7 @@ class StateStore:
         temp_path = self.state_path.with_name(f"{STATE_FILE_NAME}.{os.getpid()}.tmp")
         temp_path.write_text(json.dumps(state.to_dict(), indent=2), encoding="utf-8")
         # os.replace is atomic, so readers never see a half-written file.
-        os.replace(temp_path, self.state_path)
+        replace_file(temp_path, self.state_path)
 
     def remove(self) -> None:
         self.state_path.unlink(missing_ok=True)
@@ -175,6 +182,26 @@ class StateStore:
             )
         self.write(state)
         return warning
+
+
+def replace_file(
+    source: Path,
+    destination: Path,
+    *,
+    replace_func: Callable[[Path, Path], None] = os.replace,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Move ``source`` over ``destination``, waiting while a reader holds ``destination`` open."""
+    deadline = clock() + REPLACE_RETRY_SECONDS
+    while True:
+        try:
+            replace_func(source, destination)
+            return
+        except PermissionError:
+            if clock() >= deadline:
+                raise
+            sleep(REPLACE_RETRY_WAIT)
 
 
 def is_process_alive(pid: int) -> bool:

@@ -1,19 +1,23 @@
+import contextlib
 import json
 import os
 import subprocess
 import sys
+import threading
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
 from recslot.state import (
+    REPLACE_RETRY_SECONDS,
     AlreadyRunningError,
     RunState,
     StateError,
     StateStore,
     Status,
     is_process_alive,
+    replace_file,
 )
 from tests.conftest import T0
 
@@ -77,6 +81,71 @@ class TestStateFile:
         store.remove()
         store.remove()  # idempotent
         assert store.read() is None
+
+
+class TestReplaceFile:
+    def test_tries_again_while_a_reader_holds_the_file(self, tmp_path: Path) -> None:
+        calls: list[int] = []
+        waits: list[float] = []
+
+        def busy_twice(source: Path, destination: Path) -> None:
+            calls.append(1)
+            if len(calls) <= 2:
+                raise PermissionError(13, "Access is denied")
+            os.replace(source, destination)
+
+        source = tmp_path / "new.tmp"
+        source.write_text("new", encoding="utf-8")
+        destination = tmp_path / "state.json"
+        replace_file(source, destination, replace_func=busy_twice, sleep=waits.append)
+        assert destination.read_text(encoding="utf-8") == "new"
+        assert len(calls) == 3
+        assert len(waits) == 2
+
+    def test_gives_up_when_the_file_stays_busy(self, tmp_path: Path) -> None:
+        now = [0.0]
+
+        def always_busy(source: Path, destination: Path) -> None:
+            raise PermissionError(13, "Access is denied")
+
+        def wait(seconds: float) -> None:
+            now[0] += seconds
+
+        with pytest.raises(PermissionError):
+            replace_file(
+                tmp_path / "a", tmp_path / "b",
+                replace_func=always_busy, sleep=wait, clock=lambda: now[0],
+            )  # fmt: skip
+        assert now[0] >= REPLACE_RETRY_SECONDS
+
+    def test_other_errors_are_not_retried(self, tmp_path: Path) -> None:
+        waits: list[float] = []
+        with pytest.raises(FileNotFoundError):
+            replace_file(tmp_path / "missing", tmp_path / "b", sleep=waits.append)
+        assert waits == []
+
+    def test_write_while_another_thread_reads(self, store: StateStore) -> None:
+        # The race behind the flaky end-to-end tests: a reader (``recslot status``, the GUI)
+        # holds state.json open at the moment the run replaces it.
+        store.write(make_state())
+        done = threading.Event()
+
+        def read_until_done() -> None:
+            while not done.is_set():
+                with contextlib.suppress(OSError):
+                    store.state_path.read_bytes()
+
+        reader = threading.Thread(target=read_until_done)
+        reader.start()
+        try:
+            for _ in range(300):
+                store.write(make_state(status=Status.RECORDING))
+        finally:
+            done.set()
+            reader.join()
+        state = store.read()
+        assert state is not None
+        assert state.status is Status.RECORDING
 
 
 class TestAcquire:
