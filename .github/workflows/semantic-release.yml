@@ -19,7 +19,7 @@ name: semantic-release
 #
 # main requires the ci-ok check, which the release commit never gets. The
 # commit and the tag are therefore pushed with a token of the release GitHub App
-# (vars.RELEASE_APP_ID, secrets.RELEASE_APP_PRIVATE_KEY), which may bypass the
+# (vars.RELEASE_APP_CLIENT_ID, secrets.RELEASE_APP_PRIVATE_KEY), which may bypass the
 # ruleset. The token lasts one hour and can only write contents. The release
 # itself and its notes still use the default GITHUB_TOKEN. Pushes with the App
 # token start workflows, but the release commit says [skip ci] and no workflow
@@ -57,7 +57,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
 
