@@ -48,3 +48,5 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [26](0026-hint-for-missing-files.md) | Say that a finished video was deleted or moved, and copy its name | done |
 | [27](0027-retry-failed-notifications.md) | Send a Discord notification again after a network failure | done |
 | [28](0028-output-folder-is-recording-folder.md) | Warn when the output folder is where the recorder saves | done |
+| [29](0029-choose-the-recorder.md) | Choose the recorder (NVIDIA App, ffmpeg, ...) on Windows | open |
+| [30](0030-macos.md) | Support macOS (QuickTime) | open |
