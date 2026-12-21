@@ -6,7 +6,7 @@ bot is faked too, with a made up token and user.
 import asyncio
 import threading
 from collections.abc import Callable, Iterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
@@ -297,6 +297,44 @@ class TestStartAndStopChoice:
         assert app.session.started == []
         assert gui.error.visible
         assert (start or end or duration) in (gui.error.value or "") or duration
+
+    def test_a_past_start_says_why_after_the_button_and_keeps_the_time(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Checks: a start time an hour ago, before and after Start, as the clock moves on,
+        and after choosing "now".
+        Expected: before Start only the label is marked; after it the reason is under the
+        button and under the start row, with the current time kept up to date; "now" clears both.
+        """
+        now = [datetime(2026, 12, 22, 10, 0, 20)]
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz: Any = None) -> "Clock":  # type: ignore[override]
+                return now[0]  # type: ignore[return-value]
+
+        monkeypatch.setattr("recslot.gui.app.datetime", Clock)
+        gui = app.app
+        gui.start_mode.selected = ["time"]
+        gui.start_time.value = "9:00"
+        gui._drain()
+        assert gui.start_time.label == t("gui.form.mark_past", name=t("gui.form.start_time"))
+        assert not gui.start_time_error.visible and not gui.error.visible
+
+        app.press(gui.start_button)
+        reason = t("error.schedule.past", start="09:00:00", now="10:00:20")
+        assert app.session.started == []
+        assert gui.error.visible and gui.error.value == reason
+        assert gui.start_time_error.visible and gui.start_time_error.value == reason
+
+        now[0] += timedelta(seconds=5)
+        gui._drain()
+        reason = t("error.schedule.past", start="09:00:00", now="10:00:25")
+        assert gui.error.value == reason and gui.start_time_error.value == reason
+
+        gui.start_mode.selected = ["now"]
+        gui._drain()
+        assert not gui.error.visible and not gui.start_time_error.visible
 
     def test_the_next_day_is_pointed_out_but_starts(self, app: App) -> None:
         """Checks: an end time on the next day.

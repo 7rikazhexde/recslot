@@ -406,6 +406,9 @@ class RecslotApp:
         self.notify_menu = ft.ContextMenu(content=self.notify)
         self._refresh_notify()
         self.error = ft.Text("", color=ft.Colors.ERROR, size=13, visible=False)
+        # Under the start row: the field itself has a fixed height, and its own error text
+        # would squeeze it.
+        self.start_time_error = ft.Text("", color=ft.Colors.ERROR, size=12, visible=False)
         # Blue and not red: an end time on the next day may well be what the user wants.
         self.next_day_info = ft.Row(
             [
@@ -426,7 +429,11 @@ class RecslotApp:
 
         form_fields = ft.Column(
             [
-                _section(t("gui.form.start"), _choice_row(self.start_mode, self.start_time)),
+                _section(
+                    t("gui.form.start"),
+                    _choice_row(self.start_mode, self.start_time),
+                    self.start_time_error,
+                ),
                 _section(
                     t("gui.form.stop"), _choice_row(self.stop_mode, self.duration, self.end_time)
                 ),
@@ -700,6 +707,8 @@ class RecslotApp:
         self.field_values: dict[int, str] = {}
         # The time field with the cursor: the beginning of a valid time is no error there yet.
         self.typing_in: ft.TextField | None = None
+        # The time field whose "(past)" reason is shown under the start button, kept up to date.
+        self.error_from: ft.TextField | None = None
         for field in (self.start_time, self.end_time, self.duration):
             field.on_focus = self._on_time_focus
         self._track_fields(
@@ -1427,12 +1436,12 @@ class RecslotApp:
         self._show_error(None)
         self.typing_in = None  # an unfinished time is wrong from here on
         self._check_times()
-        for _, name, check in self._time_checks():
+        for field, name, check in self._time_checks():
             if check.mark is Mark.ERROR:
                 self._show_error(t("gui.form.error_in", name=t(name), reason=check.reason))
                 return
             if check.mark is Mark.PAST:  # names the start time itself
-                self._show_error(check.reason)
+                self._show_error(check.reason, from_field=field)
                 return
         try:
             self.session.start(self._form())
@@ -1494,7 +1503,10 @@ class RecslotApp:
         self.stop_button.disabled = not running
         self.page.update()
 
-    def _show_error(self, message: str | None) -> None:
+    def _show_error(self, message: str | None, from_field: ft.TextField | None = None) -> None:
+        # A "(past)" reason from the start button is also shown under the start row.
+        self.error_from = from_field
+        self._show_start_time_error(message if from_field is self.start_time else None)
         self.error.value = message or ""
         self.error.visible = bool(message)
         self.page.update()
@@ -1857,14 +1869,27 @@ class RecslotApp:
         checks = self._time_checks()
         for field, name, check in checks:
             self._mark_field(field, name, check)
+        if self.error_from is not None:
+            # The reason names the current time: follow it, or drop it once it no longer holds.
+            now_check = next((c for f, _, c in checks if f is self.error_from), None)
+            if now_check is not None and now_check.mark is Mark.PAST:
+                self.error.value = now_check.reason
+                self._show_start_time_error(now_check.reason)
+            else:
+                self._show_start_time_error(None)
+                self.error.value, self.error.visible, self.error_from = "", False, None
         self.short_warning.visible = any(check.short for _, _, check in checks)
         self.next_day_info.visible = any(check.mark is Mark.NEXT_DAY for _, _, check in checks)
         blue = ft.Colors.BLUE_300 if self._is_dark() else ft.Colors.BLUE_700
         for part in self.next_day_info.controls:
             part.color = blue  # type: ignore[attr-defined]
 
+    def _show_start_time_error(self, message: str | None) -> None:
+        self.start_time_error.value = message or ""
+        self.start_time_error.visible = bool(message)
+
     def _mark_field(self, field: ft.TextField, name: str, check: Check) -> None:
-        # In the label: an error text under the field would move the form.
+        # In the label: an error text under the field would move the form while typing.
         label = t(name)
         if check.mark is not Mark.NONE:
             label = t(MARK_KEYS[check.mark], name=label)
