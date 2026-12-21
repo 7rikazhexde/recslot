@@ -30,10 +30,18 @@ HOME = "C:\\Users\\someone"
     ],
 )
 def test_hide_home(text: str, expected: str) -> None:
+    """Checks: hide_home with backslashes, other letter case, slashes, mixed slashes, escaped
+        backslashes, the home folder alone, a similar user name, two paths, and another drive.
+    Expected: the home folder is replaced by %USERPROFILE% each time it appears; other paths are
+        kept.
+    """
     assert hide_home(text, HOME) == expected
 
 
 def test_hide_home_reads_the_environment() -> None:
+    """Checks: hide_home without a home argument.
+    Expected: the home folder from USERPROFILE (set by conftest for every test) is replaced.
+    """
     # conftest sets USERPROFILE for every test.
     assert hide_home(f"{TEST_HOME}\\Videos") == f"{HOME_VARIABLE}\\Videos"
 
@@ -49,16 +57,28 @@ def test_hide_home_reads_the_environment() -> None:
     ],
 )
 def test_home_dir(environ: dict[str, str], expected: str | None) -> None:
+    """Checks: home_dir with USERPROFILE ending in a backslash, HOME, a drive root, "/", and
+        nothing.
+    Expected: the folder without its trailing separator; None for a root or no variable.
+    Notes: a root is never hidden, as it would replace every path.
+    """
     assert home_dir(environ) == expected
 
 
 @pytest.mark.skipif(os.name != "nt", reason="%VAR% is expanded on Windows only")
 def test_config_watch_dir_expands_userprofile() -> None:
+    """Checks: a watch_dir in config.toml that starts with %USERPROFILE%.
+    Expected: the variable is expanded to the home folder.
+    Notes: Windows only.
+    """
     config = parse_config({"watch_dir": "%USERPROFILE%\\Videos"})
     assert config.watch_dir == Path(TEST_HOME) / "Videos"
 
 
 def test_logger_hides_home_in_console_and_file(tmp_path: Path) -> None:
+    """Checks: an event whose text holds the home folder, written to the console and the log file.
+    Expected: both show %USERPROFILE% and neither holds the home folder.
+    """
     out = io.StringIO()
     log_file = tmp_path / "recslot.log"
     EventLogger(FakeClock(), out, log_file).event("WATCH", f"recording folder {TEST_HOME}\\Videos")
@@ -68,6 +88,9 @@ def test_logger_hides_home_in_console_and_file(tmp_path: Path) -> None:
 
 
 def test_notification_hides_home() -> None:
+    """Checks: a Discord notification whose field and detail hold paths in the home folder.
+    Expected: the payload holds %USERPROFILE% and not the user name.
+    """
     notification = Notification(
         "warn", "t", (("出力", f"{TEST_HOME}\\a.mp4"),), f"{TEST_HOME}\\b.mp4: failed"
     )

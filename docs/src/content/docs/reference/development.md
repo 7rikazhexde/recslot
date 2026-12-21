@@ -48,6 +48,25 @@ uv run prek install
 - Building the installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6. `--app-only` stops before it.
 - After updating Flet in `uv.lock`, update `FLET_VERSION` and `FLET_SHA256` in `build.py` too.
 
+## Tests
+
+Each test file opens with a docstring that says what it tests. Each test has a docstring in this form:
+
+```python
+def test_stop_request_while_waiting(self, harness: Harness) -> None:
+    """Checks: a stop request 20 seconds before the start.
+    Expected: cancelled, with no key sent.
+    Notes: anything else worth knowing (optional).
+    """
+```
+
+- **Checks**: the case, the input or the state that the test sets up
+- **Expected**: what the test asserts
+- **Notes**: optional; an issue number, a reason, or a limit of the test
+
+A commit hook and CI run `scripts/check_test_docstrings.py`, which stops a file or a test without
+them.
+
 ## Checks for secrets and personal data
 
 `scripts/check_secrets.py` reads the files and the message of every commit, and CI reads every

@@ -1,3 +1,9 @@
+"""Shared setup for all tests. Every test gets a fixed home folder, Japanese as its language (unless
+marked with lang), no NVIDIA App settings of this machine, and no way to reach Discord or the
+user environment. The Harness runs a reservation with a fake clock, a fake key sender and a fake
+detector, so a whole run takes no real time.
+"""
+
 import io
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone

@@ -1,4 +1,7 @@
-"""Progress, cancelling and stopped ffmpeg runs of background crop jobs (#9, #10, #11)."""
+"""Background crop jobs: progress lines, telling an ffmpeg that was ended from one that failed,
+cancelling jobs in the queue, and the snapshot the GUI and /status show (issues 7, 9, 10 and 11).
+ffmpeg is faked, or replaced by a small Python script for the real process tests.
+"""
 
 import sys
 import threading
@@ -52,10 +55,17 @@ class FakeProcess:
     ("seconds", "text"), [(0, "0:00"), (59.9, "0:59"), (754, "12:34"), (3841.7, "1:04:01")]
 )
 def test_format_duration(seconds: float, text: str) -> None:
+    """Checks: format_duration for 0, 59.9, 754 and 3841.7 seconds.
+    Expected: m:ss below an hour and h:mm:ss above; fractions are dropped.
+    """
     assert format_duration(seconds) == text
 
 
 def test_progress_is_logged_at_intervals() -> None:
+    """Checks: progress reports at 10, 30 and 40 seconds with a 30 second interval.
+    Expected: one line, at 30 seconds or later, with the position, the length, the percent, the
+        speed and the time left.
+    """
     lines: list[str] = []
     clock = Clock()
     control = JobControl(lines.append, clock, interval=30)
@@ -71,6 +81,9 @@ def test_progress_is_logged_at_intervals() -> None:
 
 
 def test_progress_without_a_length() -> None:
+    """Checks: progress for a video whose length is not known.
+    Expected: the position only, with "speed unknown".
+    """
     lines: list[str] = []
     clock = Clock()
     control = JobControl(lines.append, clock, interval=0)
@@ -80,6 +93,11 @@ def test_progress_without_a_length() -> None:
 
 
 def test_a_slow_job_is_warned_about_once() -> None:
+    """Checks: a job running at 0.04x, checked at 30, 60 and 90 seconds.
+    Expected: nothing at first; then one "slow" line with the time left, shown as a warning in the
+        GUI log.
+    Notes: issue 7: a job at about 0.04x looked like any other.
+    """
     # Issue #7 ran at about 0.04x and looked like any other job.
     lines: list[str] = []
     clock = Clock()
@@ -98,6 +116,10 @@ def test_a_slow_job_is_warned_about_once() -> None:
 
 
 def test_read_progress_blocks() -> None:
+    """Checks: ffmpeg's -progress output with a block without a time, a normal block, and a negative
+        time.
+    Expected: one report per block that has a time; a negative time counts as 0.
+    """
     seen: list[tuple[float, float | None]] = []
 
     class Recorder(JobControl):
@@ -124,6 +146,9 @@ def test_read_progress_blocks() -> None:
     ("value", "seconds"), [("3841.72", 3841.72), ("N/A", None), (None, None), ("0", None)]
 )
 def test_probe_duration(value: object, seconds: float | None) -> None:
+    """Checks: the duration from ffprobe: a number, N/A, missing and 0.
+    Expected: the seconds, or None.
+    """
     assert _duration(value) == seconds
 
 
@@ -143,6 +168,11 @@ def test_probe_duration(value: object, seconds: float | None) -> None:
 def test_finish_tells_a_stopped_ffmpeg_from_a_failed_one(
     code: int, had_errors: bool, stopped: bool
 ) -> None:
+    """Checks: exit codes 1 and 0xFFFFFFFF with no error lines, 1 with error lines, a crash code,
+        and 0.
+    Expected: stopped only for the codes of End task, kill() and Stop-Process without errors.
+    Notes: a real error or a crash is a failure, so the legacy method may still be tried.
+    """
     control = JobControl(lambda line: None)
     control.begin("gpu", None)
     control.finish(code, had_errors)
@@ -168,6 +198,10 @@ def make_cropper(control: JobControl, finish: tuple[int, bool]) -> tuple[Cropper
 
 
 def test_an_ffmpeg_ended_from_outside_does_not_fall_back(tmp_path: Path) -> None:
+    """Checks: the GPU ffmpeg ended from outside.
+    Expected: JobStopped "ended from outside", not cancelled, and only one ffmpeg run.
+    Notes: issue 10: ending the GPU ffmpeg started the legacy method on the same file.
+    """
     # Issue #10: ending the GPU ffmpeg started the legacy method on the same file.
     control = JobControl(lambda line: None)
     cropper, commands = make_cropper(control, (1, False))
@@ -178,6 +212,9 @@ def test_an_ffmpeg_ended_from_outside_does_not_fall_back(tmp_path: Path) -> None
 
 
 def test_a_failed_gpu_run_still_falls_back(tmp_path: Path) -> None:
+    """Checks: the GPU ffmpeg failing with error lines.
+    Expected: the legacy method runs as the second command.
+    """
     control = JobControl(lambda line: None)
     cropper, commands = make_cropper(control, (1, True))
     assert not cropper.run(CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", RECT))
@@ -185,6 +222,9 @@ def test_a_failed_gpu_run_still_falls_back(tmp_path: Path) -> None:
 
 
 def test_a_cancelled_job_does_not_start_ffmpeg(tmp_path: Path) -> None:
+    """Checks: running a job that was cancelled before it started.
+    Expected: JobStopped "cancelled", with no ffmpeg run.
+    """
     control = JobControl(lambda line: None)
     control.cancel()
     cropper, commands = make_cropper(control, (0, False))
@@ -197,6 +237,10 @@ def test_a_cancelled_job_does_not_start_ffmpeg(tmp_path: Path) -> None:
 
 
 def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) -> None:
+    """Checks: cancel_all while the first of three jobs runs, then a job queued after it.
+    Expected: all three are cancelled, the unfinished output is removed and logged, the queued ones
+        are logged as not started; the later job runs normally.
+    """
     started = threading.Event()
 
     def factory(log):  # type: ignore[no-untyped-def]
@@ -247,6 +291,10 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
 
 
 def test_cancel_one_job_leaves_the_others(tmp_path: Path) -> None:
+    """Checks: cancelling two waiting jobs, then the running one, out of four.
+    Expected: the waiting ones show as cancelled at once and can be cleared; the running one stops
+        and the next waiting job takes over; only that job's output is left.
+    """
     started = {name: threading.Event() for name in "abcd"}
     release = threading.Event()
 
@@ -338,10 +386,16 @@ def fake_ffmpeg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_background_options_ask_for_progress() -> None:
+    """Checks: the options added to ffmpeg for background jobs.
+    Expected: errors only, no stats, and progress on standard output.
+    """
     assert crop.BACKGROUND_OPTIONS == ("-loglevel", "error", "-nostats", "-progress", "pipe:1")
 
 
 def test_background_runner_reads_progress(fake_ffmpeg: list[str]) -> None:
+    """Checks: the background runner with a script that reports one progress block and ends.
+    Expected: exit code 0 and one progress line; not stopped.
+    """
     lines: list[str] = []
     control = JobControl(lines.append, interval=0)
     control.begin("gpu", 4.0)
@@ -351,6 +405,10 @@ def test_background_runner_reads_progress(fake_ffmpeg: list[str]) -> None:
 
 
 def test_background_runner_shows_errors_of_a_failed_run(fake_ffmpeg: list[str]) -> None:
+    """Checks: the background runner with a script that writes an error and exits 1.
+    Expected: exit code 1, the error line, and not stopped.
+    Notes: a failure lets the legacy method still be tried.
+    """
     lines: list[str] = []
     control = JobControl(lambda line: None)
     control.begin("gpu", None)
@@ -360,6 +418,10 @@ def test_background_runner_shows_errors_of_a_failed_run(fake_ffmpeg: list[str]) 
 
 
 def test_background_runner_is_ended_by_cancel(fake_ffmpeg: list[str]) -> None:
+    """Checks: cancel 0.5 seconds into a script that hangs.
+    Expected: a nonzero exit code, stopped and cancelled.
+    Notes: runs a real process with real time.
+    """
     control = JobControl(lambda line: None, interval=3600)
     control.begin("gpu", None)
     timer = threading.Timer(0.5, control.cancel)
@@ -376,6 +438,9 @@ def test_background_runner_is_ended_by_cancel(fake_ffmpeg: list[str]) -> None:
 
 
 def test_the_position_is_kept_between_progress_lines() -> None:
+    """Checks: the position after a progress report, and after the second method starts.
+    Expected: the percent and seconds left from the report; reset to none for the new method.
+    """
     control = JobControl(lambda line: None, Clock(), interval=3600)
     control.begin("gpu", 200.0)
     assert control.position == (None, None)
@@ -386,6 +451,9 @@ def test_the_position_is_kept_between_progress_lines() -> None:
 
 
 def test_the_position_of_a_video_of_unknown_length() -> None:
+    """Checks: the position for a video of unknown length.
+    Expected: none.
+    """
     control = JobControl(lambda line: None, Clock())
     control.begin("gpu", None)
     control.progress(50, 10.0)
@@ -393,6 +461,10 @@ def test_the_position_of_a_video_of_unknown_length() -> None:
 
 
 def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
+    """Checks: the snapshot while one job runs and one waits, then after one succeeds and one fails.
+    Expected: running with its percent and time left, and waiting; then done, and failed with its
+        error; forget_finished clears only finished jobs.
+    """
     started, release = threading.Event(), threading.Event()
     codes = {"good.mp4": 0, "bad.mp4": 1}
 
@@ -438,6 +510,9 @@ def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
 
 
 def test_snapshot_of_cancelled_jobs(tmp_path: Path) -> None:
+    """Checks: the snapshot after cancelling a running and a waiting job.
+    Expected: both are cancelled.
+    """
     started = threading.Event()
 
     def cropper(echo: crop.Printer) -> Cropper:

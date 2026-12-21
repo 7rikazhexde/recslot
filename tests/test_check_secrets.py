@@ -39,6 +39,11 @@ def kinds(text: str, words: tuple[bytes, ...] = ()) -> list[str]:
     ],
 )
 def test_found(text: str) -> None:
+    """Checks: a bot token, a webhook URL, a user ID (in a setting and as a mention), PyPI and
+        GitHub tokens, and Windows user paths written three ways.
+    Expected: each text is reported.
+    Notes: the secrets are put together at run time, so this file passes the check itself.
+    """
     assert kinds(text)
 
 
@@ -55,21 +60,36 @@ def test_found(text: str) -> None:
     ],
 )
 def test_allowed(text: str) -> None:
+    """Checks: 18-digit numbers that are not IDs, a placeholder user name, %USERPROFILE%, a masked
+        webhook, the token's variable name, and a hash.
+    Expected: nothing is reported.
+    """
     assert kinds(text) == []
 
 
 def test_found_inside_a_picture() -> None:
+    """Checks: a PNG whose bytes hold a token and a user path.
+    Expected: both are found.
+    """
     data = b"\x89PNG\0" + TOKEN.encode() + b"\0" + b"C:" + b"\\Users\\taro\\x"
     assert len(list(check_secrets.scan(data))) == 2
 
 
 def test_words_known_only_here() -> None:
+    """Checks: a word from .git/info/private-words in other letter case.
+    Expected: it is reported.
+    """
     assert kinds("a Private-Folder here", (b"private-folder",))
 
 
 def test_the_value_is_never_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: main on a file and on a commit message that hold a token, a webhook and a user ID,
+        with a private word in the file name.
+    Expected: exit code 1, and the output names the line and the kind but holds none of the values.
+    Notes: CI logs are public.
+    """
     monkeypatch.setattr(check_secrets, "ROOT", tmp_path)
     monkeypatch.setattr(check_secrets, "REVIEWED", tmp_path / "reviewed.json")
     monkeypatch.setattr(check_secrets, "private_words", lambda: [b"hidden-name"])
@@ -96,10 +116,17 @@ def test_the_value_is_never_printed(
     ],
 )
 def test_private_files(name: str, private: bool) -> None:
+    """Checks: file names: config.toml, its backup, a log, .env, WORKLOG.md, pyproject.toml and a
+        docs page about the log.
+    Expected: only recslot's and this PC's own files are private.
+    """
     assert bool(check_secrets.PRIVATE_FILES.search(name)) is private
 
 
 def test_a_picture_must_be_looked_at(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: a picture before and after --reviewed, and after it is taken again.
+    Expected: refused, then passed with its hash recorded, then refused again once its bytes change.
+    """
     monkeypatch.setattr(check_secrets, "ROOT", tmp_path)
     monkeypatch.setattr(check_secrets, "REVIEWED", tmp_path / "reviewed.json")
     monkeypatch.setattr(check_secrets, "private_words", list)

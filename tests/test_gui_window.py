@@ -31,6 +31,11 @@ def screen(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_it_grows_inside_the_screen_and_shrinks_back() -> None:
+    """Checks: enlarge(1130, 960) on a 960x700 window near the lower right of a 1920x1032 work area,
+        then restore().
+    Expected: the window and its minimum size become 1130x960, moved left and up to stay on the
+        screen; restore() brings back every value it had.
+    """
     window = make()
     before = dict(vars(window))
     opened = room(window)
@@ -44,12 +49,18 @@ def test_it_grows_inside_the_screen_and_shrinks_back() -> None:
 
 
 def test_a_large_window_keeps_its_size() -> None:
+    """Checks: enlarge(1130, 960) on a window that is already 1400x1000.
+    Expected: the size and position do not change.
+    """
     window = make(width=1400, height=1000, left=100, top=10)
     assert room(window).enlarge(1130, 960) == (1400, 1000)
     assert (window.width, window.height, window.left, window.top) == (1400, 1000, 100, 10)
 
 
 def test_a_small_screen_limits_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: enlarge(1130, 960) on a 1024x728 work area.
+    Expected: the window gets the whole work area, at (0, 0).
+    """
     monkeypatch.setattr(module, "work_area", lambda x, y: (0, 0, 1024, 728))
     window = make(left=10, top=10)
     assert room(window).enlarge(1130, 960) == (1024, 728)
@@ -57,6 +68,9 @@ def test_a_small_screen_limits_it(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_maximized_window_is_left_alone() -> None:
+    """Checks: enlarge and restore on a maximized window.
+    Expected: the window's size is returned and none of its values change.
+    """
     window = make(maximized=True, width=1920, height=1032)
     before = dict(vars(window))
     opened = room(window)

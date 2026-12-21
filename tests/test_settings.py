@@ -1,3 +1,7 @@
+"""The settings dialog's form: reading config.toml into it, writing it back, and the webhook URL
+kept in the user environment. Webhook URLs here are made up.
+"""
+
 import tomllib
 from datetime import timedelta
 from pathlib import Path
@@ -37,9 +41,15 @@ class FakeEnvironment:
 
 class TestForm:
     def test_missing_file_shows_defaults(self, tmp_path: Path) -> None:
+        """Checks: the form for a config.toml that does not exist.
+        Expected: an empty form with the defaults.
+        """
         assert form_from_raw(read_raw(tmp_path / "none.toml")) == SettingsForm()
 
     def test_existing_values_are_shown(self) -> None:
+        """Checks: the form for a file with hotkey, lead, margin and Discord options.
+        Expected: each value appears as text in its field.
+        """
         raw = {
             "hotkey": "alt+f9",
             "lead": 5,
@@ -51,10 +61,16 @@ class TestForm:
         assert form.discord_events == {"warn"} and form.discord_mention == "<@1>"
 
     def test_empty_fields_remove_keys(self) -> None:
+        """Checks: applying an empty form to a file with values.
+        Expected: the keys are removed, so the defaults apply.
+        """
         data = apply_form({"hotkey": "alt+f9", "lead": 5}, SettingsForm())
         assert data == {}
 
     def test_values_are_written_with_types(self) -> None:
+        """Checks: applying a form with spaces around the hotkey, a lead, a margin and a folder.
+        Expected: the hotkey trimmed, the lead as an integer, the margin and the folder as text.
+        """
         form = SettingsForm(hotkey=" ctrl+f9 ", lead="3", margin="1.5", watch_dir=r"D:\rec")
         assert apply_form({}, form) == {
             "hotkey": "ctrl+f9",
@@ -64,24 +80,40 @@ class TestForm:
         }
 
     def test_bad_lead(self) -> None:
+        """Checks: a lead that is not a number.
+        Expected: ConfigError asking for an integer (in Japanese).
+        """
         with pytest.raises(ConfigError, match="整数"):
             apply_form({}, SettingsForm(lead="ten"))
 
     def test_webhook_url_in_the_file_is_kept(self) -> None:
+        """Checks: applying the form to a file that holds a webhook URL and a username.
+        Expected: the URL stays, the username is removed, and the events are written.
+        Notes: the form never shows the URL, so it must not be lost when saving.
+        """
         raw = {"notify": {"discord": {"webhook_url": URL, "username": "old"}}}
         data = apply_form(raw, SettingsForm(discord_events={"start", "error"}))
         assert data == {"notify": {"discord": {"webhook_url": URL, "events": ["start", "error"]}}}
 
     def test_default_discord_options_add_no_table(self) -> None:
+        """Checks: applying a form with the default Discord options.
+        Expected: no [notify.discord] table is added.
+        """
         assert apply_form({}, SettingsForm()) == {}
 
     def test_changed_events_add_the_table(self) -> None:
+        """Checks: applying a form with all four events chosen.
+        Expected: the table is written with the events in their fixed order.
+        """
         data = apply_form({}, SettingsForm(discord_events={"start", "complete", "warn", "error"}))
         assert data == {"notify": {"discord": {"events": ["start", "complete", "warn", "error"]}}}
 
 
 class TestSave:
     def test_round_trip(self, tmp_path: Path) -> None:
+        """Checks: saving a form with a Windows path and a quoted username, then reading it back.
+        Expected: load_config gives the same values, and the form read again equals the one saved.
+        """
         path = tmp_path / "recslot" / "config.toml"
         form = SettingsForm(
             hotkey="alt+f9",
@@ -101,6 +133,9 @@ class TestSave:
         assert form_from_raw(read_raw(path)) == form
 
     def test_invalid_values_write_nothing(self, tmp_path: Path) -> None:
+        """Checks: saving a form with a margin that cannot be read.
+        Expected: ConfigError, and the file is unchanged.
+        """
         path = tmp_path / "config.toml"
         path.write_text('hotkey = "alt+f9"\n', encoding="utf-8")
         with pytest.raises(ConfigError):
@@ -108,6 +143,9 @@ class TestSave:
         assert path.read_text(encoding="utf-8") == 'hotkey = "alt+f9"\n'
 
     def test_old_file_is_kept_as_backup(self, tmp_path: Path) -> None:
+        """Checks: saving over a file with a comment.
+        Expected: the old text is kept in config.toml.bak and the new value is in config.toml.
+        """
         path = tmp_path / "config.toml"
         path.write_text('# mine\nhotkey = "alt+f9"\n', encoding="utf-8")
         save(path, apply_form({}, SettingsForm(hotkey="alt+f10")))
@@ -115,17 +153,27 @@ class TestSave:
         assert load_config(path).hotkey == "alt+f10"
 
     def test_dump_is_valid_toml(self) -> None:
+        """Checks: dump_toml with a backslash, a number and a nested table.
+        Expected: tomllib reads back the same data.
+        """
         data = {"a": "x\\y", "n": 1, "notify": {"discord": {"events": ["start"]}}}
         assert tomllib.loads(dump_toml(data)) == data
 
 
 class TestWebhookEnvironment:
     def test_leave_unchanged(self) -> None:
+        """Checks: an empty URL field with "remove" off.
+        Expected: nothing changes and no message is returned.
+        """
         env = FakeEnvironment(**{ENV_WEBHOOK_URL: URL})
         assert update_webhook_env("", False, env, {}) is None  # type: ignore[arg-type]
         assert env.values[ENV_WEBHOOK_URL] == URL
 
     def test_set_and_apply_to_this_process(self) -> None:
+        """Checks: a new URL with spaces around it.
+        Expected: it is saved to the user environment and to this process; the message shows the URL
+            masked, without the ID or the URL.
+        """
         env, process = FakeEnvironment(), {}
         message = update_webhook_env(f" {OTHER} ", False, env, process)  # type: ignore[arg-type]
         assert env.values[ENV_WEBHOOK_URL] == OTHER and process[ENV_WEBHOOK_URL] == OTHER
@@ -133,11 +181,17 @@ class TestWebhookEnvironment:
         assert "9876" not in message and OTHER not in message
 
     def test_remove(self) -> None:
+        """Checks: "remove" on.
+        Expected: the variable is removed from the user environment and from this process.
+        """
         env, process = FakeEnvironment(**{ENV_WEBHOOK_URL: URL}), {ENV_WEBHOOK_URL: URL}
         update_webhook_env("", True, env, process)  # type: ignore[arg-type]
         assert ENV_WEBHOOK_URL not in env.values and ENV_WEBHOOK_URL not in process
 
     def test_invalid_url_is_not_saved_or_shown(self) -> None:
+        """Checks: a URL that is not a Discord webhook.
+        Expected: ConfigError; nothing is saved and the error does not hold the URL's secret part.
+        """
         env = FakeEnvironment()
         with pytest.raises(ConfigError) as info:
             update_webhook_env("https://example.com/hook/SECRET", False, env, {})  # type: ignore[arg-type]

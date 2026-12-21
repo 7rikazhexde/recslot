@@ -1,4 +1,6 @@
-"""The bot behind ``/status``, against a made-up Discord."""
+"""The Discord bot behind /status, against a made-up Discord: a fake gateway plays a list of
+messages per connection, and HTTP requests are recorded. The token and IDs are made up.
+"""
 
 import json
 import threading
@@ -145,6 +147,10 @@ END = Closed()
 class TestAnswer:
     @pytest.mark.parametrize("direct", [False, True])
     def test_the_owner_gets_the_report(self, direct: bool) -> None:
+        """Checks: /status from the owner, in a server and in a direct message.
+        Expected: a deferred answer seen by the owner only, then the report as an embed with no
+            mentions; neither request carries the bot token.
+        """
         bot = Bot([HELLO, interaction(direct=direct), END]).run()
         (promise, answer) = bot.requests
         assert promise[:3] == (
@@ -163,6 +169,10 @@ class TestAnswer:
         assert all("Authorization" not in request[3] for request in bot.requests)
 
     def test_the_promise_comes_before_the_check(self) -> None:
+        """Checks: the order of the deferred answer and the report.
+        Expected: the report is built after the first request.
+        Notes: Discord drops an interaction that is not answered within 3 seconds.
+        """
         order: list[str] = []
         bot = Bot([HELLO, interaction(), END])
 
@@ -175,6 +185,11 @@ class TestAnswer:
         assert order == ["report after 1 request"]
 
     def test_nobody_else_learns_anything(self) -> None:
+        """Checks: /status from another user.
+        Expected: one private answer saying the bot answers only its user; the report is never
+            built.
+        """
+
         def report() -> Report:
             raise AssertionError("must not look")
 
@@ -185,15 +200,26 @@ class TestAnswer:
         assert data["data"]["content"] == "この bot は、設定したユーザーにだけ答えます。"
 
     def test_a_message_without_a_user_is_refused(self) -> None:
+        """Checks: an interaction with no user.
+        Expected: refused, like another user.
+        """
         message = interaction()
         del message["d"]["member"]
         bot = Bot([HELLO, message, END]).run()
         assert [request[2]["type"] for request in bot.requests] == [4]
 
     def test_other_commands_are_ignored(self) -> None:
+        """Checks: a command other than /status.
+        Expected: no request.
+        """
         assert Bot([HELLO, interaction(name="stop"), END]).run().requests == []
 
     def test_a_failed_check_is_answered_too(self) -> None:
+        """Checks: /status when building the report raises OSError.
+        Expected: the owner is told the state could not be checked, and the error is logged as a
+            warning.
+        """
+
         def report() -> Report:
             raise OSError("disk gone")
 
@@ -202,6 +228,9 @@ class TestAnswer:
         assert "disk gone" in bot.warnings()[0]
 
     def test_ids_cannot_lead_to_another_address(self) -> None:
+        """Checks: an interaction ID that holds "../".
+        Expected: no request, and one warning.
+        """
         message = interaction()
         message["d"]["id"] = "../../users"
         bot = Bot([HELLO, message, END]).run()
@@ -210,11 +239,18 @@ class TestAnswer:
 
 class TestConnection:
     def test_login_asks_for_no_events(self) -> None:
+        """Checks: the login message.
+        Expected: it sends the token and asks for no events (intents 0).
+        """
         bot = Bot([HELLO, END]).run()
         login = bot.gateway.sent[0]
         assert login["op"] == 2 and login["d"]["token"] == TOKEN and login["d"]["intents"] == 0
 
     def test_the_command_is_registered_once(self) -> None:
+        """Checks: two connections, each with READY.
+        Expected: the command is registered once, with the bot token and a Japanese description, and
+            one info line says /status is ready.
+        """
         bot = Bot([HELLO, READY, {"op": 7}], [HELLO, READY, END])
         # Let the first registration end before the second connection.
         wait = bot.wait
@@ -237,22 +273,35 @@ class TestConnection:
         ]
 
     def test_heartbeat(self) -> None:
+        """Checks: heartbeat intervals with acks, and a heartbeat that Discord asks for.
+        Expected: three heartbeats with the last sequence number.
+        """
         ack = {"op": 11}
         bot = Bot([HELLO, READY, "silence", ack, "silence", ack, {"op": 1}, END]).run()
         assert [m for m in bot.gateway.sent if m["op"] == 1] == [{"op": 1, "d": 1}] * 3
 
     def test_a_dead_connection_is_replaced(self) -> None:
+        """Checks: a connection on which nothing arrives, not even an ack, as after the PC slept.
+        Expected: a new connection, without a warning.
+        """
         # As after the PC slept: nothing arrives any more, not even an error.
         bot = Bot([HELLO, READY, "silence", "silence"], [HELLO, READY, END]).run()
         assert bot.gateway.connections == 2 and bot.warnings() == []
 
     def test_waits_grow_and_one_warning_comes(self) -> None:
+        """Checks: ten connections that fail after login.
+        Expected: waits of 5, 10, 20, 40 seconds up to MAX_WAIT, and one warning only.
+        """
         bot = Bot(*[[HELLO, READY, OSError("offline")] for _ in range(10)]).run()
         assert [int(w) for w in bot.waits[:4]] == [5, 10, 20, 40]
         assert int(max(bot.waits)) == int(MAX_WAIT)
         assert len(bot.warnings()) == 1 and "offline" in bot.warnings()[0]
 
     def test_without_a_network_it_tries_again_sooner(self) -> None:
+        """Checks: ten connections that fail before reaching Discord.
+        Expected: waits of 5, 10, 20, 30 seconds up to OFFLINE_MAX_WAIT, and one warning.
+        Notes: nothing reached Discord, so no login of the day was used.
+        """
         # Nothing reached Discord, so no login of the day was used.
         bot = Bot(*[[OSError("no network")] for _ in range(10)]).run()
         assert [int(w) for w in bot.waits[:4]] == [5, 10, 20, 30]
@@ -260,11 +309,18 @@ class TestConnection:
         assert len(bot.warnings()) == 1
 
     def test_short_connections_do_not_reset_the_wait(self) -> None:
+        """Checks: connections that Discord closes at once after login.
+        Expected: the waits keep growing.
+        Notes: otherwise a connection that drops at once would use up Discord's logins per day.
+        """
         # Otherwise a connection that drops at once would use up Discord's logins per day.
         bot = Bot(*[[HELLO, READY, {"op": 9}] for _ in range(4)]).run()
         assert [int(w) for w in bot.waits] == [5, 10, 20, 40]
 
     def test_a_lasting_connection_resets_it(self) -> None:
+        """Checks: a connection that lasted, after two failures.
+        Expected: the wait starts again from 5 seconds.
+        """
         ack = {"op": 11}
         lasting = [HELLO, READY, *["silence", ack] * 10, {"op": 7}]
         bot = Bot([OSError()], [OSError()], lasting, [END]).run()
@@ -272,18 +328,27 @@ class TestConnection:
 
     @pytest.mark.parametrize("code", [4004, 4014])
     def test_a_refused_token_is_not_tried_again(self, code: int) -> None:
+        """Checks: Discord closing with 4004 (bad token) or 4014 (intents not allowed).
+        Expected: no new try, the state is failed, and the warning asks to check the bot token.
+        """
         bot = Bot([HELLO, Closed(code)]).run()
         assert bot.gateway.connections == 1 and bot.waits == []
         assert bot.bot.state is BotState.FAILED
         assert "bot トークンを確かめてください" in bot.warnings()[0]
 
     def test_the_token_never_appears(self) -> None:
+        """Checks: errors whose text holds the token, and the settings' repr.
+        Expected: the token is in no event and no repr.
+        """
         bot = Bot(*[[HELLO, READY, RuntimeError(f"bad {TOKEN}")] for _ in range(4)], status=401)
         bot.run()
         assert bot.events and TOKEN not in repr(bot.events) + repr(bot.bot.settings)
         assert TOKEN not in repr(BotConfig(TOKEN, OWNER))
 
     def test_no_id_reaches_the_log(self) -> None:
+        """Checks: an error that holds the user ID, another ID and a long token-like part.
+        Expected: all are masked with "****" in the log.
+        """
         other = "98765432109876543"
         long_token = "t" * 70
         failure = RuntimeError(f"user {OWNER}, message {other}, url /{long_token}/x")
@@ -294,6 +359,9 @@ class TestConnection:
         assert all(value not in shown for value in (OWNER, other, long_token))
 
     def test_close_ends_it(self) -> None:
+        """Checks: close() while connected.
+        Expected: the bot is off, with no wait.
+        """
         bot = Bot([HELLO, READY, lambda: bot.bot.close()])
         bot.run()
         assert bot.bot.state is BotState.OFF and bot.waits == []
@@ -303,6 +371,11 @@ class TestRealSocket:
     """The same over a real WebSocket on this PC, with the library that recslot uses."""
 
     def test_login_answer_and_refusal(self) -> None:
+        """Checks: a WebSocket server on this PC that answers one /status, drops the connection,
+            then refuses the token.
+        Expected: two logins, the answer's two requests, and the state failed.
+        Notes: skipped when websockets is not installed.
+        """
         client = pytest.importorskip("websockets.sync.client")
         server_module = pytest.importorskip("websockets.sync.server")
         logins: list[dict[str, Any]] = []
@@ -341,27 +414,45 @@ class TestRealSocket:
 
 class TestSettings:
     def test_off_without_a_token(self) -> None:
+        """Checks: no token and no user.
+        Expected: no bot.
+        """
         assert resolve_bot_settings(BotConfig(), {}) is None
 
     def test_a_user_needs_a_token(self) -> None:
+        """Checks: a user ID without a token.
+        Expected: BotError saying no token is set.
+        """
         with pytest.raises(BotError, match="bot トークンが設定されていません"):
             resolve_bot_settings(BotConfig(user_id=OWNER), {})
 
     def test_the_environment_wins(self) -> None:
+        """Checks: a token in config.toml and in the environment.
+        Expected: the environment's token.
+        """
         settings = resolve_bot_settings(BotConfig("a.b.c", OWNER), {ENV_BOT_TOKEN: TOKEN})
         assert settings == BotSettings(TOKEN, OWNER)
 
     def test_a_token_needs_a_user(self) -> None:
+        """Checks: a token without a user ID.
+        Expected: BotError naming the user ID.
+        """
         with pytest.raises(BotError, match="ユーザー ID"):
             resolve_bot_settings(BotConfig(), {ENV_BOT_TOKEN: TOKEN})
 
     def test_something_else_than_a_token(self) -> None:
+        """Checks: a client secret given as the token.
+        Expected: BotError, without the value.
+        """
         with pytest.raises(BotError) as caught:
             resolve_bot_settings(BotConfig(user_id=OWNER), {ENV_BOT_TOKEN: "client-secret"})
         assert "client-secret" not in str(caught.value)
 
     @pytest.mark.parametrize("value", [OWNER, int(OWNER)])
     def test_the_config_table(self, value: object) -> None:
+        """Checks: [discord_bot] with the user ID as text and as a number.
+        Expected: the same BotConfig.
+        """
         config = parse_config({"discord_bot": {"user_id": value, "token": TOKEN}})
         assert config.bot == BotConfig(TOKEN, OWNER)
 
@@ -369,11 +460,19 @@ class TestSettings:
         "table", [{"user_id": "me"}, {"user_id": True}, {"token": "x"}, {"other": 1}, []]
     )
     def test_bad_values(self, table: object) -> None:
+        """Checks: a user ID that is not a number, a boolean, a token alone with a bad form, an
+            unknown key, and a list.
+        Expected: ConfigError naming discord_bot.
+        """
         with pytest.raises(ConfigError, match="discord_bot"):
             parse_config({"discord_bot": table})
 
 
 def test_the_library_cannot_log_the_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: the options connect_gateway gives the WebSocket library.
+    Expected: Discord's gateway URL, with a logger that logs nothing.
+    Notes: the login message holds the token.
+    """
     client = pytest.importorskip("websockets.sync.client")
     options: dict[str, Any] = {}
     monkeypatch.undo()  # the guard against real connections replaced connect_gateway

@@ -1,3 +1,8 @@
+"""The GUI's logic without a window: links and levels in the log, the form turned into a run
+command, the recording folder shown, the confirm dialog, and a RunSession that runs a reservation
+in a thread.
+"""
+
 import os
 import queue
 import subprocess
@@ -67,6 +72,10 @@ class TestLogLinks:
         ],
     )
     def test_split_link(self, line: str, parts: tuple[str, str, str]) -> None:
+        """Checks: log lines that end in a path: a crop output under %USERPROFILE%, a name with
+            spaces and brackets, and the destination of a move.
+        Expected: the line split into the text before, the path, and the text after.
+        """
         assert split_link(line) == parts
 
     @pytest.mark.parametrize(
@@ -78,20 +87,33 @@ class TestLogLinks:
         ],
     )
     def test_no_link(self, line: str) -> None:
+        """Checks: log lines with no finished output: a timing line, a queued job, and a failure.
+        Expected: None.
+        """
         assert split_link(line) is None
 
     def test_reveal_selects_an_existing_file(self, tmp_path: Path) -> None:
+        """Checks: reveal_command for a file that exists, with a space in its name.
+        Expected: Explorer with the file selected.
+        """
         video = tmp_path / "a b_crop.mp4"
         video.write_bytes(b"v")
         assert reveal_command(str(video)) == f'explorer /select,"{video}"'
 
     def test_reveal_opens_the_folder_of_a_missing_file(self, tmp_path: Path) -> None:
+        """Checks: reveal_command for a missing file in a folder that exists, and in one that does
+            not.
+        Expected: Explorer on the folder; None when the folder is gone too.
+        """
         assert reveal_command(str(tmp_path / "gone.mp4")) == f'explorer "{tmp_path}"'
         assert reveal_command(str(tmp_path / "no" / "gone.mp4")) is None
 
     def test_open_folder_opens_it_or_says_none(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: open_folder_command for %USERPROFILE%/Videos and for a missing folder.
+        Expected: Explorer on the expanded folder; None for the missing one.
+        """
         monkeypatch.setenv("USERPROFILE", str(tmp_path))
         (tmp_path / "Videos").mkdir()
         shown = "%USERPROFILE%\\Videos" if os.name == "nt" else "$USERPROFILE/Videos"
@@ -101,6 +123,9 @@ class TestLogLinks:
     def test_reveal_expands_userprofile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: reveal_command for a path shown with %USERPROFILE%.
+        Expected: Explorer with the real file selected.
+        """
         monkeypatch.setenv("USERPROFILE", str(tmp_path))
         (tmp_path / "a.mp4").write_bytes(b"v")
         shown = "%USERPROFILE%\\a.mp4" if os.name == "nt" else "$USERPROFILE/a.mp4"
@@ -123,14 +148,26 @@ class TestLogLevels:
         ],
     )
     def test_line_level(self, line: str, level: str) -> None:
+        """Checks: log lines of each kind, a failure, a notice that was not sent, a done line, a
+            Japanese line, and a file named WARN.mp4.
+        Expected: warn for WARN, ERROR, failures and unsent notices; info for the rest. Only the
+            kind counts, not a word in the message.
+        """
         assert line_level(line) == level
 
     def test_filter(self) -> None:
+        """Checks: shows() for each line level and filter.
+        Expected: a filter shows its own level and the levels above it.
+        """
         assert shows("warn", "warn") and not shows("info", "warn")
         assert shows("info", "info") and not shows("debug", "info")
         assert shows("warn", "debug") and shows("debug", "debug")
 
     def test_describe_config(self, tmp_path: Path) -> None:
+        """Checks: describe_config with a hotkey, a margin, a preset and a resize width.
+        Expected: the file, the hotkeys, the margin with the default lead, the preset, the width and
+            the notifications.
+        """
         config = parse_config(
             {
                 "hotkey": "alt+f9",
@@ -150,6 +187,9 @@ class TestLogLevels:
         assert lines[-1].startswith("notify Discord")
 
     def test_describe_default_config(self, tmp_path: Path) -> None:
+        """Checks: describe_config with no config.toml.
+        Expected: the file marked as not found, with the defaults, no presets and no width.
+        """
         lines = describe_config(Config(), tmp_path / "missing.toml", "off")
         assert lines[0].endswith("(not found: defaults are used)")
         assert "hotkey alt+f9 (default), stop hotkey same as hotkey" in lines
@@ -159,9 +199,15 @@ class TestLogLevels:
 
 class TestFormValues:
     def test_minimal_now_and_duration(self) -> None:
+        """Checks: a form with only a duration.
+        Expected: run --now --duration.
+        """
         assert FormValues(duration="90m").to_argv() == ["run", "--now", "--duration", "90m"]
 
     def test_all_fields(self) -> None:
+        """Checks: a form with every field set.
+        Expected: the run command with each option, the margin trimmed.
+        """
         form = FormValues(
             start_now=False,
             start_time="21:00",
@@ -181,6 +227,9 @@ class TestFormValues:
         ]  # fmt: skip
 
     def test_parses_with_the_cli_parser(self) -> None:
+        """Checks: to_args() of a form.
+        Expected: the CLI parser reads it: now, the duration and the output folder.
+        """
         args = FormValues(duration="45s", output_dir="D:/out").to_args()
         assert args.now and args.duration == "45s" and args.output == Path("D:/out")
 
@@ -193,10 +242,16 @@ class TestFormValues:
         ],
     )
     def test_required_fields(self, form: FormValues, field: str) -> None:
+        """Checks: an empty duration, no start time, and no end time.
+        Expected: FormError naming the field (in Japanese).
+        """
         with pytest.raises(FormError, match=field):
             form.to_argv()
 
     def test_defaults_from_config(self) -> None:
+        """Checks: defaults_from_config with a hotkey and a margin.
+        Expected: the hotkey, the margin as "2s", and no stop hotkey.
+        """
         config = Config(hotkey="ctrl+f9", margin=timedelta(seconds=2))
         form = defaults_from_config(config)
         assert (form.hotkey, form.margin, form.stop_hotkey) == ("ctrl+f9", "2s", "")
@@ -204,23 +259,38 @@ class TestFormValues:
 
 class TestDescribeWatchDir:
     def test_nvidia(self) -> None:
+        """Checks: the recording folder when NVIDIA App's can be read.
+        Expected: that folder, from NVIDIA App's gallery location.
+        """
         path, source = describe_watch_dir(Config(), lambda: Path("C:/v"))
         assert (path, source) == (str(Path("C:/v")), "NVIDIA App gallery location")
 
     def test_config_when_nvidia_cannot_be_read(self) -> None:
+        """Checks: the recording folder when only config.toml has one.
+        Expected: config.toml's folder.
+        """
         config = Config(watch_dir=Path("D:/rec"))
         assert describe_watch_dir(config, lambda: None) == (str(Path("D:/rec")), "config.toml")
 
     def test_unknown(self) -> None:
+        """Checks: no folder anywhere.
+        Expected: empty text for both.
+        """
         assert describe_watch_dir(Config(), lambda: None) == ("", "")
 
     def test_home_is_shown_as_variable(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: NVIDIA App's folder inside the home folder.
+        Expected: shown with %USERPROFILE%.
+        """
         monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
         gallery = Path(r"C:\Users\someone\Videos")
         path, source = describe_watch_dir(Config(), lambda: gallery)
         assert (path, source) == (r"%USERPROFILE%\Videos", "NVIDIA App gallery location")
 
     def test_other_folders_are_shown_as_they_are(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: a folder on another drive.
+        Expected: shown as it is.
+        """
         monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
         path, _ = describe_watch_dir(Config(), lambda: Path(r"D:\Recordings"))
         assert path == str(Path(r"D:\Recordings"))
@@ -236,6 +306,10 @@ class TestGuiPrompter:
         return prompter, asked, dismissed, now
 
     def test_answer_from_dialog(self) -> None:
+        """Checks: confirm() answered yes from the dialog by another thread.
+        Expected: YES; the dialog had the message and was not dismissed; the prompter is
+            interactive.
+        """
         prompter, asked, dismissed, _ = self.make()
 
         def answer_later() -> None:
@@ -251,6 +325,9 @@ class TestGuiPrompter:
         assert prompter.interactive
 
     def test_timeout_dismisses_dialog(self) -> None:
+        """Checks: confirm() when the time runs out.
+        Expected: TIMEOUT, and the dialog is dismissed.
+        """
         prompter, asked, dismissed, now = self.make()
 
         def later() -> bool:
@@ -261,6 +338,9 @@ class TestGuiPrompter:
         assert dismissed == asked
 
     def test_stop_request_aborts(self) -> None:
+        """Checks: confirm() when a stop is requested.
+        Expected: ABORTED, and the dialog is dismissed.
+        """
         prompter, asked, dismissed, _ = self.make()
         assert prompter.confirm("msg", 60, lambda: True) is Answer.ABORTED
         assert dismissed == asked
@@ -285,6 +365,9 @@ class TestRunSession:
         return session, finished
 
     def test_dry_run_completes(self, tmp_path: Path) -> None:
+        """Checks: a one second dry run.
+        Expected: it completes without an error and the session is no longer running.
+        """
         session, finished = self.make(tmp_path, watch_dir=tmp_path / "missing")
         session.start(FormValues(duration="1s", dry_run=True))
         session.wait(15)
@@ -294,6 +377,11 @@ class TestRunSession:
     def test_blocked_hotkey_is_reported_as_an_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a run whose start key is refused because of an administrator window.
+        Expected: failed, with a one-line error that the recording could not start and names the
+            program.
+        """
+
         def blocked(self: object, hotkey: Hotkey) -> None:
             raise HotkeyBlockedError(hotkey, program="Taskmgr.exe")
 
@@ -308,6 +396,9 @@ class TestRunSession:
         assert "Taskmgr.exe" in error and "\n" not in error
 
     def test_stop_button_cancels_waiting(self, tmp_path: Path) -> None:
+        """Checks: the stop button while the run waits.
+        Expected: stopped, without an error.
+        """
         session, finished = self.make(tmp_path)
         session.start(FormValues(duration="1h", dry_run=True))
         session.stop()
@@ -315,6 +406,10 @@ class TestRunSession:
         assert finished == [(Outcome.STOPPED, None)]
 
     def test_reported_case_82m_with_margin_2(self, tmp_path: Path) -> None:
+        """Checks: a duration of 82m with a margin of "2", stopped while waiting.
+        Expected: stopped, without an error.
+        Notes: reported from the GUI: it failed with "invalid duration '2'".
+        """
         # Reported from the GUI: "82m" with margin "2" failed with "invalid duration '2'".
         session, finished = self.make(tmp_path)
         session.start(FormValues(duration="82m", margin="2", dry_run=True))
@@ -324,12 +419,20 @@ class TestRunSession:
 
     @pytest.mark.lang("en")  # the message is checked in English
     def test_bad_margin_names_the_field(self, tmp_path: Path) -> None:
+        """Checks: a margin of "2 sec".
+        Expected: FormError "invalid margin".
+        Notes: checked in English.
+        """
         session, _ = self.make(tmp_path)
         with pytest.raises(FormError, match="invalid margin"):
             session.start(FormValues(duration="82m", margin="2 sec", dry_run=True))
 
     @pytest.mark.lang("en")  # the message is checked in English
     def test_invalid_input_is_a_form_error(self, tmp_path: Path) -> None:
+        """Checks: a duration that cannot be read, and an unknown key in the hotkey.
+        Expected: FormError for both, and no run is started.
+        Notes: checked in English.
+        """
         session, _ = self.make(tmp_path)
         with pytest.raises(FormError, match="duration"):
             session.start(FormValues(duration="soon", dry_run=True))
@@ -338,12 +441,19 @@ class TestRunSession:
         assert not session.running
 
     def test_refuses_when_another_run_is_active(self, tmp_path: Path) -> None:
+        """Checks: starting while another live run owns the state file.
+        Expected: FormError saying another recslot is running.
+        """
         session, _ = self.make(tmp_path)
         StateStore(tmp_path / "state").write(_state(pid=_alive_pid()))
         with pytest.raises(FormError, match="別の recslot"):
             session.start(FormValues(duration="1m", dry_run=True))
 
     def test_progress_counts_down_to_start_then_stop(self, tmp_path: Path) -> None:
+        """Checks: progress() with no state, while waiting, and while recording.
+        Expected: no status; then waiting with the seconds until the start; then recording with the
+            seconds until the stop and the real start time.
+        """
         clock = FakeClock()
         session, _ = self.make(tmp_path, clock)
         store = StateStore(tmp_path / "state")
@@ -386,6 +496,10 @@ def _state(pid: int) -> RunState:
 
 
 def test_cli_does_not_import_the_gui_package() -> None:
+    """Checks: importing recslot.cli in a new process.
+    Expected: neither flet nor recslot.gui is loaded.
+    Notes: the CLI must work without the GUI's packages.
+    """
     code = "import sys, recslot.cli; print('flet' in sys.modules, 'recslot.gui' in sys.modules)"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, cwd=PROJECT_ROOT
@@ -394,6 +508,9 @@ def test_cli_does_not_import_the_gui_package() -> None:
 
 
 def test_gui_command_reports_missing_dependency(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    """Checks: recslot gui when flet cannot be imported.
+    Expected: exit code 1, and the error says to install recslot[gui].
+    """
     import builtins
 
     from recslot import gui
@@ -411,6 +528,10 @@ def test_gui_command_reports_missing_dependency(monkeypatch: pytest.MonkeyPatch,
 
 
 def test_confirm_dialog_does_not_repeat_the_console_prompt() -> None:
+    """Checks: the dialog text for a question that ends with the console's [y/N].
+    Expected: no [y/N], and the time after which it cancels.
+    Notes: issue 8.
+    """
     # Issue #8: the dialog showed "Continue? [y/N]" under its own question.
     request = ConfirmRequest("Continue? [y/N] ", 60.0, queue.Queue())
     body = confirm_body(request)
@@ -422,6 +543,10 @@ class TestRecordingFile:
     NAME = "Desktop 2026.12.19 - 21.00.00.01.mp4"
 
     def test_finds_the_new_recording_only(self, tmp_path: Path) -> None:
+        """Checks: a folder with a video of another name and a crop output, then a new recording,
+            then a start time after it.
+        Expected: nothing at first; then the recording; nothing for a file older than the start.
+        """
         folder = tmp_path / "Desktop"
         folder.mkdir()
         (folder / "holiday.mp4").write_bytes(b"x")  # not a name NVIDIA App gives
@@ -434,11 +559,18 @@ class TestRecordingFile:
         assert find_recording_file(tmp_path, now + timedelta(minutes=1)) is None
 
     def test_a_missing_folder_is_no_error(self, tmp_path: Path) -> None:
+        """Checks: find_recording_file on a missing folder.
+        Expected: None.
+        """
         assert find_recording_file(tmp_path / "missing", datetime.now()) is None
 
     def test_the_session_finds_it_while_recording(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a session whose start key makes the recording file.
+        Expected: the session finds the file while recording.
+        Notes: runs with real time.
+        """
         video = tmp_path / self.NAME
         # No key is sent in this test: the "recorder" makes the file.
         monkeypatch.setattr(
@@ -458,6 +590,10 @@ class TestRecordingFile:
     def test_a_recording_that_stopped_by_itself_is_reported(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a recording that no program holds right after it starts.
+        Expected: ended early, with an error that it stopped part way; only the start key was sent.
+        Notes: runs with real time.
+        """
         sent: list[str] = []
 
         def send(self: object, hotkey: Hotkey) -> None:
@@ -478,6 +614,11 @@ class TestRecordingFile:
     def test_it_is_followed_to_where_output_moves_it(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a recording moved to the output folder, then a new dry run.
+        Expected: the file and its outcome point to the moved file; the next run lists it as an
+            earlier recording and starts with none.
+        Notes: runs with real time.
+        """
         watch, output = tmp_path / "watch", tmp_path / "out"
         watch.mkdir()
         video = watch / self.NAME
@@ -508,12 +649,18 @@ class TestRecordingFile:
 
 class TestReport:
     def test_an_idle_session(self, tmp_path: Path) -> None:
+        """Checks: the report of a session with no reservation.
+        Expected: the idle title and the last result.
+        """
         session, _ = TestRunSession().make(tmp_path)
         report = session.report("ended")
         assert report.title == t("report.idle")
         assert (t("report.last"), "ended") in report.fields
 
     def test_a_waiting_reservation_goes_on(self, tmp_path: Path) -> None:
+        """Checks: the report while a reservation waits.
+        Expected: a waiting or recording title, and the reservation keeps going.
+        """
         session, finished = TestRunSession().make(tmp_path)
         session.start(FormValues(duration="1h", margin="0", dry_run=True))
         deadline = time.monotonic() + 10

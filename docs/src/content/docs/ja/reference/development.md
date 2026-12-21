@@ -48,6 +48,26 @@ uv run prek install
 - インストーラーの作成には [Inno Setup](https://jrsoftware.org/isinfo.php) 6 が必要です。`--app-only` を付けると、その手前で止まります。
 - `uv.lock` の Flet を更新したら、`build.py` の `FLET_VERSION` と `FLET_SHA256` も更新してください。
 
+## テスト
+
+テストファイルの先頭には、何をテストするかを書いた docstring を置きます。
+各テストには、次の形の docstring を書きます。
+
+```python
+def test_stop_request_while_waiting(self, harness: Harness) -> None:
+    """Checks: a stop request 20 seconds before the start.
+    Expected: cancelled, with no key sent.
+    Notes: anything else worth knowing (optional).
+    """
+```
+
+- **Checks**：テストが用意する場面、入力、状態
+- **Expected**：テストが確かめる期待値
+- **Notes**：任意。Issue の番号、理由、テストの限界など
+
+docstring は英語で書きます。
+コミット時の hook と CI で `scripts/check_test_docstrings.py` が動き、docstring のないファイルとテストを止めます。
+
 ## 秘密の情報と個人の情報の検査
 
 コミットのたびに `scripts/check_secrets.py` が、ファイルとコミットメッセージを調べます。

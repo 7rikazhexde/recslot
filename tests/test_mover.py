@@ -1,3 +1,7 @@
+"""Moving new recordings from the recording folder to the output folder after the stop. Time is a
+fake clock, so waits take no time.
+"""
+
 from datetime import timedelta
 from pathlib import Path
 
@@ -12,6 +16,10 @@ def make_dirs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_moves_only_new_finished_recordings(tmp_path: Path) -> None:
+    """Checks: a folder with an old video, a new recording and a text file.
+    Expected: only the new recording is moved, with its content; the old video stays and nothing is
+        pending.
+    """
     watch, out = make_dirs(tmp_path)
     old = watch / "Desktop" / "old.mp4"
     old.write_bytes(b"x" * 10)
@@ -30,6 +38,9 @@ def test_moves_only_new_finished_recordings(tmp_path: Path) -> None:
 
 
 def test_waits_until_the_file_stops_growing(tmp_path: Path) -> None:
+    """Checks: a recording that keeps growing for 5 more seconds.
+    Expected: it is moved whole (6 bytes) after its growth stops and a 2 second settle time.
+    """
     watch, out = make_dirs(tmp_path)
     video = watch / "Desktop" / "rec.mp4"
     video.write_bytes(b"x")
@@ -47,6 +58,9 @@ def test_waits_until_the_file_stops_growing(tmp_path: Path) -> None:
 
 
 def test_file_still_growing_at_timeout_is_reported(tmp_path: Path) -> None:
+    """Checks: a recording that grows at every check, with a 10 second timeout.
+    Expected: nothing is moved; the file is reported as pending and stays where it is.
+    """
     watch, out = make_dirs(tmp_path)
     video = watch / "Desktop" / "rec.mp4"
     video.write_bytes(b"x")
@@ -66,6 +80,9 @@ def test_file_still_growing_at_timeout_is_reported(tmp_path: Path) -> None:
 
 
 def test_locked_file_is_moved_after_release(tmp_path: Path) -> None:
+    """Checks: a recording held open (no delete sharing) for 5 seconds.
+    Expected: it is moved once it is closed.
+    """
     watch, out = make_dirs(tmp_path)
     video = watch / "Desktop" / "rec.mp4"
     video.write_bytes(b"x" * 10)
@@ -80,12 +97,18 @@ def test_locked_file_is_moved_after_release(tmp_path: Path) -> None:
 
 
 def test_nothing_new(tmp_path: Path) -> None:
+    """Checks: a folder with no new video.
+    Expected: nothing is moved and nothing is pending.
+    """
     watch, out = make_dirs(tmp_path)
     result = move_new_recordings(watch, set(), out, FakeClock(), timeout=timedelta(seconds=3))
     assert result.moved == [] and result.pending == []
 
 
 def test_unique_destination(tmp_path: Path) -> None:
+    """Checks: unique_destination when a.mp4 and a (1).mp4 exist, and for a free name.
+    Expected: a (2).mp4, and the free name as it is.
+    """
     (tmp_path / "a.mp4").write_bytes(b"")
     (tmp_path / "a (1).mp4").write_bytes(b"")
     assert unique_destination(tmp_path, "a.mp4") == tmp_path / "a (2).mp4"
@@ -93,6 +116,9 @@ def test_unique_destination(tmp_path: Path) -> None:
 
 
 def test_existing_name_in_output_is_not_overwritten(tmp_path: Path) -> None:
+    """Checks: a recording whose name is already in the output folder.
+    Expected: it is moved as "rec (1).mp4" and the old file is kept.
+    """
     watch, out = make_dirs(tmp_path)
     out.mkdir()
     (out / "rec.mp4").write_bytes(b"keep")
@@ -108,6 +134,10 @@ def _append(path: Path) -> None:
 
 
 def test_output_inside_the_recording_folder_is_moved_once(tmp_path: Path) -> None:
+    """Checks: an output folder inside the recording folder that already holds a video.
+    Expected: the new recording is moved once, with no "(1)" copy, and the old video is not moved.
+    Notes: issue 5: the moved file was found again and moved onto itself.
+    """
     # Issue #5: --output inside watch_dir found the moved file again and "moved" it
     # onto itself, so it was also processed twice.
     watch, _ = make_dirs(tmp_path)
@@ -127,6 +157,9 @@ def test_output_inside_the_recording_folder_is_moved_once(tmp_path: Path) -> Non
 
 
 def test_output_same_as_the_recording_folder_is_moved_once(tmp_path: Path) -> None:
+    """Checks: the output folder equal to the recording folder.
+    Expected: the recording is moved once, into that folder.
+    """
     watch, _ = make_dirs(tmp_path)
     before = list_videos(watch)
     new = watch / "Desktop" / "rec.mp4"
@@ -138,6 +171,11 @@ def test_output_same_as_the_recording_folder_is_moved_once(tmp_path: Path) -> No
 
 
 def test_output_is_the_folder_the_recorder_saves_in(tmp_path: Path) -> None:
+    """Checks: the output folder is the subfolder where the recorder saves (Videos/Desktop).
+    Expected: the recording is found and left in place; the folder keeps both videos and nothing is
+        pending.
+    Notes: issue 28: the folder was left out of the search, so nothing was moved or processed.
+    """
     # Issue #28: --output Videos\\Desktop, where NVIDIA App saves, was left out of the
     # search, so the new recording was "not found" and nothing was moved or processed.
     watch, _ = make_dirs(tmp_path)
@@ -156,6 +194,10 @@ def test_output_is_the_folder_the_recorder_saves_in(tmp_path: Path) -> None:
 
 
 def test_a_crop_output_written_meanwhile_is_not_a_recording(tmp_path: Path) -> None:
+    """Checks: a crop output that an earlier run's ffmpeg writes during this recording.
+    Expected: only the recording is moved; the crop output stays.
+    Notes: issue 6.
+    """
     # Issue #6: an output an earlier run's ffmpeg starts writing is not a new recording.
     watch, out = make_dirs(tmp_path)
     before = list_videos(watch)

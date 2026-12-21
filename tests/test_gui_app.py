@@ -1,4 +1,7 @@
-"""The window's behavior, on a fake page (no Flet client is started)."""
+"""The window's behavior on a fake page: no Flet client is started. A fake session stands in for the
+reservation, and a real crop queue runs a fake ffmpeg that ends only when the test says so. The
+bot is faked too, with a made up token and user.
+"""
 
 import asyncio
 import threading
@@ -201,6 +204,11 @@ def app(ffmpeg: Ffmpeg, tmp_path: Path) -> App:
 
 class TestStartAndStopChoice:
     def test_each_choice_shows_its_field(self, app: App) -> None:
+        """Checks: the start and stop choices, at first and after choosing a start time and an end
+            time.
+        Expected: only the duration at first; then the start and end time fields, without the
+            duration.
+        """
         gui = app.app
         assert not gui.start_time.visible
         assert gui.duration.visible
@@ -215,6 +223,10 @@ class TestStartAndStopChoice:
         assert gui.end_time.visible
 
     def test_the_fields_show_how_their_text_is_read(self, app: App) -> None:
+        """Checks: an end time of 24:01, then 0:01, after a start of 23:59:59.
+        Expected: 24:01 is marked as an error with a red border and a tip; 0:01 is marked as the
+            next day.
+        """
         gui = app.app
         gui.start_mode.selected = ["time"]
         gui.stop_mode.selected = ["end"]
@@ -234,6 +246,9 @@ class TestStartAndStopChoice:
         assert gui.end_time.tooltip is None
 
     def test_the_start_time_is_marked_too(self, app: App) -> None:
+        """Checks: start times that cannot be read: 24:01, 24:00900 and 8:0.
+        Expected: each is marked as an error with a red border.
+        """
         gui = app.app
         gui.start_mode.selected = ["time"]
         for text in ("24:01", "24:00900", "8:0"):
@@ -244,6 +259,9 @@ class TestStartAndStopChoice:
             assert gui.start_time.border_color == ft.Colors.ERROR
 
     def test_an_unfinished_time_is_marked_when_the_field_is_left(self, app: App) -> None:
+        """Checks: an end time of 8:0 while typing, then after leaving the field.
+        Expected: not marked while typing; marked as an error once left.
+        """
         gui = app.app
         gui.stop_mode.selected = ["end"]
         field = gui.end_time
@@ -264,6 +282,10 @@ class TestStartAndStopChoice:
     def test_a_marked_field_does_not_start(
         self, app: App, start: str, end: str, duration: str
     ) -> None:
+        """Checks: Start with a marked end time, start time or duration (25h), the cursor still in
+            the field.
+        Expected: nothing starts and the error is shown.
+        """
         gui = app.app
         gui.start_mode.selected = ["time"] if start else ["now"]
         gui.stop_mode.selected = ["end"] if end else ["duration"]
@@ -277,6 +299,9 @@ class TestStartAndStopChoice:
         assert (start or end or duration) in (gui.error.value or "") or duration
 
     def test_the_next_day_is_pointed_out_but_starts(self, app: App) -> None:
+        """Checks: an end time on the next day.
+        Expected: a next day note, with no warning or error, and the run starts.
+        """
         gui = app.app
         gui.start_mode.selected, gui.stop_mode.selected = ["time"], ["end"]
         gui.start_time.value = "23:59:59"
@@ -293,6 +318,9 @@ class TestStartAndStopChoice:
         assert len(app.session.started) == 1
 
     def test_a_short_recording_is_warned_about_but_starts(self, app: App) -> None:
+        """Checks: a duration of 10 seconds, then 5 seconds.
+        Expected: a warning only for 5 seconds, and the run still starts.
+        """
         gui = app.app
         gui.duration.value = "10s"
         gui._drain()
@@ -306,6 +334,9 @@ class TestStartAndStopChoice:
         assert len(app.session.started) == 1
 
     def test_a_field_that_is_not_in_use_does_not_matter(self, app: App) -> None:
+        """Checks: wrong start and end times while "now" and a duration are chosen.
+        Expected: the run starts.
+        """
         gui = app.app
         gui.start_time.value = gui.end_time.value = "24:01"  # "now" and a duration are chosen
         gui.duration.value = "1h"
@@ -315,12 +346,19 @@ class TestStartAndStopChoice:
         assert len(app.session.started) == 1
 
     def test_the_selectors_keep_one_width(self, app: App) -> None:
+        """Checks: the width of the start and stop selectors.
+        Expected: both have SELECTOR_WIDTH.
+        Notes: without a width, the check mark makes them change width with the choice.
+        """
         # Without a width, the check mark makes them wider or narrower with the choice.
         assert app.app.start_mode.width == app.app.stop_mode.width == SELECTOR_WIDTH
 
 
 class TestUpdateLink:
     def test_a_newer_release_shows_a_link_to_its_page(self, app: App) -> None:
+        """Checks: the update check finding 9.8.7.
+        Expected: a link to the release page of v9.8.7, with the version in its tip.
+        """
         link = app.app.update_link
         assert not link.visible
 
@@ -333,11 +371,17 @@ class TestUpdateLink:
         assert "9.8.7" in str(link.tooltip)
 
     def test_nothing_is_shown_without_one(self, app: App) -> None:
+        """Checks: the update check finding nothing newer.
+        Expected: no link.
+        """
         app.app.check_for_update(lambda: None).join(10)
         app.app._drain()
         assert not app.app.update_link.visible
 
     def test_the_link_is_the_leftmost_of_the_buttons(self, app: App) -> None:
+        """Checks: the buttons in the header.
+        Expected: the update link is the first.
+        """
         header: Any = app.page.controls[0]
         buttons = [c for c in header.controls if isinstance(c, (ft.TextButton, ft.IconButton))]
         assert buttons[0] is app.app.update_link
@@ -345,6 +389,9 @@ class TestUpdateLink:
 
 class TestReservation:
     def test_start_passes_the_form_and_switches_the_buttons(self, app: App) -> None:
+        """Checks: Start with a duration and an output folder.
+        Expected: the session gets both; Start is disabled and Stop is enabled.
+        """
         app.app.duration.value = "30m"
         app.app.output_dir.value = "D:\\out"
         app.press(app.app.start_button)
@@ -354,6 +401,9 @@ class TestReservation:
         assert app.app.start_button.disabled and not app.app.stop_button.disabled
 
     def test_a_form_error_is_shown_and_nothing_starts(self, app: App) -> None:
+        """Checks: Start when the session refuses the form.
+        Expected: the error is shown and Start stays enabled.
+        """
         app.session.error = "bad time"
         app.press(app.app.start_button)
 
@@ -367,6 +417,9 @@ class TestReservation:
     def test_the_panel_shows_the_state_and_the_time_left(
         self, app: App, status: Status, label: str
     ) -> None:
+        """Checks: the panel while waiting and while recording, with 3661 seconds left.
+        Expected: the state, 01:01:01, and the start time.
+        """
         app.session.running = True
         app.session.shown = Progress(
             status, 3661, datetime(2026, 12, 19, 21), datetime(2026, 12, 19, 22)
@@ -381,6 +434,9 @@ class TestReservation:
     def test_the_panel_tells_when_the_stop_is_on_the_next_day(
         self, app: App, stop_day: int, next_day: bool
     ) -> None:
+        """Checks: a stop on the same day and on the next day.
+        Expected: the stop time, marked as the next day only when it is.
+        """
         app.session.running = True
         app.session.shown = Progress(
             Status.RECORDING,
@@ -394,6 +450,9 @@ class TestReservation:
         assert app.app.times.value == t("gui.status.times", start="22:10:00", stop=stop)
 
     def test_the_panel_does_not_count_after_the_stop(self, app: App) -> None:
+        """Checks: the panel while stopping early, the planned stop still ahead.
+        Expected: stopping, no countdown, and a note that the file is being saved.
+        """
         # Stopped early: the planned stop time is still ahead.
         app.session.running = True
         app.session.shown = Progress(
@@ -405,17 +464,26 @@ class TestReservation:
         assert app.app.times.value == t("gui.status.saving_file")
 
     def test_the_panel_is_idle_without_a_run(self, app: App) -> None:
+        """Checks: the panel with no run.
+        Expected: idle, with no countdown.
+        """
         app.app._drain()
         assert app.app.status_label.value == t("gui.status.idle")
         assert app.app.countdown.value == "--:--:--"
 
     def test_stop_asks_the_session_once(self, app: App) -> None:
+        """Checks: Stop after Start.
+        Expected: the session is asked to stop once, and Stop is disabled.
+        """
         app.press(app.app.start_button)
         app.press(app.app.stop_button)
         assert app.session.calls == ["stop"]
         assert app.app.stop_button.disabled
 
     def test_the_end_of_a_run_is_logged_and_enables_start(self, app: App) -> None:
+        """Checks: the end of a completed run.
+        Expected: the result is in the log; Start is enabled and Stop disabled.
+        """
         app.press(app.app.start_button)
         app.app.finished.put((Outcome.COMPLETED, None))
         app.app._drain()
@@ -423,12 +491,18 @@ class TestReservation:
         assert not app.app.start_button.disabled and app.app.stop_button.disabled
 
     def test_a_failed_run_shows_its_error(self, app: App) -> None:
+        """Checks: the end of a run with an error.
+        Expected: the error is shown, and logged as a warning.
+        """
         app.app.finished.put((None, "SendInput failed"))
         app.app._drain()
         assert app.app.error.value == "SendInput failed"
         assert app.app.log_entries[-1][0] == "warn"
 
     def test_a_recording_that_stopped_early_shows_why_and_the_result(self, app: App) -> None:
+        """Checks: the end of a recording that stopped by itself.
+        Expected: the reason is shown, and the last result says it ended early.
+        """
         app.app.finished.put((Outcome.ENDED_EARLY, "It stopped early"))
         app.app._drain()
         assert app.app.error.value == "It stopped early"
@@ -439,6 +513,11 @@ class TestRecordingFile:
     def test_it_leads_the_list_and_stays_after_the_recording(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: the recording file in the list while recording, after, after it is deleted, and
+            after Clear.
+        Expected: first in the list with its size; recorded with a file button afterwards; marked as
+            gone with no file button once deleted; removed by Clear, leaving the crop job.
+        """
         gui = app.app
         video = tmp_path / "Desktop 2026.12.19 - 21.00.00.01.mp4"
         video.write_bytes(b"x" * 2048)
@@ -474,6 +553,10 @@ class TestRecordingFile:
     def test_earlier_recordings_stay_until_cleared(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: a second reservation while the first recording is in the list.
+        Expected: the new recording first, the job, then the earlier one; after the run the job
+            leads; Clear removes both recordings.
+        """
         gui = app.app
         first, second = tmp_path / "first.mp4", tmp_path / "second.mp4"
         for video in (first, second):
@@ -511,6 +594,11 @@ class TestRecordingFile:
     def test_it_is_saving_after_the_stop_and_then_says_how_it_ended(
         self, app: App, tmp_path: Path, outcome: Outcome, key: str
     ) -> None:
+        """Checks: the recording row after the stop key, then at the end of a run that completed,
+            was stopped, ended early, or failed.
+        Expected: saving with no file button until the run ends; then recorded, stopped or not
+            stopped, with the file button.
+        """
         gui = app.app
         video = tmp_path / "a.mp4"
         video.write_bytes(b"x" * 2048)
@@ -534,6 +622,9 @@ class TestRecordingFile:
     def test_it_is_recorded_even_if_moved_before_the_run_ends(
         self, app: App, tmp_path: Path
     ) -> None:
+        """Checks: a recording moved by --output before the run ends.
+        Expected: still recording, not marked as gone; recorded afterwards, with no file button.
+        """
         gui = app.app
         video = tmp_path / "Desktop 2026.12.19 - 21.00.00.01.mp4"
         video.write_bytes(b"x" * 2048)
@@ -563,12 +654,18 @@ class TestConfirmation:
 
     @pytest.mark.parametrize(("label", "answer"), [("go", True), ("cancel", False)])
     def test_the_buttons_answer(self, app: App, label: str, answer: bool) -> None:
+        """Checks: the confirm dialog's buttons.
+        Expected: Go answers yes, Cancel answers no, and the dialog closes.
+        """
         _, answers = self.request(app)
         app.dialog_button(t(f"gui.confirm.{label}"))()
         assert answers == [answer]
         assert app.page.dialogs == []
 
     def test_it_closes_when_the_question_ends(self, app: App) -> None:
+        """Checks: a question that ends by itself (time out or stop).
+        Expected: the dialog closes.
+        """
         request, _ = self.request(app)
         app.app.dismiss_queue.put(request)
         app.app._drain()
@@ -577,6 +674,10 @@ class TestConfirmation:
 
 class TestProcessing:
     def test_process_passes_the_checked_boxes(self, app: App) -> None:
+        """Checks: "process videos" with crop and resize checked.
+        Expected: the session gets the target, the first preset and the width; the log says two
+            videos were queued.
+        """
         app.app.video_target.value = "D:\\videos"
         app.app.crop.value = True
         app.app.resize.value = True
@@ -585,6 +686,9 @@ class TestProcessing:
         assert t("gui.log.videos_queued", count=2) in app.shown_log
 
     def test_an_error_is_shown(self, app: App) -> None:
+        """Checks: "process videos" when the session refuses.
+        Expected: the error is shown.
+        """
         app.session.error = "no videos"
         app.press(app.app.process_button)
         assert app.app.error.value == "no videos"
@@ -592,6 +696,9 @@ class TestProcessing:
     def test_cancel_is_enabled_only_while_processing(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: the cancel button before and while processing two videos.
+        Expected: disabled, then enabled; pressing it cancels both, logs it and disables it again.
+        """
         app.app._drain()
         assert app.app.cancel_crops_button.disabled
 
@@ -609,6 +716,9 @@ class TestProcessing:
     def test_a_reservation_can_start_while_processing(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: Start while a video is being processed.
+        Expected: the run starts and the processing goes on.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         assert ffmpeg.started.wait(5)
         app.app._drain()
@@ -620,10 +730,16 @@ class TestProcessing:
 
 class TestClosing:
     def test_an_idle_window_closes_at_once(self, app: App) -> None:
+        """Checks: closing an idle window.
+        Expected: it closes.
+        """
         app.close_window()
         assert app.page.window.destroyed
 
     def test_a_recording_is_stopped_first(self, app: App) -> None:
+        """Checks: closing while a run is going.
+        Expected: the run is stopped and waited for, then the window closes.
+        """
         app.session.running = True
         app.close_window()
         assert app.session.calls == ["stop", "wait"]
@@ -632,6 +748,9 @@ class TestClosing:
     def test_processing_asks_and_can_be_kept(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: closing while processing, then Cancel.
+        Expected: the window stays and the job goes on.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         assert ffmpeg.started.wait(5)
         app.close_window()
@@ -643,6 +762,9 @@ class TestClosing:
     def test_close_now_cancels_the_processing(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: closing while processing, then "close now".
+        Expected: the window closes and the job is cancelled.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         assert ffmpeg.started.wait(5)
         app.close_window()
@@ -651,6 +773,9 @@ class TestClosing:
         assert ffmpeg.queue.pending == 0 and not ffmpeg.release.is_set()
 
     def test_close_when_done_waits(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        """Checks: closing while processing, then "close when done".
+        Expected: the window closes after the job ends.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         assert ffmpeg.started.wait(5)
         app.close_window()
@@ -662,6 +787,9 @@ class TestClosing:
 
 class TestLog:
     def test_the_filter_hides_lines_without_losing_them(self, app: App) -> None:
+        """Checks: the log filter set to warn, then back to info.
+        Expected: the info line is hidden, then shown again.
+        """
         app.app.lines.put("START hotkey sent (alt+f9)")
         app.app.lines.put("WARN stop hotkey not sent")
         app.app._drain()
@@ -675,6 +803,9 @@ class TestLog:
         assert "START hotkey sent" in app.shown_log
 
     def test_copy_takes_what_is_shown(self, app: App) -> None:
+        """Checks: Copy after two lines.
+        Expected: the clipboard gets both lines with CRLF between them.
+        """
         copied: list[str] = []
 
         async def set_clipboard(text: str) -> None:
@@ -689,6 +820,9 @@ class TestLog:
         assert first.endswith("one") and second.endswith("two")
 
     def test_clear_empties_it(self, app: App) -> None:
+        """Checks: Clear.
+        Expected: nothing is shown or kept.
+        """
         app.app._log("one")
         app.app._clear_log()
         assert app.shown_log == "" and app.app.log_entries == []
@@ -696,6 +830,9 @@ class TestLog:
     def test_an_output_is_a_link_to_its_folder(
         self, app: App, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        """Checks: a click on the output in a done line.
+        Expected: Explorer opens with the file selected.
+        """
         commands: list[str] = []
         monkeypatch.setattr("recslot.gui.app.subprocess.Popen", commands.append)
         video = tmp_path / "a_crop.mp4"
@@ -708,6 +845,10 @@ class TestLog:
 
 class TestClosedLog:
     def test_the_log_starts_closed_and_opens(self, app: App) -> None:
+        """Checks: the log button.
+        Expected: the log starts closed; the button opens it with its filters and buttons, and
+            closes it again.
+        """
         gui = app.app
         assert not gui.log_box.visible and not gui.log_filters.visible
         app.press(gui.log_toggle)
@@ -717,12 +858,19 @@ class TestClosedLog:
         assert not gui.log_box.visible
 
     def test_lines_are_kept_while_it_is_closed(self, app: App) -> None:
+        """Checks: a line logged while the log is closed.
+        Expected: it is there when the log opens.
+        """
         app.app.lines.put("START hotkey sent (alt+f9)")
         app.app._drain()
         app.press(app.app.log_toggle)
         assert "START hotkey sent" in app.shown_log
 
     def test_a_warning_is_shown_outside_it(self, app: App) -> None:
+        """Checks: warnings while the log is closed, then after opening it.
+        Expected: the first warning shows above the log without its time, a second one adds a count;
+            opening the log settles them, and later warnings are not shown there.
+        """
         gui = app.app
         gui.lines.put("[2026-12-19 21:00:00] START hotkey sent (alt+f9)")
         gui._drain()
@@ -743,6 +891,9 @@ class TestClosedLog:
     def test_a_message_goes_away_but_does_not_replace_a_warning(
         self, app: App, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a message such as "saved", and a message after a warning.
+        Expected: the message goes away after a while; it does not replace a warning.
+        """
         now = 100.0
         monkeypatch.setattr("recslot.gui.app.time.monotonic", lambda: now)
         gui = app.app
@@ -760,6 +911,9 @@ class TestClosedLog:
         assert gui.notice.visible and gui.notice_text.value == "WARN something"
 
     def test_the_result_of_a_run_is_shown_until_the_next_one(self, app: App) -> None:
+        """Checks: the result of a run, then the next run.
+        Expected: the result is shown under the panel until the next run starts.
+        """
         app.press(app.app.start_button)
         app.session.running = False
         app.app.finished.put((Outcome.COMPLETED, None))
@@ -771,11 +925,17 @@ class TestClosedLog:
         assert app.app.times.value == ""
 
     def test_an_error_shown_by_the_form_is_not_repeated(self, app: App) -> None:
+        """Checks: a run that ends with an error.
+        Expected: the error is shown by the form, not again above the log.
+        """
         app.app.finished.put((None, "SendInput failed"))
         app.app._drain()
         assert app.app.error.visible and not app.app.notice.visible
 
     def test_recording_and_processing_can_be_separated(self, app: App) -> None:
+        """Checks: the log source filter set to recording, processing and all.
+        Expected: the recording or processing lines, each with the warnings; or every line.
+        """
         gui = app.app
         gui._clear_log()
         for line in ("START hotkey sent", "VIDEO done: a", "CROP done: b", "WARN crop failed"):
@@ -798,11 +958,18 @@ class TestProcessingList:
         return [f"{row.head.value}{row.ending.value}" for row in view._rows.values()]
 
     def test_it_says_that_nothing_is_processed(self, app: App) -> None:
+        """Checks: the processing list with no jobs.
+        Expected: an empty note, with no list or Clear button.
+        """
         app.app._drain()
         view = app.app.queue_view
         assert view.empty.visible and not view.list.visible and not view.clear_button.visible
 
     def test_it_follows_the_queue(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        """Checks: three jobs while the first runs, then after all are done, then Clear.
+        Expected: a title with the running and waiting counts, the jobs in order, a moving bar for
+            the one with no known length; then the latest first with file buttons; Clear empties it.
+        """
         view = app.app.queue_view
         for name in ("a.mp4", "b.mp4", "c.mp4"):
             ffmpeg.submit(tmp_path, name)
@@ -827,6 +994,10 @@ class TestProcessingList:
         assert view.empty.visible and self.names(app) == []
 
     def test_one_video_can_be_cancelled(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        """Checks: cancelling a waiting job, then the running one.
+        Expected: the waiting job is cancelled and logged, the counts change and it moves to the
+            end; the next job takes over and finishes with its file button.
+        """
         view = app.app.queue_view
         for name in ("a.mp4", "b.mp4", "c.mp4"):
             ffmpeg.submit(tmp_path, name)
@@ -853,6 +1024,9 @@ class TestProcessingList:
         assert last.file_button.visible and not last.cancel_button.visible
 
     def test_a_failed_video_shows_why(self, app: App, ffmpeg: Ffmpeg, tmp_path: Path) -> None:
+        """Checks: a job whose ffmpeg fails.
+        Expected: failed, with the error, and no file button.
+        """
         ffmpeg.code = 1
         ffmpeg.release.set()
         ffmpeg.submit(tmp_path, "a.mp4")
@@ -864,11 +1038,17 @@ class TestProcessingList:
         assert not row.file_button.visible
 
     def test_the_percentage_and_the_time_left(self, tmp_path: Path) -> None:
+        """Checks: the state text of a running job at 52 percent with 190 seconds left.
+        Expected: 52 percent and 3:10 left.
+        """
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))
         status = JobStatus(1, job, JobState.RUNNING, 52, 190.0)
         assert state_text(status) == t("gui.queue.progress", percent=52, left="3:10")
 
     def test_a_finished_video_shows_the_size_of_its_output(self, app: App, tmp_path: Path) -> None:
+        """Checks: a finished job whose output is 2 KB.
+        Expected: done with 2.0 KB, and a file button that names the file.
+        """
         output = tmp_path / "b.mp4"
         output.write_bytes(b"x" * 2048)
         job = CropJob(tmp_path / "a.mp4", output, CropRect(2, 2, 0, 0))
@@ -878,6 +1058,10 @@ class TestProcessingList:
         assert view._rows[1].file_button.tooltip == t("gui.queue.show_file", name="b.mp4")
 
     def test_a_finished_video_that_is_gone_says_so(self, app: App, tmp_path: Path) -> None:
+        """Checks: a finished job whose output is deleted, then put back.
+        Expected: no file button while running; then it is shown; marked as gone once deleted, and
+            shown again once back.
+        """
         output = tmp_path / "b.mp4"
         output.write_bytes(b"x" * 2048)
         job = CropJob(tmp_path / "a.mp4", output, CropRect(2, 2, 0, 0))
@@ -900,6 +1084,9 @@ class TestProcessingList:
 
     @pytest.mark.parametrize("state", [JobState.WAITING, JobState.RUNNING, JobState.DONE])
     def test_a_click_on_the_name_copies_it(self, app: App, tmp_path: Path, state: JobState) -> None:
+        """Checks: a click on the name of a waiting, running and finished job.
+        Expected: the output name is copied, with a message that says so.
+        """
         copied: list[str] = []
 
         async def set_clipboard(text: str) -> None:
@@ -915,6 +1102,10 @@ class TestProcessingList:
         assert message.content.value == t("gui.queue.copied", name="a_crop.mp4")
 
     def test_the_names_are_those_of_the_saved_files(self, app: App, tmp_path: Path) -> None:
+        """Checks: two jobs of one recording, and the recording.
+        Expected: the names of the files as saved; only the part before the ending is shortened in a
+            narrow window.
+        """
         source = tmp_path / "rec.mp4"
         jobs = [
             JobStatus(n, CropJob(source, tmp_path / name, CropRect(2, 2, 0, 0)), JobState.DONE)
@@ -933,6 +1124,9 @@ class TestProcessingList:
     def test_two_jobs_never_write_the_same_file(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: a second and a third job with the same output while the first runs.
+        Expected: _2 and _3 are added; once the job ends without a file, the name is free again.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         job = CropJob(tmp_path / "a.mp4", tmp_path / "out_a.mp4", CropRect(2, 2, 0, 0))
         second = ffmpeg.queue.with_free_output(job)
@@ -945,6 +1139,9 @@ class TestProcessingList:
         assert ffmpeg.queue.with_free_output(job) == job  # ended without leaving a file
 
     def test_the_box_is_as_tall_as_its_rows(self, tmp_path: Path) -> None:
+        """Checks: the list's height for one, two and twenty rows.
+        Expected: it grows with the rows up to MAX_HEIGHT.
+        """
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(2, 2, 0, 0))
         waiting = [JobStatus(n, job, JobState.WAITING) for n in range(20)]
         assert box_height(waiting[:1], MAX_HEIGHT) < box_height(waiting[:2], MAX_HEIGHT)
@@ -953,6 +1150,9 @@ class TestProcessingList:
     def test_a_short_window_keeps_the_running_video_visible(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
+        """Checks: a short window with the log open while a job runs.
+        Expected: the list still shows a row with its bar, and the countdown gets smaller.
+        """
         ffmpeg.submit(tmp_path, "a.mp4")
         assert ffmpeg.started.wait(5)
         app.press(app.app.log_toggle)
@@ -964,17 +1164,26 @@ class TestProcessingList:
 
 class TestWindow:
     def test_the_theme_button_switches(self, app: App) -> None:
+        """Checks: the theme button pressed twice.
+        Expected: dark, then light.
+        """
         app.app._toggle_theme(None)  # type: ignore[arg-type]
         assert app.page.theme_mode is ft.ThemeMode.DARK
         app.app._toggle_theme(None)  # type: ignore[arg-type]
         assert app.page.theme_mode is ft.ThemeMode.LIGHT
 
     def test_about_and_settings_open(self, app: App) -> None:
+        """Checks: About and Settings.
+        Expected: each opens a dialog.
+        """
         app.app._open_about(None)  # type: ignore[arg-type]
         app.app._open_settings(None)  # type: ignore[arg-type]
         assert len(app.page.dialogs) == 2
 
     def test_select_area_without_a_video_asks_for_one(self, app: App) -> None:
+        """Checks: "select area" with no video chosen, and the file dialog cancelled.
+        Expected: the file dialog asks for a video, and no other dialog opens.
+        """
         asked: list[str] = []
 
         async def pick_files(dialog_title: str, **kwargs: object) -> list[object]:
@@ -1057,6 +1266,9 @@ class TestBot:
     def test_a_token_saved_after_the_shell_started(
         self, app: App, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a bot token saved for the user but not in this process's environment.
+        Expected: the bot starts with that token.
+        """
         # Saved for the user, but not in this process's environment.
         app.app.environment.write(ENV_BOT_TOKEN, BOT_TOKEN)
         monkeypatch.delenv(ENV_BOT_TOKEN, raising=False)
@@ -1067,6 +1279,9 @@ class TestBot:
     def test_a_webhook_saved_after_the_shell_started(
         self, app: App, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: a webhook URL saved for the user but not in this process's environment.
+        Expected: the notifications use it.
+        """
         url = "https://discord.com/api/webhooks/1/x"
         app.app.environment.write(ENV_WEBHOOK_URL, url)
         monkeypatch.delenv(ENV_WEBHOOK_URL, raising=False)
@@ -1074,6 +1289,9 @@ class TestBot:
         assert problem is None and settings is not None and settings.webhook_url == url
 
     def test_the_state_has_a_color(self, app: App) -> None:
+        """Checks: the bot state's color off, with only a token, connected and connecting.
+        Expected: none; red; green; none.
+        """
         assert app.app._bot_status_color() is None  # off
         self.save(app, BOT_TOKEN)  # no user ID
         assert app.app._bot_status_color() == ft.Colors.ERROR
@@ -1086,6 +1304,9 @@ class TestBot:
     def test_half_set_up_warns_and_deleting_says_saved(
         self, app: App, token: str, user: str
     ) -> None:
+        """Checks: saving only a token or only a user ID, then deleting the bot.
+        Expected: a warning and a red state; after deleting, no warning, a saved message, and off.
+        """
         self.save(app, token, user)
         app.app._drain()
         assert app.app.notice.visible and app.app.notice_count == 1
@@ -1105,6 +1326,10 @@ class TestBot:
         ],
     )
     def test_a_value_in_the_wrong_field(self, app: App, token: str, user: str, wrong: str) -> None:
+        """Checks: the user ID in the token field, and the token in the ID field.
+        Expected: the dialog stays open, the wrong field is marked and scrolled to, with a note;
+            nothing is saved and no bot starts.
+        """
         before = app.app.config_path.read_bytes() if app.app.config_path.exists() else None
         dialog = self.save(app, token, user)
         assert app.page.dialogs[-1] is dialog  # still open
@@ -1117,10 +1342,17 @@ class TestBot:
         assert after == before
 
     def test_off_by_default(self, app: App) -> None:
+        """Checks: starting with no bot settings.
+        Expected: no bot, and the state says off.
+        """
         app.app.start_bot()
         assert FakeBot.made == [] and app.app._bot_status() == t("gui.settings.bot_off")
 
     def test_saving_starts_it_and_keeps_the_token_secret(self, app: App) -> None:
+        """Checks: saving a token and a user ID.
+        Expected: the bot starts with both; the token is in the environment, not in config.toml;
+            neither is in the log.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         (bot,) = FakeBot.made
         assert bot.settings == BotSettings(BOT_TOKEN, BOT_USER)
@@ -1133,6 +1365,11 @@ class TestBot:
     def test_nothing_saved_is_in_the_window(
         self, app: App, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: the token and ID fields before and after saving, then saving as they are.
+        Expected: empty at first; then stand-ins of X that cannot be shown, cleared while typing and
+            back after; saving keeps both.
+        Notes: nothing saved is ever put in the window.
+        """
         monkeypatch.setattr(ft.TextField, "update", lambda self: None)
         labels = [t("gui.settings.new_token"), t("gui.settings.bot_user_id")]
         app.app._open_settings(None)  # type: ignore[arg-type]
@@ -1154,12 +1391,18 @@ class TestBot:
         assert app.app.config.bot.user_id == BOT_USER and len(FakeBot.made) == 1
 
     def test_deleting_removes_the_user_id_too(self, app: App) -> None:
+        """Checks: deleting the bot.
+        Expected: the token and the user ID are both removed.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         self.save(app, remove=True)
         assert app.app.environment.read(ENV_BOT_TOKEN) is None
         assert BOT_USER not in app.app.config_path.read_text(encoding="utf-8")
 
     def test_a_new_token_pasted_beside_the_stand_in(self, app: App) -> None:
+        """Checks: a new token pasted after the stand-in.
+        Expected: only the new token is saved.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         app.app._open_settings(None)  # type: ignore[arg-type]
         shown = labelled(app.page.dialogs[-1], t("gui.settings.new_token"))
@@ -1168,17 +1411,27 @@ class TestBot:
         assert app.app.environment.read(ENV_BOT_TOKEN) == "EEEE.ffff.gggg"
 
     def test_other_settings_leave_it_connected(self, app: App) -> None:
+        """Checks: saving again without changing the bot.
+        Expected: the bot is not started again.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         self.save(app, user=BOT_USER)
         assert len(FakeBot.made) == 1
 
     def test_saving_again_retries_a_refused_one(self, app: App) -> None:
+        """Checks: saving after the bot was refused.
+        Expected: it starts again.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         FakeBot.made[0].state = BotState.FAILED
         self.save(app, user=BOT_USER)
         assert len(FakeBot.made) == 2
 
     def test_saving_again_retries_one_still_trying(self, app: App) -> None:
+        """Checks: saving while the bot still tries to connect.
+        Expected: the old one ends and a new one starts at once.
+        Notes: as after the network was back: Save tries without the wait.
+        """
         # As after the network was back: Save tries at once, without the wait.
         self.save(app, BOT_TOKEN, BOT_USER)
         FakeBot.made[0].state = BotState.CONNECTING
@@ -1186,6 +1439,9 @@ class TestBot:
         assert len(FakeBot.made) == 2 and FakeBot.made[0].state is BotState.OFF
 
     def test_removing_the_token_ends_it(self, app: App) -> None:
+        """Checks: deleting the bot while it runs.
+        Expected: it ends, and the token is removed.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         self.save(app, user=BOT_USER, remove=True)
         assert FakeBot.made[0].state is BotState.OFF and app.app.bot is None
@@ -1193,6 +1449,9 @@ class TestBot:
 
     @pytest.mark.parametrize(("token", "user"), [("client-secret", BOT_USER), (BOT_TOKEN, "me")])
     def test_a_wrong_value_saves_nothing(self, app: App, token: str, user: str) -> None:
+        """Checks: a client secret as the token, and "me" as the user ID.
+        Expected: the dialog stays open with the reason; nothing is saved and no bot starts.
+        """
         before = len(app.page.dialogs)
         self.save(app, token, user)
         assert len(app.page.dialogs) == before + 1  # still open, with the reason
@@ -1200,18 +1459,29 @@ class TestBot:
         assert not app.app.config_path.exists()
 
     def test_a_token_without_a_user_is_reported_once(self, app: App) -> None:
+        """Checks: saving a token without a user ID twice.
+        Expected: no bot, and the problem is logged once.
+        """
         self.save(app, BOT_TOKEN)
         self.save(app)
         assert FakeBot.made == []
         assert app.shown_log.count(t("error.bot.no_user_id")) == 1
 
     def test_its_events_reach_the_log(self, app: App) -> None:
+        """Checks: an event from the bot.
+        Expected: it is logged as a warning.
+        """
         self.save(app, BOT_TOKEN, BOT_USER)
         FakeBot.made[0].on_event("cannot connect", "warn")  # type: ignore[operator]
         app.app._drain()
         assert app.app.log_entries[-1][0] == "warn" and "cannot connect" in app.shown_log
 
     def test_its_warning_closes_once_connected(self, app: App) -> None:
+        """Checks: the bot's warning, then a user ID, then a lost connection and its return, then a
+            warning while connected.
+        Expected: the warning closes once connected; the lost connection warns and closes when back;
+            a warning while connected stays.
+        """
         self.save(app, BOT_TOKEN)  # without a user ID
         app.app._drain()
         assert app.app.notice.visible and t("error.bot.no_user_id") in app.app.notice_text.value
@@ -1233,6 +1503,9 @@ class TestBot:
         assert app.app.notice.visible
 
     def test_another_warning_is_not_closed_with_it(self, app: App) -> None:
+        """Checks: another warning while the bot's warning is shown, then connecting.
+        Expected: the other warning stays.
+        """
         self.save(app, BOT_TOKEN)
         app.app._log("the stop key was not sent", "warn")
         self.save(app, user=BOT_USER)
@@ -1240,6 +1513,10 @@ class TestBot:
         assert app.app.notice.visible and app.app.notice_count == 2
 
     def test_deleting_and_entering_exclude_each_other(self, app: App) -> None:
+        """Checks: the delete boxes of the bot and the webhook, checked and unchecked after typing.
+        Expected: checked: the field is disabled and empty; unchecked: it is enabled with its value
+            back.
+        """
         app.app.environment.write(ENV_WEBHOOK_URL, "https://discord.com/api/webhooks/1/x")
         self.save(app, BOT_TOKEN, BOT_USER)
         app.app._open_settings(None)  # type: ignore[arg-type]
@@ -1260,6 +1537,9 @@ class TestRecordingFolderLink:
     def test_the_folder_is_a_link_that_opens_it(
         self, app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: NVIDIA App's recording folder in the window.
+        Expected: a link with a tip on how to change it; a click opens the folder.
+        """
         gui = app.app
         opened: list[str] = []
         monkeypatch.setattr(gui, "_open_folder", opened.append)
@@ -1274,6 +1554,9 @@ class TestRecordingFolderLink:
     def test_an_unknown_folder_is_plain_text(
         self, app: App, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Checks: no recording folder found.
+        Expected: plain text that says it is unknown.
+        """
         gui = app.app
         monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: None)
         gui._refresh_watch_dir()
@@ -1287,6 +1570,9 @@ class TestSettingsFile:
         return app.app._settings_file_line()
 
     def test_a_link_that_shows_the_file(self, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: the settings file line when config.toml exists.
+        Expected: a label and a link; a click shows the file.
+        """
         app.app.config_path.write_text("lead = 5\n", encoding="utf-8")
         shown: list[str] = []
         monkeypatch.setattr(app.app, "_reveal", shown.append)
@@ -1296,5 +1582,8 @@ class TestSettingsFile:
         assert shown == [link.text]
 
     def test_says_when_there_is_no_file_yet(self, app: App) -> None:
+        """Checks: the settings file line with no config.toml.
+        Expected: a note that there is no file yet.
+        """
         app.app.config_path.unlink(missing_ok=True)
         assert self.line(app).spans[-1].text == t("gui.settings.file_not_yet")

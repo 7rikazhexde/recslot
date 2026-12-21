@@ -1,3 +1,7 @@
+"""The command line: parsing, the run, stop and status commands with fakes, the y/N prompt, and
+end-to-end runs of recslot in subprocesses (marked e2e). Output is checked in English.
+"""
+
 import io
 import os
 import subprocess
@@ -41,20 +45,33 @@ def make_state(status: Status = Status.WAITING, pid: int = 4242) -> RunState:
 
 class TestParser:
     def test_start_and_now_are_exclusive(self) -> None:
+        """Checks: run with both --start and --now.
+        Expected: argparse exits with an error.
+        """
         with pytest.raises(SystemExit):
             parse("run", "--start", "21:00", "--now", "--duration", "1m")
 
     def test_end_and_duration_are_exclusive(self) -> None:
+        """Checks: run with both --end and --duration.
+        Expected: argparse exits with an error.
+        """
         with pytest.raises(SystemExit):
             parse("run", "--now", "--end", "21:00", "--duration", "1m")
 
     def test_start_is_required(self) -> None:
+        """Checks: run with neither --start nor --now.
+        Expected: argparse exits with an error.
+        """
         with pytest.raises(SystemExit):
             parse("run", "--duration", "1m")
 
 
 class TestRunCommand:
     def test_dry_run_now(self, tmp_path: Path) -> None:
+        """Checks: run --now --duration 10s --dry-run with a fake clock.
+        Expected: exit code 0; the log says the start and stop keys were not sent, the stop at 10
+            seconds.
+        """
         out = io.StringIO()
         clock = FakeClock()
         args = parse("run", "--now", "--duration", "10s", "--dry-run")
@@ -66,6 +83,11 @@ class TestRunCommand:
         assert "[2026-12-11 20:59:10] STOP hotkey not sent (dry-run: alt+f9)" in log
 
     def test_margin_from_cli_and_config(self, tmp_path: Path) -> None:
+        """Checks: the margin from --margin (with a unit and as a plain number), from config.toml,
+            and none.
+        Expected: the stop is moved by the command line margin first, then the file's; a plain
+            number is seconds.
+        """
         for argv, config, expected in [
             (("--margin", "3s"), Config(margin=timedelta(seconds=9)), "20:59:13"),
             (("--margin", "2"), Config(), "20:59:12"),  # plain number = seconds
@@ -78,11 +100,17 @@ class TestRunCommand:
             assert f"[2026-12-11 {expected}] STOP" in out.getvalue()
 
     def test_output_requires_a_recording_folder(self, tmp_path: Path) -> None:
+        """Checks: --output with no recording folder known.
+        Expected: UsageError naming watch_dir.
+        """
         args = parse("run", "--now", "--duration", "1s", "--dry-run", "--output", str(tmp_path))
         with pytest.raises(UsageError, match="watch_dir"):
             cmd_run(args, Config(), clock=FakeClock(), store=StateStore(tmp_path))
 
     def test_watch_dir_source_is_logged(self, tmp_path: Path) -> None:
+        """Checks: a run whose recording folder comes from NVIDIA App.
+        Expected: the log names the source, NVIDIA App's gallery location.
+        """
         out = io.StringIO()
         args = parse("run", "--now", "--duration", "1s", "--dry-run")
         cmd_run(
@@ -102,6 +130,13 @@ class TestRunCommand:
     def test_watch_dir_that_misses_nvidia_app_is_warned(
         self, tmp_path: Path, watch: str, warned: bool
     ) -> None:
+        """Checks: --watch-dir set to a subfolder of NVIDIA App's folder, to that folder, to the
+            Desktop subfolder, and not set.
+        Expected: a warning when the folder does not hold the one NVIDIA App saves to (the
+            subfolder, and Desktop); none for the folder itself or no option.
+        Notes: reported: with --watch-dir Videos/test while NVIDIA App saves in Videos, the GUI
+            showed "saving" forever.
+        """
         # Reported: --watch-dir Videos\\test while NVIDIA App saves in Videos: "saving" forever.
         gallery = tmp_path / "Videos"
         (gallery / "test").mkdir(parents=True)
@@ -119,6 +154,9 @@ class TestRunCommand:
         assert ("does not hold the folder NVIDIA App saves to" in out.getvalue()) is warned
 
     def test_log_file(self, tmp_path: Path) -> None:
+        """Checks: run with --log-file in a folder that does not exist yet.
+        Expected: the file is created and holds the scheduled, start and stop events.
+        """
         log_file = tmp_path / "logs" / "recslot.log"
         args = parse("run", "--now", "--duration", "1s", "--dry-run", "--log-file", str(log_file))
         cmd_run(args, Config(), clock=FakeClock(), store=StateStore(tmp_path), stdout=io.StringIO())
@@ -126,6 +164,9 @@ class TestRunCommand:
         assert "SCHEDULED" in text and "START" in text and "STOP" in text
 
     def test_rejects_second_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: run while a live process (the parent of the test) owns the state file.
+        Expected: exit code 1, and the error shows the other run's status.
+        """
         store = StateStore(tmp_path)
         # The parent process is alive and differs from ours, so it acts as the other run.
         store.write(make_state(pid=os.getppid()))
@@ -138,11 +179,18 @@ class TestRunCommand:
         assert "Status:     waiting" in err
 
     def test_main_reports_errors(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: main with a duration of 0s.
+        Expected: exit code 1 and an error that the duration must be greater than zero.
+        """
         assert main(["run", "--now", "--duration", "0s", "--dry-run"]) == 1
         assert "greater than zero" in capsys.readouterr().err
 
     @pytest.mark.skipif(sys.platform == "win32", reason="checks the non-Windows error")
     def test_non_windows_requires_dry_run(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: run without --dry-run on another system than Windows.
+        Expected: exit code 1 and an error that only Windows is supported.
+        Notes: skipped on Windows.
+        """
         assert main(["run", "--now", "--duration", "1s"]) == 1
         assert "only supported on Windows" in capsys.readouterr().err
 
@@ -157,6 +205,9 @@ class RecordingKeySender:
 
 class TestStopCommand:
     def test_no_active_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: stop with no run.
+        Expected: exit code 1, a message that no run is active, and no key sent.
+        """
         sender = RecordingKeySender()
         code = cmd_stop(
             parse("stop"), Config(), store=StateStore(tmp_path), sender_factory=lambda: sender
@@ -166,6 +217,9 @@ class TestStopCommand:
         assert sender.sent == []
 
     def test_force_sends_stop_hotkey(self, tmp_path: Path) -> None:
+        """Checks: stop --force with no run and a stop hotkey in config.toml.
+        Expected: exit code 0 and that hotkey sent.
+        """
         sender = RecordingKeySender()
         code = cmd_stop(
             parse("stop", "--force"),
@@ -187,6 +241,11 @@ class TestStopCommand:
         key_reached: bool,
         hint: str,
     ) -> None:
+        """Checks: stop --force when Windows refuses the key, before and after it may have reached
+            the recorder.
+        Expected: exit code 1, one try only, the program that blocked it, and a hint: try again, or
+            check whether the recorder stopped.
+        """
         calls: list[str] = []
 
         class Blocked:
@@ -210,6 +269,10 @@ class TestStopCommand:
     def test_requests_stop_and_waits(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str], status: Status, message: str
     ) -> None:
+        """Checks: stop --force while a run is waiting or recording, and the run ends.
+        Expected: exit code 0 and the message for that state; no key is sent by stop itself.
+        Notes: --force sends the key only when no run is active.
+        """
         store = StateStore(tmp_path)
         store.write(make_state(status))
         sender = RecordingKeySender()
@@ -231,6 +294,9 @@ class TestStopCommand:
         assert sender.sent == []  # --force does not send when a run is active
 
     def test_timeout(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: stop when the run does not end within 5 seconds.
+        Expected: exit code 1 and an error saying so.
+        """
         store = StateStore(tmp_path)
         store.write(make_state())
         ticks = iter(range(100))
@@ -249,10 +315,16 @@ class TestStopCommand:
 
 class TestStatusCommand:
     def test_no_active_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: status with no run.
+        Expected: "No recslot run is active."
+        """
         cmd_status(parse("status"), Config(), store=StateStore(tmp_path))
         assert "No recslot run is active." in capsys.readouterr().out
 
     def test_stale_state(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: status with a state file whose process is gone.
+        Expected: no run is active, and the stale file and its PID are mentioned.
+        """
         store = StateStore(tmp_path)
         store.write(make_state())
         cmd_status(parse("status"), Config(), store=store, is_alive=lambda pid: False)
@@ -261,6 +333,9 @@ class TestStatusCommand:
         assert "stale state file from PID 4242" in out
 
     def test_waiting(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: status while waiting.
+        Expected: the status, PID, start and stop times, and the time until the start.
+        """
         store = StateStore(tmp_path)
         store.write(make_state())
         cmd_status(
@@ -276,6 +351,9 @@ class TestStatusCommand:
     def test_recording_with_watch_dir(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """Checks: status while recording, with a growing file in the recording folder.
+        Expected: the status, the time until the stop, and recording likely, with no warning.
+        """
         store = StateStore(tmp_path)
         store.write(
             make_state(Status.RECORDING).with_changes(
@@ -300,6 +378,9 @@ class TestStatusCommand:
     def test_recording_without_a_growing_file(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """Checks: status while waiting and while recording, with no growing file.
+        Expected: "may have stopped" only while recording.
+        """
         store = StateStore(tmp_path)
         for status, expected in ((Status.WAITING, False), (Status.RECORDING, True)):
             store.write(make_state(status))
@@ -319,12 +400,22 @@ class TestPrompt:
                                                   ("n", Answer.NO), ("", Answer.NO),
                                                   ("maybe", Answer.NO)])  # fmt: skip
     def test_interpret(self, text: str, answer: Answer) -> None:
+        """Checks: answers y, YES with a newline, n, empty and other text.
+        Expected: yes only for y and yes, in any letter case.
+        """
         assert interpret(text) is answer
 
     def test_non_tty_is_not_interactive(self) -> None:
+        """Checks: a prompter reading from a StringIO.
+        Expected: not interactive.
+        """
         assert not ConsolePrompter(stdin=io.StringIO()).interactive
 
     def test_null_device_is_not_interactive(self) -> None:
+        """Checks: a prompter reading from the null device.
+        Expected: not interactive.
+        Notes: on Windows, isatty() is true for NUL.
+        """
         # On Windows, isatty() is true for NUL; it must still count as non-interactive.
         with open(os.devnull) as null:
             assert not ConsolePrompter(stdin=null).interactive
@@ -379,6 +470,12 @@ def _wait_for_status(tmp_path: Path, status: str, timeout: float = 15) -> None:
 @pytest.mark.e2e
 class TestEndToEnd:
     def test_stop_while_waiting_cancels(self, tmp_path: Path) -> None:
+        """Checks: a reservation 20 seconds ahead in a subprocess, then status and stop in two more.
+        Expected: status shows waiting; stop says no key was sent; the run ends with exit code 3, a
+            cancel line and no start; afterwards no run is active.
+        Notes: skipped near midnight; e2e. These tests read the state file while the run writes it
+            (issue 31).
+        """
         env = _env(tmp_path)
         start = time.localtime(time.time() + 20)
         if start.tm_mday != time.localtime().tm_mday:
@@ -403,6 +500,11 @@ class TestEndToEnd:
         )
 
     def test_stop_while_recording_sends_stop(self, tmp_path: Path) -> None:
+        """Checks: a dry run started now in a subprocess, then status and stop.
+        Expected: status shows recording; stop says the reservation has ended; the run ends with
+            exit code 0 and logs the start, the stop request and the stop.
+        Notes: e2e.
+        """
         env = _env(tmp_path)
         process = _start_run(env, "--now", "--duration", "1m")
         try:
@@ -421,6 +523,10 @@ class TestEndToEnd:
         assert "STOP hotkey not sent (dry-run: alt+f9)" in output
 
     def test_second_run_is_rejected(self, tmp_path: Path) -> None:
+        """Checks: a second run started while the first is recording.
+        Expected: the second exits with code 1 and says another run is active.
+        Notes: e2e.
+        """
         env = _env(tmp_path)
         process = _start_run(env, "--now", "--duration", "1m")
         try:

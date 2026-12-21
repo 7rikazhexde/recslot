@@ -1,3 +1,8 @@
+"""Cropping and resizing videos with ffmpeg: crop values and presets, alignment for the NVIDIA
+decoder, the GPU and legacy commands, the fallback between them, output names, config.toml, and
+the crop and resize commands. ffmpeg and ffprobe are faked.
+"""
+
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -36,17 +41,28 @@ def value_after(command: list[str], flag: str) -> str:
 
 @pytest.mark.parametrize("text", ["912:509:44:314", "crop=912:509:44:314", " 912:509:44:314 "])
 def test_parse_crop(text: str) -> None:
+    """Checks: crop values as W:H:X:Y, with "crop=" before, and with spaces around.
+    Expected: the same rectangle each time.
+    """
     assert parse_crop(text) == CropRect(912, 509, 44, 314)
 
 
 @pytest.mark.parametrize("text", ["912:509:44", "a:b:c:d", "0:509:44:314", "912:509:-1:0"])
 def test_parse_crop_rejects(text: str) -> None:
+    """Checks: three parts, letters, a zero width and a negative offset.
+    Expected: CropError for each.
+    """
     with pytest.raises(CropError):
         parse_crop(text)
 
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_resolve_crop_prefers_presets() -> None:
+    """Checks: a preset name, a crop value, and an unknown name.
+    Expected: the preset's rectangle, the value's rectangle, and CropError naming the unknown preset
+        and the known ones.
+    Notes: checked in English.
+    """
     presets = {"ip": CropRect(826, 462, 0, 665)}
     assert resolve_crop("ip", presets) == CropRect(826, 462, 0, 665)
     assert resolve_crop("10:10:0:0", presets) == CropRect(10, 10, 0, 0)
@@ -58,12 +74,20 @@ def test_resolve_crop_prefers_presets() -> None:
 
 
 def test_align_moves_left_and_top_to_multiples_of_four() -> None:
+    """Checks: aligning 912:509:44:314 for a 1920x1080 video.
+    Expected: 912:506:44:316: the top moves to a multiple of 4 and the height shrinks.
+    Notes: measured: NVDEC would otherwise crop from y=312 instead of 314.
+    """
     # Measured: NVDEC would otherwise crop from y=312 instead of 314.
     aligned = align_crop_for_nvdec(CropRect(912, 509, 44, 314), FHD)
     assert aligned == CropRect(912, 506, 44, 316)
 
 
 def test_align_stays_inside_the_chosen_rectangle() -> None:
+    """Checks: aligning an odd rectangle in a 2560x1440 video.
+    Expected: the result lies inside the rectangle, with the left and top on multiples of 4 and an
+        even width and height.
+    """
     rect = CropRect(1255, 708, 3, 671)
     aligned = align_crop_for_nvdec(rect, VideoInfo("h264", 2560, 1440))
     assert aligned.x >= rect.x and aligned.y >= rect.y
@@ -75,16 +99,26 @@ def test_align_stays_inside_the_chosen_rectangle() -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_align_rejects_rectangles_outside_the_video() -> None:
+    """Checks: a rectangle that runs past the bottom of a 1920x1080 video.
+    Expected: CropError saying it is outside the 1920x1080 video.
+    Notes: checked in English.
+    """
     with pytest.raises(CropError, match="outside the 1920x1080 video"):
         align_crop_for_nvdec(CropRect(826, 462, 0, 665), FHD)
 
 
 def test_align_rejects_tiny_rectangles() -> None:
+    """Checks: a 2x2 rectangle.
+    Expected: CropError saying it is too small.
+    """
     with pytest.raises(CropError, match="too small"):
         align_crop_for_nvdec(CropRect(2, 2, 1, 1), FHD)
 
 
 def test_resized_size_keeps_aspect_and_even() -> None:
+    """Checks: resizing 912x506 to widths 640 and 641.
+    Expected: 640x356 both times: the aspect kept, both sides even.
+    """
     assert resized_size(912, 506, 640) == (640, 356)
     assert resized_size(912, 506, 641) == (640, 356)
 
@@ -104,6 +138,10 @@ def make_job(**changes: object) -> CropJob:
 
 
 def test_gpu_command_crops_and_resizes_in_the_decoder() -> None:
+    """Checks: the GPU command for an AV1 1920x1080 video, cropped and resized to 640.
+    Expected: the AV1 CUDA decoder with CUDA frames, -crop as top x bottom x left x right of the
+        aligned rectangle and -resize 640x356 before -i, NVENC, and the audio copied.
+    """
     command = gpu_command(make_job(), FHD, "ffmpeg")
     assert value_after(command, "-c:v") == "av1_cuvid"
     assert value_after(command, "-hwaccel_output_format") == "cuda"
@@ -116,17 +154,27 @@ def test_gpu_command_crops_and_resizes_in_the_decoder() -> None:
 
 
 def test_gpu_command_skips_resize_when_size_matches() -> None:
+    """Checks: the GPU command when the crop is already 640 wide, and with no width.
+    Expected: no -resize.
+    """
     command = gpu_command(make_job(rect=CropRect(640, 360, 0, 0)), FHD)
     assert "-resize" not in command
     assert "-resize" not in gpu_command(make_job(resize_width=None), FHD)
 
 
 def test_gpu_command_needs_a_cuvid_decoder() -> None:
+    """Checks: the GPU command for an MPEG-4 video.
+    Expected: CropError saying there is no GPU decoder.
+    """
     with pytest.raises(CropError, match="no GPU decoder"):
         gpu_command(make_job(), VideoInfo("mpeg4", 1920, 1080))
 
 
 def test_legacy_command_matches_video_tools() -> None:
+    """Checks: the legacy command.
+    Expected: a crop and scale filter uploaded to CUDA, and AAC audio at 128k.
+    Notes: the same command the earlier video-tools used.
+    """
     command = legacy_command(make_job())
     assert value_after(command, "-vf") == (
         "crop=912:509:44:314,scale=640:-2,format=nv12,hwupload_cuda"
@@ -135,6 +183,10 @@ def test_legacy_command_matches_video_tools() -> None:
 
 
 def test_resize_only_commands() -> None:
+    """Checks: the GPU and legacy commands with no crop rectangle.
+    Expected: no -crop, the resize to 640x360, a scale filter only, and the job described as "width
+        640".
+    """
     job = make_job(rect=None)
     command = gpu_command(job, FHD)
     assert "-crop" not in command
@@ -170,6 +222,9 @@ def make_cropper(run: FakeRun, info: VideoInfo | None = FHD) -> tuple[Cropper, l
 
 
 def test_cropper_uses_gpu_first(tmp_path: Path) -> None:
+    """Checks: a job that the GPU command finishes.
+    Expected: one command, with -crop, and a "done" line with the time.
+    """
     run = FakeRun(0)
     cropper, lines = make_cropper(run)
     assert cropper.run(make_job(output=tmp_path / "o.mp4"))
@@ -178,6 +233,9 @@ def test_cropper_uses_gpu_first(tmp_path: Path) -> None:
 
 
 def test_cropper_falls_back_to_legacy(tmp_path: Path) -> None:
+    """Checks: a GPU command that fails.
+    Expected: the legacy command runs next, and the log says it falls back.
+    """
     run = FakeRun(1, 0)
     cropper, lines = make_cropper(run)
     assert cropper.run(make_job(output=tmp_path / "o.mp4"))
@@ -186,6 +244,9 @@ def test_cropper_falls_back_to_legacy(tmp_path: Path) -> None:
 
 
 def test_cropper_gpu_only_does_not_fall_back(tmp_path: Path) -> None:
+    """Checks: the "gpu" method when the GPU command fails.
+    Expected: False, after one command.
+    """
     run = FakeRun(1)
     cropper, _ = make_cropper(run)
     assert not cropper.run(make_job(output=tmp_path / "o.mp4"), "gpu")
@@ -193,6 +254,9 @@ def test_cropper_gpu_only_does_not_fall_back(tmp_path: Path) -> None:
 
 
 def test_cropper_without_probe_goes_legacy(tmp_path: Path) -> None:
+    """Checks: a video that ffprobe cannot read.
+    Expected: the legacy command, with a line saying why.
+    """
     run = FakeRun(0)
     cropper, lines = make_cropper(run, info=None)
     assert cropper.run(make_job(output=tmp_path / "o.mp4"))
@@ -202,6 +266,12 @@ def test_cropper_without_probe_goes_legacy(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_cropper_stops_when_the_crop_is_outside_the_video(tmp_path: Path) -> None:
+    """Checks: a preset rectangle on a video that is already cropped (912x506), with the auto and
+        legacy methods; then a resize alone.
+    Expected: OutsideVideoError "already cropped" and no command for the crop; the resize alone
+        runs.
+    Notes: checked in English.
+    """
     # e.g. the preset of the original video applied to an already cropped one
     run = FakeRun()
     cropper, _ = make_cropper(run, VideoInfo("h264", 912, 506))
@@ -216,6 +286,9 @@ def test_cropper_stops_when_the_crop_is_outside_the_video(tmp_path: Path) -> Non
 
 
 def test_cropper_legacy_method(tmp_path: Path) -> None:
+    """Checks: the "legacy" method.
+    Expected: only the legacy command.
+    """
     run = FakeRun(0)
     cropper, _ = make_cropper(run)
     assert cropper.run(make_job(output=tmp_path / "o.mp4"), "legacy")
@@ -224,12 +297,19 @@ def test_cropper_legacy_method(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_cropper_needs_ffmpeg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: a Cropper when ffmpeg is not on PATH.
+    Expected: CropError "ffmpeg not found".
+    Notes: checked in English.
+    """
     monkeypatch.setattr("recslot.crop.shutil.which", lambda name: None)
     with pytest.raises(CropError, match="ffmpeg not found"):
         Cropper().run(make_job(output=tmp_path / "o.mp4"))
 
 
 def test_cropper_rejects_unknown_method(tmp_path: Path) -> None:
+    """Checks: an unknown method name.
+    Expected: CropError listing the methods.
+    """
     cropper, _ = make_cropper(FakeRun())
     with pytest.raises(CropError, match="method must be one of"):
         cropper.run(make_job(output=tmp_path / "o.mp4"), "fast")
@@ -245,6 +325,9 @@ def touch(path: Path) -> Path:
 
 
 def test_plan_file_next_to_itself(tmp_path: Path) -> None:
+    """Checks: the output for one file when a_crop.mp4 already exists.
+    Expected: a_crop_2.mp4 next to it.
+    """
     video = touch(tmp_path / "a.mp4")
     touch(tmp_path / "a_crop.mp4")
     assert plan_outputs(video, None, False) == [(video, tmp_path / "a_crop_2.mp4")]
@@ -252,6 +335,10 @@ def test_plan_file_next_to_itself(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_plan_file_refuses_to_overwrite(tmp_path: Path) -> None:
+    """Checks: an output file that exists, with and without -y.
+    Expected: CropError asking for -y; with -y the file is the output.
+    Notes: checked in English.
+    """
     video = touch(tmp_path / "a.mp4")
     target = touch(tmp_path / "out.mp4")
     with pytest.raises(CropError, match="pass -y"):
@@ -260,6 +347,10 @@ def test_plan_file_refuses_to_overwrite(tmp_path: Path) -> None:
 
 
 def test_plan_folder_goes_to_cropped(tmp_path: Path) -> None:
+    """Checks: a folder with an mp4, a MOV, a text file and a subfolder.
+    Expected: the two videos, written to the cropped subfolder with their extensions kept;
+        subfolders are not read.
+    """
     a = touch(tmp_path / "a.mp4")
     b = touch(tmp_path / "b.MOV")
     touch(tmp_path / "notes.txt")
@@ -272,6 +363,10 @@ def test_plan_folder_goes_to_cropped(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_plan_empty_folder_and_missing_input(tmp_path: Path) -> None:
+    """Checks: an empty folder and a missing file.
+    Expected: CropError for each, saying what was not found.
+    Notes: checked in English.
+    """
     with pytest.raises(CropError, match="no mp4/mov"):
         plan_outputs(tmp_path, None, False)
     with pytest.raises(CropError, match="input not found"):
@@ -282,6 +377,10 @@ def test_plan_empty_folder_and_missing_input(tmp_path: Path) -> None:
 
 
 def test_config_crop_and_resize_sections() -> None:
+    """Checks: [crop] presets and [resize] width, nothing, an old width under [crop], and both
+        widths.
+    Expected: the values; none when missing; the old place is still read, and [resize] wins.
+    """
     config = parse_config({"crop": {"presets": {"ip": "826:462:0:665"}}, "resize": {"width": 640}})
     assert config.resize.width == 640
     assert config.crop.presets == {"ip": CropRect(826, 462, 0, 665)}
@@ -302,6 +401,10 @@ def test_config_crop_and_resize_sections() -> None:
     ],
 )
 def test_config_resize_errors(resize: dict[str, object], message: str) -> None:
+    """Checks: an unknown key, a width of 1, and a width as text under [resize].
+    Expected: ConfigError with the reason.
+    Notes: checked in English.
+    """
     with pytest.raises(ConfigError, match=message):
         parse_config({"resize": resize})
 
@@ -319,11 +422,19 @@ def test_config_resize_errors(resize: dict[str, object], message: str) -> None:
     ],
 )
 def test_config_crop_errors(crop: dict[str, object], message: str) -> None:
+    """Checks: an unknown key, bad widths, a bad crop value, a preset that is not text, and a name
+        with a space under [crop].
+    Expected: ConfigError with the reason.
+    Notes: checked in English.
+    """
     with pytest.raises(ConfigError, match=message):
         parse_config({"crop": crop})
 
 
 def test_settings_writer_keeps_crop_presets(tmp_path: Path) -> None:
+    """Checks: writing and reading a config with crop presets and a resize width.
+    Expected: the same data back.
+    """
     data = {"lead": 5, "crop": {"presets": {"ip": "826:462:0:665"}}, "resize": {"width": 640}}
     path = tmp_path / "config.toml"
     path.write_text(dump_toml(data), encoding="utf-8")
@@ -337,6 +448,9 @@ def test_settings_writer_keeps_crop_presets(tmp_path: Path) -> None:
 def test_cli_crop_with_preset_and_config_width(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop with a preset and -w 640.
+    Expected: exit code 0, a resize to 640x356, the output a_crop_resize.mp4, and the plan printed.
+    """
     video = touch(tmp_path / "a.mp4")
     config = parse_config({"crop": {"presets": {"ip": "912:509:44:314"}}})
     run = FakeRun(0)
@@ -352,6 +466,9 @@ def test_cli_crop_with_preset_and_config_width(
 def test_cli_crop_folder_reports_failures(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop on a folder where the second video fails, with the gpu method.
+    Expected: the error exit code, "1 done, 1 failed", and an error line.
+    """
     touch(tmp_path / "a.mp4")
     touch(tmp_path / "b.mp4")
     run = FakeRun(0, 1)
@@ -369,6 +486,10 @@ def test_cli_crop_folder_reports_failures(
 def test_cli_crop_folder_skips_a_video_the_crop_does_not_fit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop on a folder that holds a video and its cropped copy, which is smaller than the
+        rectangle.
+    Expected: the video is cropped, the copy fails with "goes outside", and the error exit code.
+    """
     touch(tmp_path / "a.mp4")
     touch(tmp_path / "a_crop.mp4")  # already cropped: smaller than the rectangle
     run = FakeRun(0)
@@ -387,6 +508,9 @@ def test_cli_crop_folder_skips_a_video_the_crop_does_not_fit(
 def test_cli_crop_unknown_preset_is_a_user_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop with a preset that config.toml does not have.
+    Expected: the error exit code and "unknown crop preset".
+    """
     video = touch(tmp_path / "a.mp4")
     assert cli.main(
         ["--config", str(touch(tmp_path / "c.toml")), "crop", str(video), "-c", "ip"]
@@ -395,6 +519,9 @@ def test_cli_crop_unknown_preset_is_a_user_error(
 
 
 def test_cli_crop_alone_does_not_resize(tmp_path: Path) -> None:
+    """Checks: crop with a preset when config.toml has a resize width, without -w.
+    Expected: no resize, and the output a_crop.mp4.
+    """
     video = touch(tmp_path / "a.mp4")
     config = parse_config({"crop": {"presets": {"ip": "912:509:44:314"}}, "resize": {"width": 640}})
     run = FakeRun(0)
@@ -425,6 +552,10 @@ class FakeDetector:
 def test_cli_crop_auto_detects_each_video(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop -c auto with -w 640.
+    Expected: the detected rectangle is aligned and used, the output is a_crop_resize.mp4, and the
+        detection is logged and kept.
+    """
     video = touch(tmp_path / "a.mp4")
     run = FakeRun(0)
     cropper, lines = make_cropper(run)
@@ -443,6 +574,9 @@ def test_cli_crop_auto_detects_each_video(
 def test_cli_crop_auto_failure_skips_only_that_video(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Checks: crop -c auto on a folder where nothing is found in the first video.
+    Expected: the second video is still cropped; the error exit code and "no crop rectangle found".
+    """
     touch(tmp_path / "a.mp4")
     touch(tmp_path / "b.mp4")
     run = FakeRun(0)
@@ -457,6 +591,10 @@ def test_cli_crop_auto_failure_skips_only_that_video(
 
 
 def test_auto_plan_for_after_recording(tmp_path: Path) -> None:
+    """Checks: the plan for "auto" after a recording, with width 640.
+    Expected: an auto plan named crop and resize (in Japanese), whose job detects the rectangle and
+        writes rec_crop_resize.mp4.
+    """
     plan, skipped = cli.resolve_crop_plan("auto", parse_config({}), 640)
     assert plan is not None and plan.auto and not skipped
     assert plan.action == "クロップとリサイズ"
@@ -467,11 +605,18 @@ def test_auto_plan_for_after_recording(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")  # the message is checked in English
 def test_auto_is_not_a_preset_name() -> None:
+    """Checks: a preset named "auto".
+    Expected: ConfigError saying the name is reserved.
+    Notes: checked in English.
+    """
     with pytest.raises(ConfigError, match="reserved"):
         parse_config({"crop": {"presets": {"auto": "1:1:0:0"}}})
 
 
 def test_save_crop_preset_keeps_the_rest(tmp_path: Path) -> None:
+    """Checks: saving a found preset into a config with other values.
+    Expected: the new preset is added, and the rest is kept.
+    """
     path = tmp_path / "config.toml"
     path.write_text(dump_toml({"lead": 5, "crop": {"presets": {"ip": "1:1:0:0"}}}), "utf-8")
     save_crop_preset(path, "found", "917:516:42:311")
@@ -483,6 +628,9 @@ def test_save_crop_preset_keeps_the_rest(tmp_path: Path) -> None:
 
 @pytest.mark.lang("en")
 def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Checks: resize on a file with -w 640, then on a folder with the width from config.toml.
+    Expected: 640x360 into resized/a_resize.mp4, then 480x270 there too; no crop.
+    """
     video = touch(tmp_path / "a.mp4")
     run = FakeRun(0, 0)
     cropper, _ = make_cropper(run)
@@ -501,6 +649,9 @@ def test_cli_resize_file_and_folder(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 @pytest.mark.lang("en")
 def test_cli_resize_needs_a_width(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Checks: resize with no width anywhere.
+    Expected: the error exit code and a hint to give -w.
+    """
     video = touch(tmp_path / "a.mp4")
     assert cli.main(["--config", str(touch(tmp_path / "c.toml")), "resize", str(video)]) == (
         cli.EXIT_ERROR
@@ -510,6 +661,11 @@ def test_cli_resize_needs_a_width(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 @pytest.mark.parametrize("which", ["gpu", "legacy"])
 def test_commands_keep_the_frame_timestamps(which: str) -> None:
+    """Checks: the GPU and legacy commands.
+    Expected: -fps_mode passthrough, as an output option.
+    Notes: issue 7: a recording that reported 90000/1 frames per second was written with 90000
+        frames a second.
+    """
     # Issue #7: a recording reporting r_frame_rate 90000/1 was turned into 90000 frames
     # per second by the default constant-rate output; passthrough keeps the frames as they are.
     job = make_job()

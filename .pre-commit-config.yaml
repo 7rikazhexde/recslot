@@ -30,6 +30,16 @@ repos:
         language: system
         stages: [commit-msg]
 
+  # Every test says what it checks and what it expects. See scripts/check_test_docstrings.py.
+  - repo: local
+    hooks:
+      - id: check-test-docstrings
+        name: test docstrings
+        entry: uv run --no-sync python scripts/check_test_docstrings.py
+        language: system
+        files: ^(tests/.*\.py|scripts/check_test_docstrings\.py)$
+        pass_filenames: false
+
   # Ruff runs through uv so the hook uses the version pinned in uv.lock.
   - repo: local
     hooks:

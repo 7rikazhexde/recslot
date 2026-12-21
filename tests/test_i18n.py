@@ -1,3 +1,7 @@
+"""Japanese and English messages: the catalogs, how the language is chosen, and messages that follow
+it.
+"""
+
 import re
 import string
 from pathlib import Path
@@ -30,15 +34,24 @@ def _fields(text: str) -> set[str]:
 
 
 def test_catalogs_have_the_same_keys() -> None:
+    """Checks: the keys of the Japanese and English catalogs.
+    Expected: they are the same.
+    """
     assert set(catalog("ja")) == set(catalog("en"))
 
 
 @pytest.mark.parametrize("key", sorted(catalog("en")))
 def test_catalogs_have_the_same_placeholders(key: str) -> None:
+    """Checks: each message key in both languages.
+    Expected: the same {placeholders} in both.
+    """
     assert _fields(catalog("ja")[key]) == _fields(catalog("en")[key])
 
 
 def test_every_key_in_the_sources_exists() -> None:
+    """Checks: every t("key") and t(f"prefix...") in src/recslot.
+    Expected: each key, or each f-string prefix, is in the catalog.
+    """
     keys = catalog("en")
     missing = []
     for path in SRC.rglob("*.py"):
@@ -53,6 +66,9 @@ def test_every_key_in_the_sources_exists() -> None:
 
 
 def test_lookup_fills_values() -> None:
+    """Checks: t() with a value, in Japanese and in English.
+    Expected: the message with the value filled in, in each language.
+    """
     set_language("ja")
     assert t("notify.crop.done", action="クロップ") == "クロップが完了しました"
     set_language("en")
@@ -60,10 +76,16 @@ def test_lookup_fills_values() -> None:
 
 
 def test_unknown_key_is_shown_as_it_is() -> None:
+    """Checks: t() with a key that is not in the catalog.
+    Expected: the key itself.
+    """
     assert t("no.such.key") == "no.such.key"
 
 
 def test_missing_translation_falls_back_to_english(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: a Japanese catalog that lacks one key.
+    Expected: the English message for it.
+    """
     ja = dict(catalog("ja"))
     del ja["gui.button.save"]
     monkeypatch.setattr(i18n, "catalog", lambda lang: ja if lang == "ja" else catalog("en"))
@@ -72,6 +94,11 @@ def test_missing_translation_falls_back_to_english(monkeypatch: pytest.MonkeyPat
 
 
 def test_language_priority() -> None:
+    """Checks: choose_language with the option, RECSLOT_LANG, config.toml and the system language in
+        different combinations.
+    Expected: the option first, then RECSLOT_LANG, then config.toml, then the system; a blank
+        variable is skipped.
+    """
     env = {"RECSLOT_LANG": "ja"}
     assert choose_language("en", env, "ja", system="ja") == "en"
     assert choose_language(None, env, "en", system="en") == "ja"
@@ -80,6 +107,9 @@ def test_language_priority() -> None:
 
 
 def test_bad_language_is_reported() -> None:
+    """Checks: RECSLOT_LANG=fr, and check_language with spaces and capitals.
+    Expected: LanguageError naming ja and en; " JA " is read as "ja".
+    """
     with pytest.raises(LanguageError, match="RECSLOT_LANG must be one of ja, en"):
         choose_language(None, {"RECSLOT_LANG": "fr"}, None, system="en")
     assert check_language(" JA ") == "ja"
@@ -87,12 +117,19 @@ def test_bad_language_is_reported() -> None:
 
 
 def test_peek_language() -> None:
+    """Checks: --lang with a space, --lang= and no option on the command line.
+    Expected: the language, or None.
+    Notes: the language is needed before the command line is parsed, for argparse's own messages.
+    """
     assert peek_language(["--lang", "en", "status"]) == "en"
     assert peek_language(["--lang=ja", "status"]) == "ja"
     assert peek_language(["status"]) is None
 
 
 def test_config_language() -> None:
+    """Checks: language in config.toml: "en", missing and "fr".
+    Expected: "en", None, and ConfigError naming ja and en.
+    """
     assert parse_config({"language": "en"}).language == "en"
     assert parse_config({}).language is None
     with pytest.raises(ConfigError, match="language must be one of ja, en"):
@@ -100,6 +137,9 @@ def test_config_language() -> None:
 
 
 def test_settings_form_keeps_the_language() -> None:
+    """Checks: the settings form with a language, a changed language and an empty one.
+    Expected: the language is shown, changed, and removed when empty.
+    """
     raw: dict[str, object] = {"language": "en"}
     form = form_from_raw(raw)
     assert form.language == "en"
@@ -108,6 +148,9 @@ def test_settings_form_keeps_the_language() -> None:
 
 
 def test_crop_words_follow_the_language() -> None:
+    """Checks: a crop plan's action and a preset label, in English and in Japanese.
+    Expected: the words of each language.
+    """
     plan = CropPlan("ip", CropRect(912, 509, 44, 314), 640)
     set_language("en")
     assert (plan.action, preset_label("auto")) == ("Crop and resize", "Auto detect")
@@ -117,6 +160,9 @@ def test_crop_words_follow_the_language() -> None:
 
 @pytest.mark.lang("en")
 def test_cli_lang_option_wins(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Checks: --lang ja on the command line with language = "en" in config.toml.
+    Expected: the error is printed in Japanese.
+    """
     config = tmp_path / "config.toml"
     config.write_text('language = "en"\n', encoding="utf-8")
     # resize without a width fails before touching anything.
@@ -128,6 +174,9 @@ def test_cli_lang_option_wins(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 def test_cli_bad_environment_language(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Checks: RECSLOT_LANG=fr with the CLI.
+    Expected: exit code 1 and an error naming ja and en.
+    """
     monkeypatch.setenv("RECSLOT_LANG", "fr")
     config = tmp_path / "config.toml"
     config.write_text("", encoding="utf-8")
@@ -136,6 +185,10 @@ def test_cli_bad_environment_language(
 
 
 def test_value_check_errors_follow_the_language() -> None:
+    """Checks: errors for config.toml, crop values, hotkeys and durations in Japanese.
+    Expected: each error is in Japanese.
+    Notes: issue 12.
+    """
     # Issue #12: the errors of config.toml, times, hotkeys and crop values.
     from recslot.config import ConfigError, parse_config
     from recslot.crop import CropError, parse_crop
@@ -154,6 +207,9 @@ def test_value_check_errors_follow_the_language() -> None:
 
 @pytest.mark.lang("en")
 def test_value_check_errors_in_english() -> None:
+    """Checks: a duration error in English.
+    Expected: the English message with the forms that are accepted.
+    """
     from recslot.schedule import ScheduleError, parse_duration
 
     with pytest.raises(ScheduleError, match="expected forms like 90m"):

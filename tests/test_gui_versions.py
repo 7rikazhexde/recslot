@@ -1,3 +1,5 @@
+"""The versions dialog: finding the ffmpeg version and the text copied from it."""
+
 import sys
 from pathlib import Path
 
@@ -20,18 +22,32 @@ from recslot.gui import versions
     ],
 )
 def test_parse_ffmpeg_version(output: str, version: str | None) -> None:
+    """Checks: parse_ffmpeg_version with a release build, a nightly build, empty output and other
+        text.
+    Expected: the version word after "ffmpeg version", or None when there is none.
+    """
     assert versions.parse_ffmpeg_version(output) == version
 
 
 def test_no_ffmpeg() -> None:
+    """Checks: ffmpeg_version when ffmpeg is not on PATH.
+    Expected: None.
+    """
     assert versions.ffmpeg_version(lambda name: None) is None
 
 
 def test_ffmpeg_that_does_not_start(tmp_path: Path) -> None:
+    """Checks: ffmpeg_version when the found ffmpeg file does not exist.
+    Expected: None, without an exception.
+    """
     assert versions.ffmpeg_version(lambda name: str(tmp_path / "missing.exe")) is None
 
 
 def test_copied_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: the text copied from the dialog, with the Windows version replaced by fixed values.
+    Expected: lines for recslot, Python, Flet, ffmpeg ("not found") and Windows, joined with CRLF.
+    Notes: skipped when Flet is not installed.
+    """
     pytest.importorskip("flet")
     monkeypatch.setattr(versions.platform, "release", lambda: "11")
     monkeypatch.setattr(versions.platform, "version", lambda: "10.0.1")
