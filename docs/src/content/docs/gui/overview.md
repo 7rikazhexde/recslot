@@ -16,7 +16,10 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   "End time (next day)", and a blue note appears below "Start reservation". The reservation can
   still be started. The stop time is shown with "(next day)" once the reservation has started.
 - Text that is no valid time or duration, such as `24:01` or full-width digits, turns the field red with "(invalid)" in its
-  label. A start time that has passed gets "(past)". The reservation cannot start with either. Hover over the field to see the reason.
+  label. The reservation cannot start with it. Hover over the field to see the reason.
+- A start time that passed at most 60 seconds ago starts the recording at once. A start time
+  further in the past gets "(past)", and the reservation cannot start with it. Choose "Now" to
+  record right away.
 - When the recording would be shorter than 10 seconds, a warning below "Start reservation" says that it may
   not be captured accurately. The reservation can still be started.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
