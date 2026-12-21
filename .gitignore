@@ -19,6 +19,13 @@ wheels/
 # Logs (recslot run --log-file and the like) may hold local paths and file names
 *.log
 
+# Settings and state of recslot: they hold the Discord user ID, a webhook or folder names
+config.toml
+config.toml.bak
+state.json
+.env
+.env.*
+
 # Local sample recordings for trying `recslot crop` (private, often large)
 /sample/
 

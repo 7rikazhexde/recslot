@@ -24,7 +24,7 @@ GUI のパッケージも含めて、開発用の環境を作ります。
 uv sync --extra gui
 ```
 
-コミットの前に、検査を自動で実行するようにします。
+コミットの前とコミットメッセージの確定時に、検査を自動で実行するようにします。
 
 ```powershell
 uv run prek install
@@ -47,6 +47,30 @@ uv run prek install
 - `--testmon` が追跡するのは Python のコードだけです。コミットの前には、すべてのテストを実行してください。
 - インストーラーの作成には [Inno Setup](https://jrsoftware.org/isinfo.php) 6 が必要です。`--app-only` を付けると、その手前で止まります。
 - `uv.lock` の Flet を更新したら、`build.py` の `FLET_VERSION` と `FLET_SHA256` も更新してください。
+
+## 秘密の情報と個人の情報の検査
+
+コミットのたびに `scripts/check_secrets.py` が、ファイルとコミットメッセージを調べます。
+CI でも、すべてのファイルを調べます。
+見つけたときは、ファイル名、行、種類だけを表示し、値そのものは表示しません（CI のログは公開されるためです）。
+
+- **止めるもの**：Discord の bot トークン、Webhook URL、ユーザー ID のような数字、PyPI と GitHub のトークン、秘密鍵、パスの中の Windows のユーザー名
+- **止めるファイル**：`config.toml`、`config.toml.bak`、`state.json`、`.env`、ログ、作業記録
+- **この PC だけの語**：`.git/info/private-words` に 1 行に 1 語ずつ書くと、その語も止めます。このファイルはコミットされません
+- **画像と動画**：中身は検査できないため、全体を目で確かめてから記録したものだけを通します
+
+画像と動画を追加したり撮り直したりしたら、全体を目で確かめてから記録します。
+
+```powershell
+uv run python scripts/check_secrets.py --reviewed docs/src/assets/screenshots/gui-ja.png
+```
+
+記録は `.github/reviewed-media.json` に、ファイルのハッシュとして残ります。
+pull request の本文は hook を通らないため、作る前に同じ検査をかけます。
+
+```powershell
+uv run python scripts/check_secrets.py --message PR_BODY.md
+```
 
 ## リリース
 

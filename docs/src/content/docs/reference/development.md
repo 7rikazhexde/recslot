@@ -24,7 +24,7 @@ Create the development environment, with the packages for the GUI.
 uv sync --extra gui
 ```
 
-Run the checks automatically before every commit.
+Run the checks automatically before every commit and on every commit message.
 
 ```powershell
 uv run prek install
@@ -47,6 +47,31 @@ uv run prek install
 - `--testmon` follows Python code only. Run all tests before a commit.
 - Building the installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6. `--app-only` stops before it.
 - After updating Flet in `uv.lock`, update `FLET_VERSION` and `FLET_SHA256` in `build.py` too.
+
+## Checks for secrets and personal data
+
+`scripts/check_secrets.py` reads the files and the message of every commit, and CI reads every
+file. A finding names the file, the line and the kind, never the value, as CI logs are public.
+
+- **Stopped**: Discord bot tokens, webhook URLs and numbers that look like user IDs, PyPI and GitHub
+  tokens, private keys, and Windows user names in paths
+- **Stopped files**: `config.toml`, `config.toml.bak`, `state.json`, `.env`, logs and work notes
+- **Words of this PC**: words in `.git/info/private-words`, one per line, are stopped too. That file
+  is never committed
+- **Pictures and videos**: a check cannot read them, so only those looked at and recorded pass
+
+After adding or retaking a picture or a video, look at all of it, then record it:
+
+```powershell
+uv run python scripts/check_secrets.py --reviewed docs/src/assets/screenshots/gui-en.png
+```
+
+The record is a hash per file in `.github/reviewed-media.json`. A pull request description does not
+go through the hooks, so check it before creating the pull request:
+
+```powershell
+uv run python scripts/check_secrets.py --message PR_BODY.md
+```
 
 ## Release
 
