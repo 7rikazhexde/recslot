@@ -30,6 +30,11 @@ on:
         type: string
         default: ""
 
+env:
+  # uv's cache and the checkout sit on different file systems on the runners, so uv
+  # cannot hardlink and copies anyway; say so, instead of a warning in every log.
+  UV_LINK_MODE: copy
+
 permissions:
   contents: read
 
