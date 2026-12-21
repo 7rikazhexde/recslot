@@ -8,7 +8,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
-  defaults. The recording folder read from NVIDIA App is shown with where it came from.
+  defaults. The recording folder read from NVIDIA App is shown with where it came from; click it to
+  open the folder in Explorer.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
 - An end time before the start time is taken as the next day: the label of the field changes to

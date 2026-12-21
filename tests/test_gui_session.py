@@ -16,7 +16,6 @@ from recslot.gui.session import (
     FormError,
     FormValues,
     GuiPrompter,
-    LineSink,
     RunSession,
     confirm_body,
     defaults_from_config,
@@ -24,6 +23,7 @@ from recslot.gui.session import (
     describe_watch_dir,
     find_recording_file,
     line_level,
+    open_folder_command,
     reveal_command,
     shows,
     split_link,
@@ -88,6 +88,15 @@ class TestLogLinks:
     def test_reveal_opens_the_folder_of_a_missing_file(self, tmp_path: Path) -> None:
         assert reveal_command(str(tmp_path / "gone.mp4")) == f'explorer "{tmp_path}"'
         assert reveal_command(str(tmp_path / "no" / "gone.mp4")) is None
+
+    def test_open_folder_opens_it_or_says_none(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
+        (tmp_path / "Videos").mkdir()
+        shown = "%USERPROFILE%\\Videos" if os.name == "nt" else "$USERPROFILE/Videos"
+        assert open_folder_command(shown) == f'explorer "{tmp_path / "Videos"}"'
+        assert open_folder_command(str(tmp_path / "gone")) is None
 
     def test_reveal_expands_userprofile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -161,7 +170,6 @@ class TestFormValues:
             margin=" 1s ",
             hotkey="alt+f9",
             stop_hotkey="alt+f10",
-            watch_dir="C:/rec",
             output_dir="D:/out",
             assume_yes=True,
             dry_run=True,
@@ -169,7 +177,7 @@ class TestFormValues:
         assert form.to_argv() == [
             "run", "--start", "21:00", "--end", "22:30",
             "--margin", "1s", "--hotkey", "alt+f9", "--stop-hotkey", "alt+f10",
-            "--watch-dir", "C:/rec", "--output", "D:/out", "--yes", "--dry-run",
+            "--output", "D:/out", "--yes", "--dry-run",
         ]  # fmt: skip
 
     def test_parses_with_the_cli_parser(self) -> None:
@@ -195,38 +203,27 @@ class TestFormValues:
 
 
 class TestDescribeWatchDir:
-    def test_manual_entry_wins(self) -> None:
-        assert describe_watch_dir("E:/x", Config(), lambda: Path("C:/v")) == (
-            str(Path("E:/x")),
-            "manual",
-        )
-
     def test_nvidia(self) -> None:
-        path, source = describe_watch_dir("", Config(), lambda: Path("C:/v"))
+        path, source = describe_watch_dir(Config(), lambda: Path("C:/v"))
         assert (path, source) == (str(Path("C:/v")), "NVIDIA App gallery location")
 
+    def test_config_when_nvidia_cannot_be_read(self) -> None:
+        config = Config(watch_dir=Path("D:/rec"))
+        assert describe_watch_dir(config, lambda: None) == (str(Path("D:/rec")), "config.toml")
+
     def test_unknown(self) -> None:
-        assert describe_watch_dir(" ", Config(), lambda: None) == ("", "")
+        assert describe_watch_dir(Config(), lambda: None) == ("", "")
 
     def test_home_is_shown_as_variable(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
         gallery = Path(r"C:\Users\someone\Videos")
-        path, source = describe_watch_dir("", Config(), lambda: gallery)
+        path, source = describe_watch_dir(Config(), lambda: gallery)
         assert (path, source) == (r"%USERPROFILE%\Videos", "NVIDIA App gallery location")
 
     def test_other_folders_are_shown_as_they_are(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("USERPROFILE", r"C:\Users\someone")
-        path, _ = describe_watch_dir(r"D:\Recordings", Config(), lambda: None)
+        path, _ = describe_watch_dir(Config(), lambda: Path(r"D:\Recordings"))
         assert path == str(Path(r"D:\Recordings"))
-
-
-def test_line_sink_splits_lines() -> None:
-    lines: list[str] = []
-    sink = LineSink(lines.append)
-    sink.write("[t] A one\n[t] B ")
-    sink.write("two\n\r   \r\n")
-    assert lines == ["[t] A one", "[t] B two"]
-    assert sink.isatty() is False
 
 
 class TestGuiPrompter:
@@ -270,7 +267,10 @@ class TestGuiPrompter:
 
 
 class TestRunSession:
-    def make(self, tmp_path: Path, clock: FakeClock | None = None) -> tuple[RunSession, list]:
+    def make(
+        self, tmp_path: Path, clock: FakeClock | None = None, watch_dir: Path | None = None
+    ) -> tuple[RunSession, list]:
+        """A session whose \"NVIDIA App\" saves in ``watch_dir`` (None: unknown)."""
         lines: list[str] = []
         finished: list = []
         session = RunSession(
@@ -280,13 +280,13 @@ class TestRunSession:
             prompter=GuiPrompter(lambda r: None, lambda r: None),
             store=StateStore(tmp_path / "state"),
             clock=clock,
-            gallery_reader=lambda: None,
+            gallery_reader=lambda: watch_dir,
         )
         return session, finished
 
     def test_dry_run_completes(self, tmp_path: Path) -> None:
-        session, finished = self.make(tmp_path)
-        session.start(FormValues(duration="1s", dry_run=True, watch_dir=str(tmp_path / "missing")))
+        session, finished = self.make(tmp_path, watch_dir=tmp_path / "missing")
+        session.start(FormValues(duration="1s", dry_run=True))
         session.wait(15)
         assert finished == [(Outcome.COMPLETED, None)]
         assert not session.running
@@ -445,8 +445,8 @@ class TestRecordingFile:
             "recslot.sender.SendInputSender.send", lambda self, hotkey: video.write_bytes(b"x")
         )
         monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
-        session, _ = TestRunSession().make(tmp_path)
-        session.start(FormValues(duration="3s", watch_dir=str(tmp_path)))
+        session, _ = TestRunSession().make(tmp_path, watch_dir=tmp_path)
+        session.start(FormValues(duration="3s"))
         deadline = time.monotonic() + 10
         while session.recording_file is None and time.monotonic() < deadline:
             session.progress()
@@ -467,8 +467,8 @@ class TestRecordingFile:
         monkeypatch.setattr("recslot.sender.SendInputSender.send", send)
         monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
         monkeypatch.setattr("recslot.watch.file_holders", lambda path: [])
-        session, finished = TestRunSession().make(tmp_path)
-        session.start(FormValues(duration="2s", watch_dir=str(tmp_path)))
+        session, finished = TestRunSession().make(tmp_path, watch_dir=tmp_path)
+        session.start(FormValues(duration="2s"))
         session.wait(30)
         ((outcome, error),) = finished
         assert outcome is Outcome.ENDED_EARLY
@@ -487,8 +487,8 @@ class TestRecordingFile:
         monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
         # Nothing has the "recording" open, which would look like one that stopped by itself.
         monkeypatch.setattr("recslot.watch.RecordingWatch.check", lambda self: Watched.ONGOING)
-        session, _ = TestRunSession().make(tmp_path)
-        session.start(FormValues(duration="3s", watch_dir=str(watch), output_dir=str(output)))
+        session, _ = TestRunSession().make(tmp_path, watch_dir=watch)
+        session.start(FormValues(duration="3s", output_dir=str(output)))
         deadline = time.monotonic() + 10
         while session.recording_file is None and time.monotonic() < deadline:
             session.progress()
@@ -499,7 +499,7 @@ class TestRecordingFile:
         assert session.recording_outcomes == {output / self.NAME: Outcome.STOPPED}
         assert (output / self.NAME).is_file()
 
-        session.start(FormValues(duration="3s", watch_dir=str(watch), dry_run=True))
+        session.start(FormValues(duration="3s", dry_run=True))
         assert session.earlier_recordings == [output / self.NAME]
         assert session.recording_file is None
         session.stop()

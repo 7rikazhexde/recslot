@@ -53,6 +53,7 @@ from recslot.gui.session import (
     describe_watch_dir,
     line_level,
     line_source,
+    open_folder_command,
     reveal_command,
     shows,
     shows_source,
@@ -113,7 +114,6 @@ DOCS_URLS = {
 SOURCE_KEYS = {
     "NVIDIA App gallery location": "gui.source.nvidia",
     "config.toml": "gui.source.config",
-    "manual": "gui.source.manual",
 }
 STATUS_KEYS = {
     Status.WAITING: ("gui.status.waiting", ft.Icons.SCHEDULE),
@@ -334,18 +334,14 @@ class RecslotApp:
             dense=True,
             expand=True,
         )
-        self.watch_dir_text = ft.Text(selectable=True, size=13)
+        # Where NVIDIA App saves; changed in NVIDIA App only (a hint says how).
+        self.watch_dir_text = ft.Text(
+            selectable=True, size=13, tooltip=t("gui.watch_dir.change_hint")
+        )
         self.watch_dir_badge = ft.Container(
             content=ft.Text("", size=11),
             padding=ft.Padding.symmetric(horizontal=8, vertical=2),
             border_radius=8,
-        )
-        self.watch_dir = ft.TextField(
-            label=t("gui.form.watch_dir"),
-            hint_text=t("gui.form.watch_dir_hint"),
-            dense=True,
-            expand=True,
-            on_change=lambda e: self._refresh_watch_dir(),
         )
         self.output_dir = ft.TextField(
             label=t("gui.form.output_dir"),
@@ -438,16 +434,6 @@ class RecslotApp:
                 _section(
                     t("gui.form.recording_folder"),
                     ft.Row([self.watch_dir_badge, self.watch_dir_text], spacing=8, wrap=True),
-                    ft.Row(
-                        [
-                            self.watch_dir,
-                            ft.IconButton(
-                                ft.Icons.FOLDER_OPEN,
-                                tooltip=t("gui.pick_folder"),
-                                on_click=self._pick_watch_dir,
-                            ),
-                        ]
-                    ),
                 ),
                 ft.Row(
                     [
@@ -723,7 +709,6 @@ class RecslotApp:
             self.margin,
             self.hotkey,
             self.stop_hotkey,
-            self.watch_dir,
             self.output_dir,
             self.crop_width,
             self.video_target,
@@ -743,7 +728,6 @@ class RecslotApp:
             margin=self.margin.value or "",
             hotkey=self.hotkey.value or "",
             stop_hotkey=self.stop_hotkey.value or "",
-            watch_dir=self.watch_dir.value or "",
             output_dir=self.output_dir.value or "",
             assume_yes=bool(self.assume_yes.value),
             dry_run=bool(self.dry_run.value),
@@ -815,28 +799,30 @@ class RecslotApp:
         self.page.update()
 
     def _refresh_watch_dir(self) -> None:
-        path, source = describe_watch_dir(
-            self.watch_dir.value or "", self.config, capture.read_gallery_dir
-        )
+        path, source = describe_watch_dir(self.config, capture.read_gallery_dir)
         badge: ft.Text = self.watch_dir_badge.content  # type: ignore[assignment]
         if path:
-            self.watch_dir_text.value = path
+            # A link that opens the folder in Explorer.
+            self.watch_dir_text.value = ""
+            self.watch_dir_text.spans = [
+                ft.TextSpan(
+                    path,
+                    style=ft.TextStyle(
+                        color=ft.Colors.PRIMARY, decoration=ft.TextDecoration.UNDERLINE
+                    ),
+                    on_click=lambda e, shown=path: self._open_folder(shown),
+                )
+            ]
             badge.value = t(SOURCE_KEYS[source]) if source in SOURCE_KEYS else source
             badge.color = ft.Colors.ON_SECONDARY_CONTAINER
             self.watch_dir_badge.bgcolor = ft.Colors.SECONDARY_CONTAINER
         else:
+            self.watch_dir_text.spans = []
             self.watch_dir_text.value = t("gui.watch_dir.unknown")
             badge.value = t("gui.not_set")
             badge.color = ft.Colors.ON_ERROR_CONTAINER
             self.watch_dir_badge.bgcolor = ft.Colors.ERROR_CONTAINER
         self.page.update()
-
-    async def _pick_watch_dir(self, e: ft.Event[ft.IconButton]) -> None:
-        path = await self.picker.get_directory_path(dialog_title=t("gui.form.recording_folder"))
-        if path:
-            self.watch_dir.value = path
-            self._field_changed(self.watch_dir)
-            self._refresh_watch_dir()
 
     def _refresh_notify(self) -> None:
         self.notify_settings, problem = self._notify_settings()
@@ -1669,6 +1655,20 @@ class RecslotApp:
             return
         try:
             subprocess.Popen(command)  # a string: explorer parses /select, itself
+        except OSError as exc:
+            self._log(t("gui.log.explorer_failed", error=exc), "warn")
+            self.page.update()
+
+    def _open_folder(self, shown_path: str) -> None:
+        """Open a folder (the recording folder) in Explorer."""
+        self._event(f"link: {shown_path}")
+        command = open_folder_command(shown_path)
+        if command is None:
+            self._log(t("gui.log.folder_missing", path=shown_path), "warn")
+            self.page.update()
+            return
+        try:
+            subprocess.Popen(command)  # a string, quoted like the one of _reveal
         except OSError as exc:
             self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()

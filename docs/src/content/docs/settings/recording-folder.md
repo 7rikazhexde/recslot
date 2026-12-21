@@ -6,12 +6,20 @@ recslot watches the folder the recorder saves to. It uses it to detect a recordi
 already in progress, to check that recording really stopped, and as the source for `--output`.
 The folder is chosen in this order:
 
-1. `--watch-dir`
+1. `--watch-dir` (CLI only)
 2. The NVIDIA App gallery location (Settings > Files and disk space > Gallery location),
    read automatically from the registry
 3. `watch_dir` in the configuration file (when the NVIDIA App setting cannot be read)
 
 The log shows which folder is used and where it came from.
+
+recslot cannot change where NVIDIA App saves. To save somewhere else, change the gallery location
+in NVIDIA App (open it with Alt+Z), or move each recording with `--output`.
+
+- **GUI**: the folder is shown as a link that opens it in Explorer; hover over it for how to change
+  it. The GUI has no field of its own for the folder.
+- **`--watch-dir`**: only says where the recorder saves. When it does not hold the NVIDIA App
+  gallery location, the log warns that recordings will not be found there.
 
 The NVIDIA App writes a recording into a subfolder of the gallery location (for example
 `Desktop`) while it is being recorded, so a running recording can be detected there. See

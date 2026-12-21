@@ -22,7 +22,6 @@ not_set = "Not set"
 [gui.source]
 nvidia = "From NVIDIA App"
 config = "config.toml"
-manual = "Set by hand"
 
 [gui.status]
 idle = "Not waiting"
@@ -61,15 +60,14 @@ hotkey = "Hotkey"
 stop_hotkey = "Stop hotkey"
 stop_hotkey_hint = "Same as start"
 recording_folder = "Recording folder"
-watch_dir = "Set the folder by hand (optional)"
-watch_dir_hint = "Automatic if empty"
 output_dir = "Move to (--output, optional)"
 output_dir_hint = "Not moved if empty"
 assume_yes = "Start without asking even if recording (--yes)"
 dry_run = "Try without sending keys (--dry-run)"
 
 [gui.watch_dir]
-unknown = "Unknown (manual recording detection and --output are not available)"
+unknown = "Unknown (manual recording detection and --output are not available). Set it as \"Recording folder\" in the settings"
+change_hint = "To change where recordings are saved, open NVIDIA App with Alt+Z and change it there. Click to open the folder"
 
 [gui.crop]
 section = "Crop and resize (after recording and with \"Process videos\")"
@@ -186,7 +184,7 @@ language_hint = "Applies when the GUI is opened again. --lang and the RECSLOT_LA
 recording = "Recording"
 hotkey = "Start hotkey"
 stop_hotkey_hint = "Same as the start hotkey"
-watch_dir_hint = "From NVIDIA App if empty"
+watch_dir_hint = "Used only when it cannot be read from NVIDIA App"
 lead = "Countdown (s)"
 margin = "Margin"
 discord = "Discord notifications"

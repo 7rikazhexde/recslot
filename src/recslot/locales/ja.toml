@@ -21,7 +21,6 @@ not_set = "未設定"
 [gui.source]
 nvidia = "NVIDIA App から自動"
 config = "config.toml"
-manual = "手動で指定"
 
 [gui.status]
 idle = "待機していません"
@@ -60,15 +59,14 @@ hotkey = "ホットキー"
 stop_hotkey = "停止キー"
 stop_hotkey_hint = "開始と同じ"
 recording_folder = "録画の保存先"
-watch_dir = "保存先を手動で指定（任意）"
-watch_dir_hint = "空欄なら自動"
 output_dir = "移動先（--output、任意）"
 output_dir_hint = "空欄なら移動しない"
 assume_yes = "録画中でも確認せずに開始する（--yes）"
 dry_run = "キーを送らずに試す（--dry-run）"
 
 [gui.watch_dir]
-unknown = "分かりません（手動録画の検出と --output は使えません）"
+unknown = "分かりません（手動録画の検出と --output は使えません）。設定の「録画の保存先」で指定できます"
+change_hint = "録画の保存先を変更する場合は、Alt+Z で NVIDIA App を起動して変更してください。クリックでフォルダを開きます"
 
 [gui.crop]
 section = "crop処理・resize処理（録画後と「動画処理を開始」で使います）"
@@ -185,7 +183,7 @@ language_hint = "GUI を開き直すと反映されます。--lang と環境変�
 recording = "録画"
 hotkey = "開始キー"
 stop_hotkey_hint = "開始キーと同じ"
-watch_dir_hint = "空欄なら NVIDIA App から自動"
+watch_dir_hint = "NVIDIA App から読み取れないときだけ使います"
 lead = "秒読み（秒）"
 margin = "マージン"
 discord = "Discord 通知"

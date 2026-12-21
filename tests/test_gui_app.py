@@ -1256,6 +1256,31 @@ class TestBot:
             assert not entry.disabled and entry.value == before
 
 
+class TestRecordingFolderLink:
+    def test_the_folder_is_a_link_that_opens_it(
+        self, app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        gui = app.app
+        opened: list[str] = []
+        monkeypatch.setattr(gui, "_open_folder", opened.append)
+        monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: tmp_path)
+        gui._refresh_watch_dir()
+        assert gui.watch_dir_text.tooltip == t("gui.watch_dir.change_hint")
+        (link,) = gui.watch_dir_text.spans or []
+        assert link.text == str(tmp_path) and not gui.watch_dir_text.value
+        link.on_click(None)  # type: ignore[misc, call-arg, operator]
+        assert opened == [str(tmp_path)]
+
+    def test_an_unknown_folder_is_plain_text(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        gui = app.app
+        monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: None)
+        gui._refresh_watch_dir()
+        assert gui.watch_dir_text.spans == []
+        assert gui.watch_dir_text.value == t("gui.watch_dir.unknown")
+
+
 class TestSettingsFile:
     def line(self, app: App) -> Any:
         app.app._open_settings(None)  # type: ignore[arg-type]

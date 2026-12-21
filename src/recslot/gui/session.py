@@ -63,7 +63,6 @@ class FormValues:
     margin: str = ""
     hotkey: str = ""
     stop_hotkey: str = ""
-    watch_dir: str = ""
     output_dir: str = ""
     assume_yes: bool = False
     dry_run: bool = False
@@ -88,7 +87,6 @@ class FormValues:
             ("--margin", self.margin),
             ("--hotkey", self.hotkey),
             ("--stop-hotkey", self.stop_hotkey),
-            ("--watch-dir", self.watch_dir),
             ("--output", self.output_dir),
         ):
             if value.strip():
@@ -203,18 +201,14 @@ def _duration_text(value: object) -> str:
     return f"{seconds}s" if seconds else ""
 
 
-def describe_watch_dir(
-    watch_dir_text: str, config: Config, gallery_reader: GalleryReader
-) -> tuple[str, str]:
+def describe_watch_dir(config: Config, gallery_reader: GalleryReader) -> tuple[str, str]:
     """Return (folder, where it came from) for display; ("", "") if unknown.
 
     The home folder is shown as %USERPROFILE%, so a screenshot of the window
     does not show the Windows user name (NVIDIA App saves under it by default).
     """
-    cli = Path(watch_dir_text.strip()) if watch_dir_text.strip() else None
-    path, source = resolve_watch_dir(cli, config, gallery_reader)
-    if cli is not None:
-        source = "manual"
+    # The GUI has no folder field: NVIDIA App's setting, else watch_dir in config.toml.
+    path, source = resolve_watch_dir(None, config, gallery_reader)
     return (hide_home(str(path)), source) if path is not None else ("", "")
 
 
@@ -277,6 +271,18 @@ def reveal_command(shown_path: str) -> str | None:
         return f'explorer /select,"{path}"'
     if path.parent.is_dir():
         return f'explorer "{path.parent}"'
+    return None
+
+
+def open_folder_command(shown_path: str) -> str | None:
+    """The Explorer command that opens a folder, or None if it does not exist.
+
+    ``%USERPROFILE%`` in the shown path is expanded back.
+    """
+    path = Path(os.path.expandvars(shown_path))
+    if path.is_dir():
+        # Windows paths cannot contain '"', so quoting the path is enough.
+        return f'explorer "{path}"'
     return None
 
 

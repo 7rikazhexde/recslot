@@ -313,8 +313,13 @@ def build_runner(
     lead = DEFAULT_LEAD if lead is None else lead
     if lead < 0:
         raise UsageError(t("cli.error.lead"))
-    watch_dir, watch_dir_source = resolve_watch_dir(
-        args.watch_dir, config, gallery_reader or capture.read_gallery_dir
+    read_gallery = gallery_reader or capture.read_gallery_dir
+    watch_dir, watch_dir_source = resolve_watch_dir(args.watch_dir, config, read_gallery)
+    # --watch-dir only tells recslot where the recorder saves; it cannot change that.
+    cli_watch_dir: Path | None = args.watch_dir
+    gallery = read_gallery() if cli_watch_dir is not None else None
+    mismatch = (
+        cli_watch_dir is not None and gallery is not None and not _is_inside(gallery, cli_watch_dir)
     )
     if args.output is not None and watch_dir is None:
         raise UsageError(t("cli.error.output_needs_watch_dir"))
@@ -324,6 +329,14 @@ def build_runner(
         raise UsageError(t("cli.error.crop_needs_watch_dir"))
 
     logger = EventLogger(clock, stdout, args.log_file)
+    if mismatch:
+        logger.event(
+            "WARN",
+            f"--watch-dir {hide_home(str(args.watch_dir))} does not hold the folder NVIDIA App "
+            f"saves to ({hide_home(str(gallery))}); recordings will not be found there. "
+            "recslot cannot change where NVIDIA App saves: change it in NVIDIA App (Alt+Z), "
+            "or use --output to move recordings",
+        )
     settings = (
         None
         if args.no_notify
@@ -702,6 +715,14 @@ def _describe_state(state: RunState, clock: Clock) -> str:
 def _echo(message: str, file: TextIO | None = None) -> None:
     """``print`` with the home folder shown as %USERPROFILE% (paths are common here)."""
     print(hide_home(message), file=file)
+
+
+def _is_inside(folder: Path, parent: Path) -> bool:
+    """Whether ``folder`` is ``parent`` or inside it."""
+    try:
+        return folder.resolve().is_relative_to(parent.resolve())
+    except OSError:
+        return True  # cannot tell: do not warn
 
 
 def _print_err(message: str) -> None:

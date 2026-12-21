@@ -95,6 +95,29 @@ class TestRunCommand:
         )
         assert "(NVIDIA App gallery location)" in out.getvalue()
 
+    @pytest.mark.parametrize(
+        ("watch", "warned"),
+        [("Videos/test", True), ("Videos", False), ("Videos/Desktop", True), ("", False)],
+    )
+    def test_watch_dir_that_misses_nvidia_app_is_warned(
+        self, tmp_path: Path, watch: str, warned: bool
+    ) -> None:
+        # Reported: --watch-dir Videos\\test while NVIDIA App saves in Videos: "saving" forever.
+        gallery = tmp_path / "Videos"
+        (gallery / "test").mkdir(parents=True)
+        out = io.StringIO()
+        extra = ("--watch-dir", str(tmp_path / watch)) if watch else ()
+        args = parse("run", "--now", "--duration", "1s", "--dry-run", *extra)
+        cmd_run(
+            args,
+            Config(),
+            clock=FakeClock(),
+            store=StateStore(tmp_path / "state"),
+            stdout=out,
+            gallery_reader=lambda: gallery,
+        )
+        assert ("does not hold the folder NVIDIA App saves to" in out.getvalue()) is warned
+
     def test_log_file(self, tmp_path: Path) -> None:
         log_file = tmp_path / "logs" / "recslot.log"
         args = parse("run", "--now", "--duration", "1s", "--dry-run", "--log-file", str(log_file))
