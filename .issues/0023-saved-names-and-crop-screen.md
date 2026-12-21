@@ -1,7 +1,7 @@
 ---
 id: 23
 title: Show the saved file names and the whole crop selection screen
-status: in-progress
+status: done
 labels: [bug]
 created: 2026-12-19
 ---
@@ -37,4 +37,4 @@ Found in 0.5.1:
 - [x] No two unfinished jobs with the same output
 - [x] The whole crop selection screen in a small window
 - [x] Tests
-- [ ] Release it as a patch
+- [x] Release it as a patch (0.5.2, pictures retaken with 0.6.0)

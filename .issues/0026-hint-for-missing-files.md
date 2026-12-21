@@ -1,7 +1,7 @@
 ---
 id: 26
 title: Say that a finished video was deleted or moved, and copy its name
-status: in-progress
+status: done
 labels: [enhancement]
 created: 2026-12-20
 ---
@@ -31,4 +31,4 @@ the button, which then opens the folder without the file.
 - [x] Copy a file name with a click
 - [x] Tests
 - [x] Documentation (en/ja)
-- [ ] Release it
+- [x] Release it (0.6.0)

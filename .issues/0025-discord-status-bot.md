@@ -1,7 +1,7 @@
 ---
 id: 25
 title: Answer /status from Discord
-status: in-progress
+status: done
 labels: [enhancement]
 created: 2026-12-20
 ---
@@ -48,5 +48,5 @@ Depends on #24 for judging whether the recording goes on.
 - [x] Keep the token and the user ID out of the window: only a stand-in shows that one is saved
 - [x] A commit check for secrets and personal data (`scripts/check_secrets.py`, also in CI)
 - [x] Try it with the real Discord (connected, `/status` answered when idle)
-- [ ] Try `/status` during a recording
-- [ ] Release it
+- [x] Try `/status` during a recording (2026-12-21)
+- [x] Release it (0.6.0)

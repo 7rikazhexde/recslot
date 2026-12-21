@@ -1,7 +1,7 @@
 ---
 id: 24
 title: Notice a recording that stops before its planned end
-status: in-progress
+status: done
 labels: [bug]
 created: 2026-12-20
 ---
@@ -41,4 +41,4 @@ minutes, apparently because security software interfered with it.
 - [x] Tests
 - [x] Documentation (en/ja)
 - [x] Try it with a real recording
-- [ ] Release it as a patch
+- [x] Release it as a patch (0.5.2, pictures retaken with 0.6.0)
