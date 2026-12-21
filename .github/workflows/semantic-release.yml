@@ -15,8 +15,15 @@ name: semantic-release
 # this workflow on the tagged commit.
 #
 # Run it by hand (Actions > semantic-release > Run workflow, or
-# `gh workflow run semantic-release.yml`). No workflow starts from tags here, so
-# the default GITHUB_TOKEN is enough to push the commit and the tag.
+# `gh workflow run semantic-release.yml`).
+#
+# main requires the ci-ok check, which the release commit never gets. The
+# commit and the tag are therefore pushed with a token of the release GitHub App
+# (vars.RELEASE_APP_ID, secrets.RELEASE_APP_PRIVATE_KEY), which may bypass the
+# ruleset. The token lasts one hour and can only write contents. The release
+# itself and its notes still use the default GITHUB_TOKEN. Pushes with the App
+# token start workflows, but the release commit says [skip ci] and no workflow
+# starts from tags.
 
 on:
   workflow_dispatch:
@@ -46,10 +53,19 @@ jobs:
     outputs:
       tag: ${{ steps.released.outputs.tag }}
     steps:
+      - name: Create a token of the release App
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: true
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -70,6 +86,8 @@ jobs:
       - name: Run semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # semantic-release pushes with GIT_CREDENTIALS before GITHUB_TOKEN.
+          GIT_CREDENTIALS: x-access-token:${{ steps.app-token.outputs.token }}
         run: |
           npx --yes \
             -p semantic-release@25.0.3 \
