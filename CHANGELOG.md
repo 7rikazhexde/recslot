@@ -1,3 +1,19 @@
+# [v0.6.0](https://github.com/7rikazhexde/recslot/compare/v0.5.2...v0.6.0) (2026-12-21)
+
+## ✨ New Features
+
+- ✨ [`88767ad`](https://github.com/7rikazhexde/recslot/commit/88767ad2dd94fc48afaa56897129bb48a4fd32f2) Copy file names in the list and say when a video is gone
+- ✨ [`8517aa2`](https://github.com/7rikazhexde/recslot/commit/8517aa2be841c373367daf67635b7af5c878ff8d) Answer /status on Discord with the state of recording
+
+## 📝 Documentation
+
+- 📝 [`40febe2`](https://github.com/7rikazhexde/recslot/commit/40febe248a4246301d142e1b5f3080e4830c5d02) Register issues 27 and 28 found while trying /status
+
+## 👷 CI
+
+- 👷 [`bfd7639`](https://github.com/7rikazhexde/recslot/commit/bfd76396bd21c4fb788f8dc2d702a74605daf7d8) Install the GUI extra for the tests of the installer workflow
+- 👷 [`11e124b`](https://github.com/7rikazhexde/recslot/commit/11e124b2b151d1c661ed77e60da6219b87b59928) Stop commits that would publish secrets or personal data
+
 # [v0.5.2](https://github.com/7rikazhexde/recslot/compare/v0.5.1...v0.5.2) (2026-12-20)
 
 ## 🐛 Bug Fixes
