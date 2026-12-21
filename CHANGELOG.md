@@ -1,3 +1,9 @@
+# [v0.7.0](https://github.com/7rikazhexde/recslot/compare/v0.6.1...v0.7.0) (2026-12-21)
+
+## ✨ New Features
+
+- ✨ [`928b2bc`](https://github.com/7rikazhexde/recslot/commit/928b2bc3cf21685b85695079e883c0609362c2e1) Take the recording folder from NVIDIA App, and show it as a link
+
 # [v0.6.1](https://github.com/7rikazhexde/recslot/compare/v0.6.0...v0.6.1) (2026-12-21)
 
 ## 🐛 Bug Fixes
