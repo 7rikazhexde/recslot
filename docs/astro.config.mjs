@@ -62,6 +62,7 @@ export default defineConfig({
             { slug: "settings/recording-folder" },
             { slug: "settings/config-file" },
             { slug: "settings/notifications" },
+            { slug: "settings/discord-status" },
           ],
         },
         {

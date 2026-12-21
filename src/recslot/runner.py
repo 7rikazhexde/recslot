@@ -815,9 +815,13 @@ def _hms(value: datetime) -> str:
 
 def format_size(path: Path) -> str:
     try:
-        size = float(path.stat().st_size)
+        return format_bytes(path.stat().st_size)
     except OSError:
         return "?"
+
+
+def format_bytes(count: int) -> str:
+    size = float(count)
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024 or unit == "GB":
             return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"

@@ -2,7 +2,8 @@
 title: Configuration file
 ---
 
-`%APPDATA%\recslot\config.toml` (optional). CLI options take precedence.
+`%APPDATA%\recslot\config.toml` (optional). CLI options take precedence. Installing recslot does not
+create it: the first **Save** in the GUI settings does.
 
 ```toml
 hotkey = "alt+f9"
@@ -44,6 +45,7 @@ The gear button (Settings) at the top of the GUI opens a settings screen. It sho
 `config.toml` (if the file exists) and saves your changes to it. Empty fields mean "use the
 default". Before saving, every value is checked; the previous file is kept as `config.toml.bak`.
 The file is rewritten, so comments in it are not kept.
+The file name at the top is a link that shows the file in Explorer, and says when there is no file yet.
 
 ![The settings screen: Display, Recording, Discord notifications, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
 
@@ -75,8 +77,8 @@ picture joins two scrolled views to show the whole screen, without the scrollbar
   `webhook_url`, that line is shown too.
 - **New webhook URL**: fill it in only to change the URL. Saving writes it to the
   `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable. What you type is hidden.
-- **Remove the RECSLOT_DISCORD_WEBHOOK_URL environment variable**: tick it and save to delete the
-  user environment variable. It is shown only when the variable exists.
+- **Delete the saved webhook URL**: tick it and press **Save** to delete the variable and stop the
+  notifications. It is shown only when the variable exists.
 - **Display name**: the name shown in Discord (`username`). Empty means `recslot notify bot`.
 - **Mention (optional)**: a mention put at the start of each notification (`mention`), such as
   `<@user ID>`.
@@ -86,6 +88,20 @@ picture joins two scrolled views to show the whole screen, without the scrollbar
 The webhook URL itself is never shown on this screen: only a masked form such as
 `https://discord.com/api/webhooks/****/****`. A `webhook_url` already in `config.toml` is kept
 as it is.
+
+### /status on Discord
+
+- **State**: whether the bot is connected to Discord.
+- **Bot token**: fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
+  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable.
+- **Discord user ID**: the ID of your own Discord account, which sends `/status` (`user_id` in
+  `[discord_bot]`). Fill it in only to change it. It always shows as `XXXX`.
+- **Delete the saved bot token and user ID**: tick it and press **Save** to delete both and turn the bot
+  off. It is shown only when one of them is saved.
+
+A saved token or ID is never loaded into this screen, so it cannot be copied from it.
+
+See [/status on Discord](/recslot/settings/discord-status/) for the setup.
 
 ### Crop and resize
 

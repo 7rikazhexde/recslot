@@ -29,6 +29,7 @@ from recslot.gui.session import (
     split_link,
 )
 from recslot.hotkey import Hotkey
+from recslot.i18n import t
 from recslot.prompt import Answer
 from recslot.runner import Outcome
 from recslot.sender import DryRunSender, HotkeyBlockedError
@@ -501,5 +502,24 @@ class TestRecordingFile:
         session.start(FormValues(duration="3s", watch_dir=str(watch), dry_run=True))
         assert session.earlier_recordings == [output / self.NAME]
         assert session.recording_file is None
+        session.stop()
+        session.wait(15)
+
+
+class TestReport:
+    def test_an_idle_session(self, tmp_path: Path) -> None:
+        session, _ = TestRunSession().make(tmp_path)
+        report = session.report("ended")
+        assert report.title == t("report.idle")
+        assert (t("report.last"), "ended") in report.fields
+
+    def test_a_waiting_reservation_goes_on(self, tmp_path: Path) -> None:
+        session, finished = TestRunSession().make(tmp_path)
+        session.start(FormValues(duration="1h", margin="0", dry_run=True))
+        deadline = time.monotonic() + 10
+        while session.progress().status is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert session.report().title in (t("report.waiting"), t("report.recording"))
+        assert session.running and finished == []
         session.stop()
         session.wait(15)

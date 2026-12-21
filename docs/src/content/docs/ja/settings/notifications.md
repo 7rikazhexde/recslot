@@ -4,6 +4,8 @@ title: Discord への通知
 
 録画を開始したときと、録画が終わったとき（録画時間と移動したファイルを含む）に、Webhook を使って Discord のチャンネルに通知できます。
 
+必要なときに状態を確かめるには、[Discord の /status](/recslot/ja/settings/discord-status/) を使います。
+
 :::caution[Webhook URL は秘密の情報です]
 URL を知っている人は誰でも、そのチャンネルに投稿できます。
 プロジェクトのフォルダに置いたり、コミットしたりしないでください。

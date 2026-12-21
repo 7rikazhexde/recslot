@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -24,6 +24,7 @@ from recslot.crop import (
     JobStatus,
     Printer,
 )
+from recslot.discord_bot import ENV_BOT_TOKEN, BotSettings, BotState
 from recslot.gui.app import SELECTOR_WIDTH, RecslotApp
 from recslot.gui.queue_view import (
     BAR_HEIGHT,
@@ -37,6 +38,7 @@ from recslot.gui.queue_view import (
 from recslot.gui.session import ConfirmRequest, FormError, FormValues, Progress
 from recslot.home import hide_home
 from recslot.i18n import t
+from recslot.notify import ENV_WEBHOOK_URL
 from recslot.runner import Outcome
 from recslot.state import Status
 
@@ -64,6 +66,7 @@ class FakePage:
         self.controls: list[ft.Control] = []
         self.dialogs: list[Any] = []
         self.platform_brightness = ft.Brightness.LIGHT
+        self.tasks: list[Callable[[], Any]] = []
         self.theme_mode: ft.ThemeMode | None = None
 
     def add(self, *controls: ft.Control) -> None:
@@ -71,6 +74,9 @@ class FakePage:
 
     def update(self) -> None:
         pass
+
+    def run_task(self, handler: Callable[[], Any]) -> None:
+        self.tasks.append(handler)  # started by the real page; kept here to look at
 
     def show_dialog(self, dialog: object) -> None:
         self.dialogs.append(dialog)
@@ -979,3 +985,291 @@ class TestWindow:
         asyncio.run(app.app._open_crop_select(None))
         assert asked == [t("gui.dialog.select_video")]
         assert app.page.dialogs == []
+
+
+# Made up: not a real token or user.
+BOT_TOKEN = "AAAA.bbbb.cccc-dddd_secret"
+BOT_USER = "123456789012345678"
+
+
+class FakeEnvironment:
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def read(self, name: str) -> str | None:
+        return self.values.get(name)
+
+    def write(self, name: str, value: str | None) -> None:
+        if value is None:
+            self.values.pop(name, None)
+        else:
+            self.values[name] = value
+
+
+class FakeBot:
+    made: ClassVar[list["FakeBot"]] = []
+
+    def __init__(self, settings: BotSettings, report: object, on_event: object) -> None:
+        self.settings, self.report, self.on_event = settings, report, on_event
+        self.state = BotState.OFF
+        FakeBot.made.append(self)
+
+    def start(self) -> None:
+        self.state = BotState.CONNECTED
+
+    def close(self) -> None:
+        self.state = BotState.OFF
+
+
+def labelled(control: object, label: str) -> Any:
+    """The control with ``label`` somewhere below ``control``."""
+    if getattr(control, "label", None) == label:
+        return control
+    below = list(getattr(control, "controls", None) or [])
+    below.append(getattr(control, "content", None))
+    for child in below:
+        found = labelled(child, label) if child is not None else None
+        if found is not None:
+            return found
+    return None
+
+
+class TestBot:
+    @pytest.fixture(autouse=True)
+    def _fakes(self, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+        FakeBot.made = []
+        app.app.environment = FakeEnvironment()  # type: ignore[assignment]
+        start = app.app.start_bot
+        monkeypatch.setattr(app.app, "start_bot", lambda: start(FakeBot))  # type: ignore[arg-type]
+        monkeypatch.setenv(ENV_BOT_TOKEN, "")  # put back after the test
+
+    def save(self, app: App, token: str = "", user: str = "", remove: bool = False) -> Any:
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        dialog = app.page.dialogs[-1]
+        if token:
+            labelled(dialog, t("gui.settings.new_token")).value = token
+        if user:
+            labelled(dialog, t("gui.settings.bot_user_id")).value = user
+        labelled(dialog, t("gui.settings.remove_bot")).value = remove
+        app.dialog_button(t("gui.button.save"))()
+        return dialog
+
+    def test_a_token_saved_after_the_shell_started(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Saved for the user, but not in this process's environment.
+        app.app.environment.write(ENV_BOT_TOKEN, BOT_TOKEN)
+        monkeypatch.delenv(ENV_BOT_TOKEN, raising=False)
+        app.app.config = parse_config({"discord_bot": {"user_id": BOT_USER}})
+        app.app.start_bot()
+        assert [bot.settings.token for bot in FakeBot.made] == [BOT_TOKEN]
+
+    def test_a_webhook_saved_after_the_shell_started(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        url = "https://discord.com/api/webhooks/1/x"
+        app.app.environment.write(ENV_WEBHOOK_URL, url)
+        monkeypatch.delenv(ENV_WEBHOOK_URL, raising=False)
+        settings, problem = app.app._notify_settings()
+        assert problem is None and settings is not None and settings.webhook_url == url
+
+    def test_the_state_has_a_color(self, app: App) -> None:
+        assert app.app._bot_status_color() is None  # off
+        self.save(app, BOT_TOKEN)  # no user ID
+        assert app.app._bot_status_color() == ft.Colors.ERROR
+        self.save(app, user=BOT_USER)
+        assert app.app._bot_status_color() in (ft.Colors.GREEN_300, ft.Colors.GREEN_800)
+        FakeBot.made[0].state = BotState.CONNECTING
+        assert app.app._bot_status_color() is None
+
+    @pytest.mark.parametrize(("token", "user"), [(BOT_TOKEN, ""), ("", BOT_USER)])
+    def test_half_set_up_warns_and_deleting_says_saved(
+        self, app: App, token: str, user: str
+    ) -> None:
+        self.save(app, token, user)
+        app.app._drain()
+        assert app.app.notice.visible and app.app.notice_count == 1
+        assert app.app._bot_status_color() == ft.Colors.ERROR
+
+        self.save(app, remove=True)
+        app.app._drain()
+        assert app.app.notice.visible and app.app.notice_count == 0
+        assert app.app.notice_text.value == t("gui.log.settings_saved", path=app.app.config_path)
+        assert app.app._bot_status() == t("gui.settings.bot_off")
+
+    @pytest.mark.parametrize(
+        ("token", "user", "wrong"),
+        [
+            (BOT_USER, "", "gui.settings.new_token"),  # the ID in the token field
+            ("", BOT_TOKEN, "gui.settings.bot_user_id"),  # the token in the ID field
+        ],
+    )
+    def test_a_value_in_the_wrong_field(self, app: App, token: str, user: str, wrong: str) -> None:
+        before = app.app.config_path.read_bytes() if app.app.config_path.exists() else None
+        dialog = self.save(app, token, user)
+        assert app.page.dialogs[-1] is dialog  # still open
+        assert labelled(dialog, t(wrong)).error
+        assert app.page.tasks  # scrolls to the field
+        shown = [c for c in dialog.content.content.controls if isinstance(c, ft.Text)]
+        assert shown and shown[-1].visible and shown[-1].value == t("gui.settings.bot_wrong")
+        assert app.app.environment.read(ENV_BOT_TOKEN) is None and FakeBot.made == []
+        after = app.app.config_path.read_bytes() if app.app.config_path.exists() else None
+        assert after == before
+
+    def test_off_by_default(self, app: App) -> None:
+        app.app.start_bot()
+        assert FakeBot.made == [] and app.app._bot_status() == t("gui.settings.bot_off")
+
+    def test_saving_starts_it_and_keeps_the_token_secret(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        (bot,) = FakeBot.made
+        assert bot.settings == BotSettings(BOT_TOKEN, BOT_USER)
+        assert app.app.environment.read(ENV_BOT_TOKEN) == BOT_TOKEN
+        written = app.app.config_path.read_text(encoding="utf-8")
+        assert BOT_USER in written and BOT_TOKEN not in written
+        assert BOT_TOKEN not in app.shown_log and BOT_USER not in app.shown_log
+        assert app.app._bot_status() == t("gui.settings.bot_connected")
+
+    def test_nothing_saved_is_in_the_window(
+        self, app: App, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(ft.TextField, "update", lambda self: None)
+        labels = [t("gui.settings.new_token"), t("gui.settings.bot_user_id")]
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        assert [labelled(app.page.dialogs[-1], name).value for name in labels] == ["", ""]
+        self.save(app, BOT_TOKEN, BOT_USER)
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        for name in labels:
+            shown = labelled(app.page.dialogs[-1], name)
+            stand_in = shown.value
+            assert set(stand_in) == {"X"} and shown.obscuring_character == "X"
+            assert shown.password and not shown.can_reveal_password
+            shown.on_focus(None)
+            assert shown.value == ""
+            shown.on_blur(None)
+            assert shown.value == stand_in
+
+        app.dialog_button(t("gui.button.save"))()  # saved as it is: both stay
+        assert app.app.environment.read(ENV_BOT_TOKEN) == BOT_TOKEN
+        assert app.app.config.bot.user_id == BOT_USER and len(FakeBot.made) == 1
+
+    def test_deleting_removes_the_user_id_too(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        self.save(app, remove=True)
+        assert app.app.environment.read(ENV_BOT_TOKEN) is None
+        assert BOT_USER not in app.app.config_path.read_text(encoding="utf-8")
+
+    def test_a_new_token_pasted_beside_the_stand_in(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        shown = labelled(app.page.dialogs[-1], t("gui.settings.new_token"))
+        shown.value += "EEEE.ffff.gggg"
+        app.dialog_button(t("gui.button.save"))()
+        assert app.app.environment.read(ENV_BOT_TOKEN) == "EEEE.ffff.gggg"
+
+    def test_other_settings_leave_it_connected(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        self.save(app, user=BOT_USER)
+        assert len(FakeBot.made) == 1
+
+    def test_saving_again_retries_a_refused_one(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        FakeBot.made[0].state = BotState.FAILED
+        self.save(app, user=BOT_USER)
+        assert len(FakeBot.made) == 2
+
+    def test_saving_again_retries_one_still_trying(self, app: App) -> None:
+        # As after the network was back: Save tries at once, without the wait.
+        self.save(app, BOT_TOKEN, BOT_USER)
+        FakeBot.made[0].state = BotState.CONNECTING
+        self.save(app)
+        assert len(FakeBot.made) == 2 and FakeBot.made[0].state is BotState.OFF
+
+    def test_removing_the_token_ends_it(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        self.save(app, user=BOT_USER, remove=True)
+        assert FakeBot.made[0].state is BotState.OFF and app.app.bot is None
+        assert app.app.environment.read(ENV_BOT_TOKEN) is None
+
+    @pytest.mark.parametrize(("token", "user"), [("client-secret", BOT_USER), (BOT_TOKEN, "me")])
+    def test_a_wrong_value_saves_nothing(self, app: App, token: str, user: str) -> None:
+        before = len(app.page.dialogs)
+        self.save(app, token, user)
+        assert len(app.page.dialogs) == before + 1  # still open, with the reason
+        assert app.app.environment.read(ENV_BOT_TOKEN) is None and FakeBot.made == []
+        assert not app.app.config_path.exists()
+
+    def test_a_token_without_a_user_is_reported_once(self, app: App) -> None:
+        self.save(app, BOT_TOKEN)
+        self.save(app)
+        assert FakeBot.made == []
+        assert app.shown_log.count(t("error.bot.no_user_id")) == 1
+
+    def test_its_events_reach_the_log(self, app: App) -> None:
+        self.save(app, BOT_TOKEN, BOT_USER)
+        FakeBot.made[0].on_event("cannot connect", "warn")  # type: ignore[operator]
+        app.app._drain()
+        assert app.app.log_entries[-1][0] == "warn" and "cannot connect" in app.shown_log
+
+    def test_its_warning_closes_once_connected(self, app: App) -> None:
+        self.save(app, BOT_TOKEN)  # without a user ID
+        app.app._drain()
+        assert app.app.notice.visible and t("error.bot.no_user_id") in app.app.notice_text.value
+        self.save(app, user=BOT_USER)
+        app.app._drain()
+        assert app.app.notice_count == 0 and not app.app.notice.visible
+
+        # Lost and back; a warning while connected stays.
+        bot = FakeBot.made[0]
+        bot.state = BotState.CONNECTING
+        bot.on_event("lost", "warn")  # type: ignore[operator]
+        app.app._drain()
+        assert app.app.notice_count == 1
+        bot.state = BotState.CONNECTED
+        app.app._drain()
+        assert not app.app.notice.visible
+        bot.on_event("not answered", "warn")  # type: ignore[operator]
+        app.app._drain()
+        assert app.app.notice.visible
+
+    def test_another_warning_is_not_closed_with_it(self, app: App) -> None:
+        self.save(app, BOT_TOKEN)
+        app.app._log("the stop key was not sent", "warn")
+        self.save(app, user=BOT_USER)
+        app.app._drain()
+        assert app.app.notice.visible and app.app.notice_count == 2
+
+    def test_deleting_and_entering_exclude_each_other(self, app: App) -> None:
+        app.app.environment.write(ENV_WEBHOOK_URL, "https://discord.com/api/webhooks/1/x")
+        self.save(app, BOT_TOKEN, BOT_USER)
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        dialog = app.page.dialogs[-1]
+        for field, box in (("new_token", "remove_bot"), ("new_url", "remove_url")):
+            entry = labelled(dialog, t(f"gui.settings.{field}"))
+            delete = labelled(dialog, t(f"gui.settings.{box}"))
+            before, entry.value = entry.value, "typed"
+            delete.value = True
+            delete.on_change(None)
+            assert entry.disabled and entry.value == ""
+            delete.value = False
+            delete.on_change(None)
+            assert not entry.disabled and entry.value == before
+
+
+class TestSettingsFile:
+    def line(self, app: App) -> Any:
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        return app.app._settings_file_line()
+
+    def test_a_link_that_shows_the_file(self, app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+        app.app.config_path.write_text("lead = 5\n", encoding="utf-8")
+        shown: list[str] = []
+        monkeypatch.setattr(app.app, "_reveal", shown.append)
+        label, link = self.line(app).spans
+        assert label.text == t("gui.settings.file") and link.text.endswith("config.toml")
+        link.on_click(None)
+        assert shown == [link.text]
+
+    def test_says_when_there_is_no_file_yet(self, app: App) -> None:
+        app.app.config_path.unlink(missing_ok=True)
+        assert self.line(app).spans[-1].text == t("gui.settings.file_not_yet")

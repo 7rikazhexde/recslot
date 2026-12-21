@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from recslot import capture
 from recslot.cli import (
     USER_ERRORS,
     GalleryReader,
@@ -39,6 +40,7 @@ from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
+from recslot.report import Report, build_report
 from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, format_size
 from recslot.state import AlreadyRunningError, RunState, StateStore, Status, is_process_alive
 
@@ -568,6 +570,24 @@ class RunSession:
         # Once recording, show when the start key was actually sent.
         started = state.recording_started_at or state.start_at
         return Progress(state.status, remaining, started, state.stop_at)
+
+    def report(self, last_result: str = "") -> Report:
+        """The answer to ``/status``; takes a few seconds while recording, and changes nothing."""
+        # A reservation made with ``recslot run`` is in the state file too, but not its folder.
+        folder = self._watch_dir if self.running else None
+        if folder is None:
+            folder, _ = resolve_watch_dir(
+                None, self._config, self._gallery_reader or capture.read_gallery_dir
+            )
+        return build_report(
+            self._store.active_state(is_process_alive),
+            self._clock.now(),
+            recorder=self._config.detect.recorder(),
+            recording_file=self.recording_file if self.running else None,
+            watch_dir=folder,
+            jobs=self.crop_queue.snapshot(),
+            last_result=last_result,
+        )
 
     def _look_for_file(self, started_at: datetime) -> None:
         """Find the recording's file once, in the background: a large folder takes a while."""

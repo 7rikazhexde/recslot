@@ -24,6 +24,13 @@ from recslot.config import (
     parse_config,
 )
 from recslot.crop import AUTO_CROP, JobStatus, preset_label
+from recslot.discord_bot import (
+    ENV_BOT_TOKEN,
+    BotError,
+    BotState,
+    DiscordBot,
+    resolve_bot_settings,
+)
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
@@ -81,8 +88,11 @@ from recslot.settings import (
     SettingsForm,
     UserEnvironment,
     apply_form,
+    check_new_bot_token,
+    check_new_bot_user_id,
     form_from_raw,
     read_raw,
+    update_bot_token_env,
     update_webhook_env,
 )
 from recslot.settings import save as save_settings
@@ -119,6 +129,53 @@ MIN_WIDTH = 960
 # mark, so without a fixed width it grows and shrinks with the choice.
 SELECTOR_WIDTH = 244
 
+# What every character of a secret looks like in the settings.
+MASK = "X"
+# Where the settings scroll to when a field of the bot is wrong.
+BOT_SECTION = "bot"
+
+
+class SecretField:
+    """An entry for a secret. A saved one is never put into the window, not even masked:
+    only a stand-in shows that there is one, so nothing real can be copied out of it."""
+
+    STAND_IN = MASK * 16
+
+    def __init__(self, label: str, hint: str, saved: bool) -> None:
+        self.resting = self.STAND_IN if saved else ""
+        self.control = ft.TextField(
+            label=label,
+            hint_text=hint,
+            value=self.resting,
+            password=True,
+            obscuring_character=MASK,
+            on_focus=self._focus,
+            error_max_lines=3,  # the reason is long, and the field half the width
+            on_blur=self._blur,
+            dense=True,
+            expand=True,
+        )
+
+    def typed(self) -> str:
+        """What was entered, or "" for no change."""
+        # A paste can arrive before the stand-in is cleared.
+        return (self.control.value or "").replace(self.STAND_IN, "").strip()
+
+    def block(self, blocked: bool) -> None:
+        self.control.disabled = blocked
+        self.control.value = "" if blocked else self.resting
+
+    def _focus(self, e: ft.Event[ft.TextField]) -> None:
+        if self.control.value == self.STAND_IN:
+            self.control.value = ""
+            self.control.update()
+
+    def _blur(self, e: ft.Event[ft.TextField]) -> None:
+        if not self.control.value and not self.control.disabled:
+            self.control.value = self.resting
+            self.control.update()
+
+
 # Below this page height the countdown is smaller, and an open log leaves the list of
 # videos room for one line only: the list shrank to nothing at the minimum height.
 SHORT_HEIGHT = 760
@@ -142,6 +199,12 @@ def format_remaining(seconds: int) -> str:
     hours, rest = divmod(seconds, 3600)
     minutes, secs = divmod(rest, 60)
     return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+
+
+def _keyed(key: str, control: ft.Column) -> ft.Column:
+    """Give a control a key that the column around it can scroll to."""
+    control.key = ft.ScrollKey(key)
+    return control
 
 
 def _section(title: str, *controls: ft.Control, gap: int = 6) -> ft.Column:
@@ -178,6 +241,11 @@ class RecslotApp:
         self.dismiss_queue: queue.Queue[ConfirmRequest] = queue.Queue()
         self.finished: queue.Queue[tuple[Outcome | None, str | None]] = queue.Queue()
         self.updates: queue.Queue[str] = queue.Queue()
+        self.bot_events: queue.Queue[tuple[str, str]] = queue.Queue()
+        self.bot: DiscordBot | None = None
+        self.bot_problem = ""  # why the bot is off although a token is set
+        self.bot_connected = False
+        self.bot_notices = 0  # how many of the warnings shown are about the bot
         self.open_request: ConfirmRequest | None = None
         self.closing = False
         self.last_result = ""  # how the last run ended; the log may be closed
@@ -959,17 +1027,54 @@ class RecslotApp:
             text_size=13,
         )
         env_url = self.environment.read(ENV_WEBHOOK_URL)
+        env_token = self.environment.read(ENV_BOT_TOKEN)
         file_url = self.config.discord.webhook_url if self.config.discord else None
         new_url = ft.TextField(
             label=t("gui.settings.new_url"),
             hint_text=t("gui.settings.new_url_hint"),
             password=True,
+            obscuring_character=MASK,
             dense=True,
         )
-        remove_env = ft.Checkbox(
-            label=t("gui.settings.remove_env", name=ENV_WEBHOOK_URL),
+
+        def remove_url_changed(e: ft.Event[ft.Checkbox]) -> None:
+            # Either a new one or none: never both at once.
+            new_url.disabled = bool(remove_url.value)
+            new_url.value = ""
+            self.page.update()
+
+        remove_url = ft.Checkbox(
+            label=t("gui.settings.remove_url"),
             visible=env_url is not None,
+            on_change=remove_url_changed,
         )
+        new_token = SecretField(
+            t("gui.settings.new_token"),
+            t("gui.settings.new_url_hint"),
+            saved=bool(env_token or self.config.bot.token),
+        )
+        bot_user_id = SecretField(
+            t("gui.settings.bot_user_id"),
+            t("gui.settings.new_url_hint"),
+            saved=bool(values.bot_user_id),
+        )
+
+        def remove_bot_changed(e: ft.Event[ft.Checkbox]) -> None:
+            for secret in (new_token, bot_user_id):
+                secret.block(bool(remove_bot.value))
+            self.page.update()
+
+        remove_bot = ft.Checkbox(
+            label=t("gui.settings.remove_bot"),
+            visible=bool(env_token or values.bot_user_id),
+            on_change=remove_bot_changed,
+        )
+
+        def chosen_user_id() -> str:
+            if remove_bot.value:
+                return ""
+            return bot_user_id.typed() or values.bot_user_id
+
         error = ft.Text(problem, color=ft.Colors.ERROR, size=13, visible=bool(problem))
         crop_width = field(
             t("gui.settings.resize_width"),
@@ -1042,14 +1147,42 @@ class RecslotApp:
                 resize_width=crop_width.value or "",
                 crop_presets=[(n.value or "", r.value or "") for n, r in preset_rows],
                 language=language.value or "",
+                bot_user_id=chosen_user_id(),
             )
+            # The fields for the bot are checked one by one, so that the wrong one is marked.
+            wrong_bot = False
+            for secret, check in (
+                (new_token, check_new_bot_token),
+                (bot_user_id, check_new_bot_user_id),
+            ):
+                try:
+                    check(secret.typed())
+                    secret.control.error = None
+                except ConfigError as exc:
+                    secret.control.error = str(exc)
+                    wrong_bot = True
+            if wrong_bot:
+                error.value = t("gui.settings.bot_wrong")
+                error.visible = True
+                self.page.update()
+
+                async def show_bot() -> None:
+                    await scrolled.scroll_to(scroll_key=BOT_SECTION, duration=300)
+
+                self.page.run_task(show_bot)
+                return
             try:
                 data = apply_form(raw, form)
                 # Check everything before writing anything.
                 parse_config(data, source=t("gui.settings.title"))
-                env_message = update_webhook_env(
-                    new_url.value or "", bool(remove_env.value), self.environment
-                )
+                env_messages = [
+                    update_webhook_env(
+                        new_url.value or "", bool(remove_url.value), self.environment
+                    ),
+                    update_bot_token_env(
+                        new_token.typed(), bool(remove_bot.value), self.environment
+                    ),
+                ]
                 config = save_settings(self.config_path, data)
             except (ConfigError, OSError) as exc:
                 error.value = str(exc)
@@ -1057,22 +1190,19 @@ class RecslotApp:
                 self.page.update()
                 return
             self.page.pop_dialog()
-            if env_message:
+            for env_message in filter(None, env_messages):
                 self._log(env_message)
-            self._announce(t("gui.log.settings_saved", path=self.config_path))
-            if (config.language or "") != (self.config.language or ""):
-                self._announce(t("gui.log.language_restart"))
+            language_changed = (config.language or "") != (self.config.language or "")
+            # First, so that a warning it closes does not take the answer with it.
             self._apply_config(config)
+            self._announce(t("gui.log.settings_saved", path=self.config_path))
+            if language_changed:
+                self._announce(t("gui.log.language_restart"))
             self._log_config("settings saved")
             self.page.update()
 
         settings_controls: list[ft.Control] = [
-            ft.Text(
-                t("gui.settings.file", path=self.config_path),
-                size=12,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-                selectable=True,
-            ),
+            self._settings_file_line(),
             ft.Text(t("gui.settings.blank_default"), size=12),
             _section(t("gui.settings.display"), ft.Row([language])),
             _section(
@@ -1085,10 +1215,34 @@ class RecslotApp:
                 t("gui.settings.discord"),
                 ft.Text(url_status(), size=12, selectable=False),
                 new_url,
-                remove_env,
+                remove_url,
                 ft.Row([username, mention], spacing=8),
                 ft.Text(t("gui.settings.events"), size=12),
                 ft.Row(list(events.values()), wrap=True, spacing=4),
+            ),
+            _keyed(
+                BOT_SECTION,
+                _section(
+                    t("gui.settings.bot"),
+                    ft.Text(t("gui.settings.bot_help"), size=12),
+                    ft.Text(
+                        spans=[
+                            ft.TextSpan(t("gui.settings.bot_state")),
+                            ft.TextSpan(
+                                self._bot_status(),
+                                style=ft.TextStyle(color=self._bot_status_color()),
+                            ),
+                        ],
+                        size=12,
+                    ),
+                    ft.Row(
+                        [new_token.control, bot_user_id.control],
+                        spacing=8,
+                        # Tops in line, when the reason under one of them makes it taller.
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                    ),
+                    remove_bot,
+                ),
             ),
             _section(
                 t("gui.settings.crop"),
@@ -1105,7 +1259,6 @@ class RecslotApp:
                     ]
                 ),
             ),
-            error,
         ]
         self.page.show_dialog(
             ft.AlertDialog(
@@ -1118,16 +1271,24 @@ class RecslotApp:
                     # scrollbar that appears only on hover hides that there is more.
                     content=ft.Column(
                         [
-                            ft.Container(
-                                padding=ft.Padding.only(right=SCROLLBAR_GUTTER),
-                                content=ft.Column(
-                                    settings_controls,
-                                    spacing=12,
-                                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                                ),
-                            )
+                            scrolled := ft.Column(
+                                [
+                                    ft.Container(
+                                        padding=ft.Padding.only(right=SCROLLBAR_GUTTER),
+                                        content=ft.Column(
+                                            settings_controls,
+                                            spacing=12,
+                                            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                        ),
+                                    )
+                                ],
+                                scroll=ft.ScrollMode.ALWAYS,
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                expand=True,
+                            ),
+                            # Outside the scrolled part: seen wherever the user has scrolled to.
+                            error,
                         ],
-                        scroll=ft.ScrollMode.ALWAYS,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                 ),
@@ -1156,11 +1317,12 @@ class RecslotApp:
         self._refresh_notify()
         self._refresh_crop()
         self._refresh_watch_dir()
+        self.start_bot()
         self.page.update()
 
     def _notify_settings(self) -> tuple[DiscordSettings | None, str | None]:
         try:
-            return resolve_settings(self.config.discord, os.environ), None
+            return resolve_settings(self.config.discord, self._secret_environ()), None
         except NotifyError as exc:
             return None, str(exc)
 
@@ -1411,7 +1573,7 @@ class RecslotApp:
         self.notice.visible = True
 
     def _hide_notice(self) -> None:
-        self.notice_count = 0
+        self.notice_count = self.bot_notices = 0
         self.notice_until = None
         self.notice.visible = False
 
@@ -1458,6 +1620,21 @@ class RecslotApp:
             self.session.recording_file = None
         self._show_queue()
         self.page.update()
+
+    def _settings_file_line(self) -> ft.Text:
+        """Where the settings are saved, as a link that shows the file in Explorer."""
+        shown = hide_home(str(self.config_path))
+        spans = [
+            ft.TextSpan(t("gui.settings.file")),
+            ft.TextSpan(
+                shown,
+                style=ft.TextStyle(color=ft.Colors.PRIMARY, decoration=ft.TextDecoration.UNDERLINE),
+                on_click=lambda e: self._reveal(shown),
+            ),
+        ]
+        if not self.config_path.is_file():
+            spans.append(ft.TextSpan(t("gui.settings.file_not_yet")))
+        return ft.Text(spans=spans, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
 
     def _append_spans(self, line: str) -> None:
         """Add a line as spans; an output path becomes a link that shows it in Explorer."""
@@ -1573,6 +1750,69 @@ class RecslotApp:
 
     # ---------------------------------------------------------------- ticker
 
+    def start_bot(self, make: Callable[..., DiscordBot] = DiscordBot) -> None:
+        """Answer ``/status`` as the settings say; keeps a running bot they do not change."""
+        try:
+            settings, problem = resolve_bot_settings(self.config.bot, self._secret_environ()), ""
+        except BotError as exc:
+            settings, problem = None, str(exc)
+        if problem and problem != self.bot_problem:
+            self._log_bot(t("bot.stopped", error=problem), "warn")
+        elif not problem and settings is None:
+            self._forget_bot_notice()  # turned off
+        self.bot_problem = problem
+        if self.bot is not None:
+            # Saving the settings again is the way to try at once, after the network is back.
+            if self.bot.settings == settings and self.bot.state is BotState.CONNECTED:
+                return
+            self.bot.close()
+            self.bot = None
+        if settings is not None:
+            self.bot = make(
+                settings,
+                lambda: self.session.report(self.last_result),
+                lambda message, level: self.bot_events.put((message, level)),
+            )
+            self.bot.start()
+
+    def _secret_environ(self) -> dict[str, str]:
+        """The environment, with the webhook and the token saved for the user filled in.
+
+        A window started from a shell opened before they were saved has an environment
+        without them, while the settings screen reads them where they are saved.
+        """
+        environ = dict(os.environ)
+        for name in (ENV_WEBHOOK_URL, ENV_BOT_TOKEN):
+            if not environ.get(name, "").strip():
+                saved = self.environment.read(name)
+                if saved:
+                    environ[name] = saved
+        return environ
+
+    def _log_bot(self, message: str, level: str) -> None:
+        before = self.notice_count
+        self._log(message, level)
+        self.bot_notices += self.notice_count - before
+
+    def _forget_bot_notice(self) -> None:
+        """Close a warning about the bot that no longer holds, unless others are shown with it."""
+        if self.bot_notices and self.bot_notices == self.notice_count:
+            self._hide_notice()
+
+    def _bot_status_color(self) -> str | None:
+        """Green once connected, the error color when it cannot run; else the usual text."""
+        if self.bot is not None and self.bot.state is BotState.CONNECTED:
+            # A darker green on the light theme, so that it stays readable.
+            return ft.Colors.GREEN_300 if self._is_dark() else ft.Colors.GREEN_800
+        if self.bot_problem or (self.bot is not None and self.bot.state is BotState.FAILED):
+            return ft.Colors.ERROR
+        return None
+
+    def _bot_status(self) -> str:
+        if self.bot is not None:
+            return t(f"gui.settings.bot_{self.bot.state.value}")
+        return self.bot_problem or t("gui.settings.bot_off")
+
     def check_for_update(self, find: Callable[[], str | None] = newer_version) -> threading.Thread:
         """Look for a newer release without delaying the window, or its closing."""
 
@@ -1644,6 +1884,12 @@ class RecslotApp:
         self._check_times()
         while not self.updates.empty():
             self._show_update(self.updates.get_nowait())
+        while not self.bot_events.empty():
+            self._log_bot(*self.bot_events.get_nowait())
+        connected = self.bot is not None and self.bot.state is BotState.CONNECTED
+        if connected and not self.bot_connected:
+            self._forget_bot_notice()
+        self.bot_connected = connected
         while not self.lines.empty():
             line = self.lines.get_nowait()
             self._log(line, source=line_source(line))
@@ -1789,6 +2035,7 @@ def main(config_path: Path | None = None, language: str | None = None) -> None:
     async def start(page: ft.Page) -> None:
         app = RecslotApp(page, config, config_error, config_path)
         app.check_for_update()
+        app.start_bot()
         await app.tick()
 
     # The window belongs to the Flet client process; give it recslot's taskbar identity

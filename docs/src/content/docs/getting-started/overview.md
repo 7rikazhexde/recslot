@@ -10,6 +10,7 @@ with ffmpeg.
 - **Scheduled recording**: records the screen with NVIDIA App at the times you set
 - **Crop and resize**: cuts the part you need out of a video and makes it smaller
 - **Discord notifications**: tells you when a recording starts and ends (optional)
+- **`/status` on Discord**: shows the state of a recording while you are away (optional, GUI only)
 
 ## Distribution
 

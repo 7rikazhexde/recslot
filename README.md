@@ -31,7 +31,7 @@ A Python tool for Windows that schedules NVIDIA App recordings, then crops and r
 <img alt="recslot counts down to a reserved recording, records, then crops and resizes the video" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-en.webp" width="960">
 </a>
 
-- **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI)
+- **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI), `/status` on Discord (GUI)
 - **Workflow**: record by operating NVIDIA App with its hotkey → crop and resize with ffmpeg (GPU)
 - **Requirements**: Windows 10 / 11, NVIDIA App, ffmpeg
 

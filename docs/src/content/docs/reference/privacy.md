@@ -18,9 +18,10 @@ of every page. Rejecting removes the cookies of Google Analytics.
 
 ## The recslot application
 
-recslot has no analytics, and your recordings stay on your PC. It connects to the internet in two cases.
+recslot has no analytics, and your recordings stay on your PC. It connects to the internet in three cases.
 
 | | When | What is sent |
 | --- | --- | --- |
 | GitHub | The GUI opens ([update check](/recslot/gui/overview/#updates)) | A request for the latest release page. No data about you or your recordings |
 | Discord | Only if you set up [notifications](/recslot/settings/notifications/) | The messages, to your own webhook. They include the file names of the videos |
+| Discord | Only if you set up [/status](/recslot/settings/discord-status/), while the GUI is open | The connection as your own bot, and the answers to `/status`. They include no file names |

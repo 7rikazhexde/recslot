@@ -31,7 +31,7 @@ NVIDIA App の録画を予約し、録画した動画を ffmpeg でクロップ�
 <img alt="recslot が予約した録画の開始までカウントダウンし、録画のあとに動画をクロップしてリサイズする様子" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-ja.webp" width="960">
 </a>
 
-- **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）
+- **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）、Discord の `/status`（GUI）
 - **処理の流れ**：NVIDIA App をホットキーで操作して録画 → ffmpeg でクロップ、リサイズ（GPU）
 - **動作環境**：Windows 10 / 11、NVIDIA App、ffmpeg
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
 from recslot.detect import NVIDIA_NAME_PATTERN, NVIDIA_PROCESSES, Recorder
+from recslot.discord_bot import BotConfig, check_bot_token, check_user_id
 from recslot.i18n import LanguageError, check_language, t
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
@@ -69,6 +70,7 @@ class Config:
     resize: ResizeConfig = field(default_factory=ResizeConfig)
     detect: DetectConfig = field(default_factory=DetectConfig)
     language: str | None = None
+    bot: BotConfig = field(default_factory=BotConfig)
 
 
 def default_config_path() -> Path:
@@ -104,6 +106,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         "resize",
         "detect",
         "language",
+        "discord_bot",
     }
     unknown = sorted(set(data) - known)
     if unknown:
@@ -139,6 +142,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         resize=_parse_resize(data.get("resize"), data.get("crop"), source),
         detect=_parse_detect(data.get("detect"), source),
         language=language,
+        bot=_parse_bot(data.get("discord_bot"), source),
     )
 
 
@@ -249,6 +253,32 @@ def _parse_margin(value: object, source: str) -> timedelta | None:
     if isinstance(value, int | float) and not isinstance(value, bool) and value >= 0:
         return timedelta(seconds=value)
     raise ConfigError(t("error.config.margin", source=source))
+
+
+def _parse_bot(value: object, source: str) -> BotConfig:
+    if value is None:
+        return BotConfig()
+    table = "[discord_bot]"
+    if not isinstance(value, dict):
+        raise ConfigError(t("error.config.not_table", source=source, table=table))
+    where = f"{source}: {table}"
+    unknown = sorted(set(value) - {"token", "user_id"})
+    if unknown:
+        raise ConfigError(t("error.config.unknown_keys", source=where, keys=", ".join(unknown)))
+    texts: dict[str, str | None] = {}
+    for key, check in (("token", check_bot_token), ("user_id", check_user_id)):
+        item = value.get(key)
+        if key == "user_id" and isinstance(item, int) and not isinstance(item, bool):
+            item = str(item)  # an ID written without quotation marks
+        if item is not None and not isinstance(item, str):
+            raise ConfigError(t("error.config.not_string", source=where, key=key))
+        texts[key] = item.strip() or None if item else None
+        if text := texts[key]:
+            try:
+                check(text)
+            except ValueError as exc:
+                raise ConfigError(f"{where}: {key}: {exc}") from None
+    return BotConfig(texts["token"], texts["user_id"])
 
 
 def _parse_notify(value: object, source: str) -> DiscordConfig | None:

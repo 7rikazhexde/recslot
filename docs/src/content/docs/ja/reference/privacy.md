@@ -19,9 +19,10 @@ title: プライバシー
 ## recslot 本体
 
 recslot 本体にはアクセス解析がなく、録画した動画を PC の外に送ることもありません。
-インターネットに接続するのは、次の 2 つの場合です。
+インターネットに接続するのは、次の 3 つの場合です。
 
 | | 接続するとき | 送る内容 |
 | --- | --- | --- |
 | GitHub | GUI を開いたとき（[更新の確認](/recslot/ja/gui/overview/#更新の確認)） | 最新のリリースのページへの要求。利用者や録画の情報は含まない |
 | Discord | [通知](/recslot/ja/settings/notifications/)を設定した場合だけ | 自分の Webhook への通知。動画のファイル名を含む |
+| Discord | [/status](/recslot/ja/settings/discord-status/) を設定した場合だけ、GUI を開いている間 | 自分の bot としての接続と、`/status` への返事。ファイル名は含まない |

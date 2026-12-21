@@ -43,6 +43,7 @@ recslot-gui = "recslot.gui:main"
 [project.optional-dependencies]
 gui = [
     "flet[desktop]>=1.1.4",
+    "websockets>=15",
 ]
 
 [build-system]

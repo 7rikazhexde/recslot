@@ -175,12 +175,30 @@ def no_nvidia_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_discord_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
     """Never post to a real Discord channel from the tests."""
     monkeypatch.delenv("RECSLOT_DISCORD_WEBHOOK_URL", raising=False)
+    monkeypatch.delenv("RECSLOT_DISCORD_BOT_TOKEN", raising=False)
 
     def refuse(url: str, body: bytes, timeout: float):  # type: ignore[no-untyped-def]
         raise AssertionError("tests must not send real Discord notifications")
 
+    def refuse_bot(*args: object) -> None:
+        raise AssertionError("tests must not connect to the real Discord")
+
+    monkeypatch.setattr("recslot.discord_bot.connect_gateway", refuse_bot)
+    monkeypatch.setattr("recslot.discord_bot.urllib_request", refuse_bot)
     monkeypatch.setattr("recslot.notify.urllib_post", refuse)
     monkeypatch.setattr("recslot.cli.urllib_post", refuse)
+
+    # Nor read or change the variables saved for the user on this PC (HKCU\Environment).
+    saved: dict[str, str] = {}
+    monkeypatch.setattr("recslot.settings.UserEnvironment.read", lambda self, name: saved.get(name))
+
+    def keep(self: object, name: str, value: str | None) -> None:
+        if value is None:
+            saved.pop(name, None)
+        else:
+            saved[name] = value
+
+    monkeypatch.setattr("recslot.settings.UserEnvironment.write", keep)
 
 
 @pytest.fixture

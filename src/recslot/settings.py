@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from recslot.config import Config, ConfigError, parse_config
+from recslot.discord_bot import ENV_BOT_TOKEN, check_bot_token, check_user_id
 from recslot.i18n import t
 from recslot.notify import (
     DEFAULT_EVENTS,
@@ -43,6 +44,7 @@ class SettingsForm:
     crop_presets: list[tuple[str, str]] = field(default_factory=list)
     # "ja", "en", or "" for the Windows display language.
     language: str = ""
+    bot_user_id: str = ""
 
 
 def read_raw(path: Path) -> dict[str, object]:
@@ -60,6 +62,11 @@ def _discord_table(raw: Mapping[str, object]) -> dict[str, object]:
     notify = raw.get("notify")
     table = notify.get("discord") if isinstance(notify, dict) else None
     return table if isinstance(table, dict) else {}
+
+
+def _bot_table(raw: Mapping[str, object]) -> dict[str, object]:
+    bot = raw.get("discord_bot")
+    return bot if isinstance(bot, dict) else {}
 
 
 def _crop_table(raw: Mapping[str, object]) -> dict[str, object]:
@@ -141,6 +148,7 @@ def form_from_raw(raw: Mapping[str, object]) -> SettingsForm:
         discord_events=set(events) if isinstance(events, list) else set(DEFAULT_EVENTS),
         discord_mention=text(discord.get("mention")),
         language=text(raw.get("language")),
+        bot_user_id=text(_bot_table(raw).get("user_id")),
     )
 
 
@@ -187,7 +195,15 @@ def apply_form(raw: Mapping[str, object], form: SettingsForm) -> dict[str, objec
         notify["discord"] = discord
     if notify:
         data["notify"] = notify
-    for key, table in (("crop", _apply_crop(raw, form)), ("resize", _apply_resize(raw, form))):
+    bot = dict(_bot_table(raw))  # keeps a token written there by hand
+    bot.pop("user_id", None)
+    if form.bot_user_id.strip():
+        bot["user_id"] = form.bot_user_id.strip()
+    for key, table in (
+        ("crop", _apply_crop(raw, form)),
+        ("resize", _apply_resize(raw, form)),
+        ("discord_bot", bot),
+    ):
         data.pop(key, None)
         if table:
             data[key] = table
@@ -319,3 +335,45 @@ def update_webhook_env(
         env.pop(ENV_WEBHOOK_URL, None)
         return t("settings.env_removed", name=ENV_WEBHOOK_URL)
     return None
+
+
+def update_bot_token_env(
+    new_token: str,
+    remove: bool,
+    store: UserEnvironment,
+    environ: MutableMapping[str, str] | None = None,
+) -> str | None:
+    """Save or remove RECSLOT_DISCORD_BOT_TOKEN, like the webhook URL; the message never shows it.
+
+    Raises ConfigError for something that cannot be a token.
+    """
+    env: MutableMapping[str, str] = os.environ if environ is None else environ
+    token = new_token.strip()
+    if token:
+        check_new_bot_token(token)
+        store.write(ENV_BOT_TOKEN, token)
+        env[ENV_BOT_TOKEN] = token
+        return t("settings.env_set", name=ENV_BOT_TOKEN, url="****")
+    if remove:
+        store.write(ENV_BOT_TOKEN, None)
+        env.pop(ENV_BOT_TOKEN, None)
+        return t("settings.env_removed", name=ENV_BOT_TOKEN)
+    return None
+
+
+def check_new_bot_user_id(new_user_id: str) -> None:
+    """Raise ConfigError unless ``new_user_id`` is empty or looks like a Discord user ID."""
+    if new_user_id.strip():
+        try:
+            check_user_id(new_user_id.strip())
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from None
+
+
+def check_new_bot_token(new_token: str) -> None:
+    """Raise ConfigError unless ``new_token`` is empty or looks like a bot token."""
+    if new_token.strip():
+        try:
+            check_bot_token(new_token.strip())
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from None
