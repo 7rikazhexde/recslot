@@ -46,3 +46,5 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [24](0024-recording-stops-early.md) | Notice a recording that stops before its planned end | in-progress |
 | [25](0025-discord-status-bot.md) | Answer /status from Discord | in-progress |
 | [26](0026-hint-for-missing-files.md) | Say that a finished video was deleted or moved, and copy its name | in-progress |
+| [27](0027-retry-failed-notifications.md) | Send a Discord notification again after a network failure | open |
+| [28](0028-output-folder-is-recording-folder.md) | Warn when the output folder is where the recorder saves | open |
