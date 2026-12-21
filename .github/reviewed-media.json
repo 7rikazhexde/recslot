@@ -17,8 +17,8 @@
   "docs/public/videos/select-area-ja.jpg": "0abadc53c62223e74b638b8b59cb50833c28bd2789726bdba9a31d345904a8c9",
   "docs/public/videos/select-area-ja.mp4": "5c095e3f057c6179466c6159a26070ed91ddc674290f6f297a4c012d89ba2ab5",
   "docs/src/assets/recslot.png": "9a720a91c7dd1cc676274e5531d9b6b6b47f19f40cfbc9607ee2c9aa02ecc1eb",
-  "docs/src/assets/screenshots/about-en.png": "2846fc1f7fe5eaae53d721298c690e1623ea38cb1960501cfa90dc5d27a2f234",
-  "docs/src/assets/screenshots/about-ja.png": "f6804d96d7b18b80fabce6ab87a3c48ffd1d096fb175f67257d06ab90bd439f5",
+  "docs/src/assets/screenshots/about-en.png": "5a27113c895fa5976133f5060a309072a3476a6c1295cca749b9ce302dc3a4e0",
+  "docs/src/assets/screenshots/about-ja.png": "3c75bc78f894287e96014df0718efcf9e5222c0d67c70078d3b23629d91cc1b2",
   "docs/src/assets/screenshots/cli-run.png": "4c667e9bbe8013bce97d6c4191dfdea781d215860c67868160a9e779ae6fb245",
   "docs/src/assets/screenshots/crop-after.png": "021e01a87d1e416657182c5d08f42070982f40b61b5e21f627cf224e055a4872",
   "docs/src/assets/screenshots/crop-before.png": "c255ee3c6ab021a8dd19da99acc9927f34a1a72ab81f1e0db54837b484741eec",
@@ -38,8 +38,8 @@
   "docs/src/assets/screenshots/settings-ja.png": "d614656520932d5a8f4ffcc86a25a4bb8308380b352cf5ba9e7bb6d327167a04",
   "docs/src/assets/screenshots/update-en.png": "6e442d18b72819e494ce320044cb8ef1ecf0d45d9a4349f69c600a6d6ba95f7c",
   "docs/src/assets/screenshots/update-ja.png": "45a7fbb584dc941847784865f3cc4fb1a48966c59097ed5b725f00f0e1104e89",
-  "docs/src/assets/screenshots/versions-en.png": "dd46da40272e35d0c7ad0e694749caecc9207ab8ea0606297a9941760e807e54",
-  "docs/src/assets/screenshots/versions-ja.png": "f611b9ff4976a9b28c3285d5568425a369b9b6a41853bc3503a74854d0d674be",
+  "docs/src/assets/screenshots/versions-en.png": "bddf0af4157312b04a74a7699217399e4077dad86a1db2228c3c552cfc8f0db4",
+  "docs/src/assets/screenshots/versions-ja.png": "f0fa85fcab2a4ae3d7bdf352767b4437b5256eea69b5ea267cc329eefb60a9d6",
   "src/recslot/gui/assets/recslot.ico": "7c89ee8c68b49097dbf194608979d2e5e641d33cab7cbbceadec0e29cf1903fa",
   "src/recslot/gui/assets/recslot.png": "9a720a91c7dd1cc676274e5531d9b6b6b47f19f40cfbc9607ee2c9aa02ecc1eb"
 }
