@@ -34,7 +34,9 @@ TOKEN = URL.rsplit("/", 1)[1]
 
 
 class FakePost:
-    def __init__(self, *responses: tuple[int, dict[str, str], bytes]) -> None:
+    """Answers in turn, keeping the last answer; an exception in the list is raised."""
+
+    def __init__(self, *responses: tuple[int, dict[str, str], bytes] | OSError) -> None:
         self.responses = list(responses) or [(204, {}, b"")]
         self.calls: list[tuple[str, dict[str, object], float]] = []
 
@@ -42,7 +44,10 @@ class FakePost:
         self, url: str, body: bytes, timeout: float
     ) -> tuple[int, Mapping[str, str], bytes]:
         self.calls.append((url, json.loads(body), timeout))
-        return self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        answer = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        if isinstance(answer, OSError):
+            raise answer
+        return answer
 
 
 class RecordingNotifier:
@@ -219,9 +224,36 @@ class TestDiscordNotifier:
             raise OSError(f"connection refused while posting to {url}")
 
         with pytest.raises(NotifyError) as info:
-            DiscordNotifier(DiscordSettings(URL), post=broken).deliver(Notification("start", "hi"))
+            DiscordNotifier(DiscordSettings(URL), post=broken, sleep=lambda s: None).deliver(
+                Notification("start", "hi")
+            )
         assert TOKEN not in str(info.value)
         assert "****/****" in str(info.value)
+
+    def test_network_error_is_sent_again_twice_at_most(self) -> None:
+        # Reported: on a hotspot just joined, the start notice timed out once and was lost.
+        waits: list[float] = []
+        post = FakePost(TimeoutError("handshake timed out"), OSError("no route"), (204, {}, b""))
+        DiscordNotifier(DiscordSettings(URL), post=post, sleep=waits.append).deliver(
+            Notification("start", "hi")
+        )
+        assert len(post.calls) == 3 and waits == [2.0, 5.0]
+
+    def test_network_error_gives_up_after_three_tries(self) -> None:
+        post = FakePost(OSError("a"), OSError("b"), OSError("c"), (204, {}, b""))
+        with pytest.raises(NotifyError, match="cannot reach Discord: c"):
+            DiscordNotifier(DiscordSettings(URL), post=post, sleep=lambda s: None).deliver(
+                Notification("start", "hi")
+            )
+        assert len(post.calls) == 3
+
+    def test_refusal_from_discord_is_not_sent_again(self) -> None:
+        post = FakePost((400, {}, b'{"message": "Invalid Form Body"}'), (204, {}, b""))
+        with pytest.raises(NotifyError, match="HTTP 400"):
+            DiscordNotifier(DiscordSettings(URL), post=post, sleep=lambda s: None).deliver(
+                Notification("start", "hi")
+            )
+        assert len(post.calls) == 1
 
     def test_send_runs_in_background_and_filters_events(self) -> None:
         post = FakePost()

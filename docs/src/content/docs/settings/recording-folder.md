@@ -22,8 +22,8 @@ for what counts as a recording.
 hotkey) to `DIR` once the recorder has finished writing it. recslot cannot change where the
 recorder saves files; moving afterwards is how a different destination is achieved. Existing files
 in `DIR` are not overwritten (`name (1).mp4` and so on is used instead). `DIR` may be a folder
-inside the recording folder (for example `Videos\kept`): videos there are not taken for new
-recordings, and each recording is moved and processed once.
+inside the recording folder (for example `Videos\kept`), or the folder the recorder saves in (for
+example `Videos\Desktop`), where the recording stays. Each recording is moved and processed once.
 
 After the stop hotkey, recslot checks the folder again. If a video file is still growing, it warns
 that the recorder may be out of sync (for example, a recording that was already running was

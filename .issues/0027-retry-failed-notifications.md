@@ -1,7 +1,7 @@
 ---
 id: 27
 title: Send a Discord notification again after a network failure
-status: open
+status: done
 labels: [enhancement]
 created: 2026-12-21
 ---
@@ -23,6 +23,13 @@ PC joined it) the start notification failed with a TLS handshake timeout after
 
 ## Tasks
 
-- [ ] Retry on network errors only
-- [ ] Tests
-- [ ] Documentation (en/ja)
+- [x] Retry on network errors only
+- [x] Tests
+- [x] Documentation (en/ja)
+
+## Resolution
+
+A network error (OSError, which includes timeouts) is retried after 2 and 5
+seconds. HTTP answers are not, except one wait after 429 as before. The runner
+waits up to 30 seconds (was 10) for queued notifications at the end. A request
+that timed out after Discord received it may arrive twice.

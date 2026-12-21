@@ -1,7 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 
-from recslot.mover import folder_inside, list_videos, move_new_recordings, unique_destination
+from recslot.mover import list_videos, move_new_recordings, unique_destination
 from tests.conftest import FakeClock
 
 
@@ -137,21 +137,22 @@ def test_output_same_as_the_recording_folder_is_moved_once(tmp_path: Path) -> No
     assert result.moved == [(new, watch / "rec.mp4")]
 
 
-def test_list_videos_skips_a_folder(tmp_path: Path) -> None:
+def test_output_is_the_folder_the_recorder_saves_in(tmp_path: Path) -> None:
+    # Issue #28: --output Videos\\Desktop, where NVIDIA App saves, was left out of the
+    # search, so the new recording was "not found" and nothing was moved or processed.
     watch, _ = make_dirs(tmp_path)
-    (watch / "Desktop" / "a.mp4").write_bytes(b"a")
-    (watch / "kept").mkdir()
-    (watch / "kept" / "b.mp4").write_bytes(b"b")
-    assert list_videos(watch, skip=watch / "kept") == {watch / "Desktop" / "a.mp4"}
+    out = watch / "Desktop"
+    (out / "older.mp4").write_bytes(b"old")
+    before = list_videos(watch)
+    new = out / "rec.mp4"
+    new.write_bytes(b"x" * 100)
 
+    result = move_new_recordings(watch, before, out, FakeClock())
 
-def test_folder_inside(tmp_path: Path) -> None:
-    watch = tmp_path / "Videos"
-    assert folder_inside(watch / "kept", watch) == watch / "kept"
-    assert folder_inside(watch, watch) is None
-    # The recording folder inside the output folder: nothing may be skipped.
-    assert folder_inside(tmp_path, watch) is None
-    assert folder_inside(tmp_path / "out", watch) is None
+    assert result.moved == [(new, new)]
+    assert new.read_bytes() == b"x" * 100
+    assert sorted(p.name for p in out.iterdir()) == ["older.mp4", "rec.mp4"]
+    assert result.pending == []
 
 
 def test_a_crop_output_written_meanwhile_is_not_a_recording(tmp_path: Path) -> None:

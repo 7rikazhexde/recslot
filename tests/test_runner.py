@@ -457,6 +457,29 @@ class TestAfterStop:
         assert (watch / "Desktop" / "older.mp4").exists()
         assert f"MOVE {recording} -> {output / recording.name}" in harness.log
 
+    def test_output_where_the_recorder_saves_keeps_the_recording(
+        self, harness: Harness, tmp_path: Path
+    ) -> None:
+        # Issue #28: --output Videos\\Desktop said "no new recording found".
+        watch = tmp_path / "Videos"
+        output = watch / "Desktop"
+        output.mkdir(parents=True)
+        recording = output / "Desktop 2026.12.11 - 21.00.00.01.mp4"
+        original_send = harness.sender.send
+
+        def recorder(hotkey: Hotkey) -> None:
+            original_send(hotkey)
+            if len(harness.sender.sent) == 1:
+                recording.write_bytes(b"video")
+
+        harness.sender.send = recorder  # type: ignore[method-assign]
+        outcome = harness.runner(schedule(), watch_dir=watch, output_dir=output).run()
+
+        assert outcome is Outcome.COMPLETED
+        assert recording.read_bytes() == b"video"
+        assert f"MOVE {recording} is already in the output folder; left in place" in harness.log
+        assert "no new recording found" not in harness.log
+
     def test_warns_when_no_recording_appeared(self, harness: Harness, tmp_path: Path) -> None:
         watch = tmp_path / "Videos"
         watch.mkdir()

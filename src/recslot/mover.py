@@ -17,8 +17,8 @@ DEFAULT_SETTLE = timedelta(seconds=2)
 MOVING_SUFFIX = ".recslot-moving"
 
 
-def list_videos(directory: Path, skip: Path | None = None) -> set[Path]:
-    """Recordings in ``directory`` and its subfolders, except those inside ``skip``.
+def list_videos(directory: Path) -> set[Path]:
+    """Recordings in ``directory`` and its subfolders.
 
     recslot's own crop/resize outputs are left out.
     """
@@ -28,25 +28,11 @@ def list_videos(directory: Path, skip: Path | None = None) -> set[Path]:
             for path in directory.rglob("*")
             if path.suffix.lower() in VIDEO_EXTENSIONS
             and path.is_file()
-            and (skip is None or not path.is_relative_to(skip))
             # An output still being written (maybe by an earlier run) is not a recording.
             and not is_recslot_output(path, directory)
         }
     except OSError:
         return set()
-
-
-def folder_inside(folder: Path, parent: Path) -> Path | None:
-    """``folder`` if it is a subfolder of ``parent`` (not ``parent`` itself), else None.
-
-    The output folder of ``--output`` may sit inside the recording folder; what is
-    moved there must not be found again as a new recording.
-    """
-    try:
-        inner, outer = folder.resolve(), parent.resolve()
-    except OSError:
-        return None
-    return folder if inner != outer and inner.is_relative_to(outer) else None
 
 
 @dataclass
@@ -105,7 +91,12 @@ def move_new_recordings(
     poll: float = DEFAULT_POLL,
     settle: timedelta = DEFAULT_SETTLE,
 ) -> MoveResult:
-    """Wait for recordings that appeared since ``before`` to be finished, then move them."""
+    """Wait for recordings that appeared since ``before`` to be finished, then move them.
+
+    ``output_dir`` is searched too: it may be the very folder the recorder saves in
+    (``Videos\\Desktop``), and a recording there stays where it is. Videos already in it are in
+    ``before``, and each moved file is added to it, so nothing is moved twice.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     return _handle_new_recordings(
         watch_dir,
@@ -115,7 +106,6 @@ def move_new_recordings(
         timeout=timeout,
         poll=poll,
         settle=settle,
-        skip=folder_inside(output_dir, watch_dir),
     )
 
 
@@ -146,7 +136,6 @@ def _handle_new_recordings(
     timeout: timedelta,
     poll: float,
     settle: timedelta,
-    skip: Path | None = None,
 ) -> MoveResult:
     result = MoveResult()
     deadline = clock.now() + timeout
@@ -154,7 +143,7 @@ def _handle_new_recordings(
     stable_since: dict[Path, datetime] = {}
     while True:
         now = clock.now()
-        new = sorted(list_videos(watch_dir, skip) - before)
+        new = sorted(list_videos(watch_dir) - before)
         for path in new:
             try:
                 size = path.stat().st_size
@@ -172,7 +161,7 @@ def _handle_new_recordings(
                 # The destination may be in watch_dir too (--output inside it, or the
                 # same folder): it is handled, not a new recording.
                 before = before | {path, destination}
-        remaining = sorted(list_videos(watch_dir, skip) - before)
+        remaining = sorted(list_videos(watch_dir) - before)
         if result.moved and not remaining:
             return result
         if now >= deadline:

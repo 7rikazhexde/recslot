@@ -44,7 +44,8 @@ WATCH_CONFIRM = timedelta(seconds=5)
 # The same right before the stop hotkey, where a recording that goes on must not wait long.
 STOP_CONFIRM_SECONDS = 2.0
 # How long to wait for notifications still being sent when the run ends.
-NOTIFY_FLUSH_TIMEOUT = 10.0
+# Long enough for a notification that is sent again after network errors.
+NOTIFY_FLUSH_TIMEOUT = 30.0
 # Extra time allowed on top of a measured check duration.
 DETECT_LEAD_SLACK = timedelta(seconds=1)
 
@@ -424,7 +425,10 @@ class Runner:
     def _move_recordings(self, watch_dir: Path, output_dir: Path) -> None:
         result = move_new_recordings(watch_dir, self._videos_before, output_dir, self._clock)
         for source, destination in result.moved:
-            self._log.event("MOVE", f"{source} -> {destination}")
+            if destination == source:
+                self._log.event("MOVE", f"{source} is already in the output folder; left in place")
+            else:
+                self._log.event("MOVE", f"{source} -> {destination}")
             self._moved.append(destination)
             self.moved_files[source] = destination
         for path in result.pending:

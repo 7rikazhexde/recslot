@@ -30,6 +30,8 @@ ALLOWED_HOSTS = {"discord.com", "discordapp.com", "ptb.discord.com", "canary.dis
 WEBHOOK_PATH = "/api/webhooks/"
 SEND_TIMEOUT = 5.0
 MAX_RETRY_WAIT = 10.0
+# Waits before sending again after a network error (no connection, a timeout).
+NETWORK_RETRY_WAITS = (2.0, 5.0)
 COLORS = {"start": 0x43A047, "complete": 0x1E88E5, "warn": 0xFB8C00, "error": 0xE53935}
 
 
@@ -193,14 +195,22 @@ class DiscordNotifier:
     def deliver(self, notification: Notification) -> None:
         """Send now, on the calling thread. Raises NotifyError (with the URL masked)."""
         body = json.dumps(build_payload(self.settings, notification)).encode("utf-8")
-        for attempt in range(2):
+        network_waits = list(NETWORK_RETRY_WAITS)
+        rate_limited = False
+        while True:
             try:
                 status, headers, response = self.post(self.settings.webhook_url, body, self.timeout)
             except OSError as exc:
+                # A weak network (a hotspot just joined) often works a few seconds later.
+                # An answer from Discord is not retried: it would refuse the same body again.
+                if network_waits:
+                    self.sleep(network_waits.pop(0))
+                    continue
                 raise NotifyError(self._clean(f"cannot reach Discord: {exc}")) from None
             if 200 <= status < 300:
                 return
-            if status == 429 and attempt == 0:
+            if status == 429 and not rate_limited:
+                rate_limited = True
                 self.sleep(min(_retry_after(headers, response), MAX_RETRY_WAIT))
                 continue
             raise NotifyError(self._clean(f"Discord returned HTTP {status}: {_reason(response)}"))

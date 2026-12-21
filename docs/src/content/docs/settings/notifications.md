@@ -82,6 +82,8 @@ test message after a confirmation.
 
 ## How it is sent
 
-Notifications are sent in the background with a 5-second timeout; a failed notification is
-logged as a warning and never stops the recording. With `--dry-run` nothing is sent. Full paths are
+Notifications are sent in the background, in order, with a 5-second timeout. On a network error
+(no connection, a timeout) a notification is sent again after 2 and 5 seconds, so at most three
+times; an answer from Discord that refuses it (a wrong webhook) is not retried. A failed
+notification is logged as a warning and never stops the recording. With `--dry-run` nothing is sent. Full paths are
 not sent, only file names.
