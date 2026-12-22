@@ -4,8 +4,8 @@ config:
   # whole sentences, so a line-length limit does not fit either README.
   MD013: false
   # The READMEs open with HTML: a <picture> banner that follows the dark/light
-  # theme, and a centred row of badges. The docs site embeds short videos.
-  # Allow only those elements.
+  # theme, and a centred row of badges. The docs site embeds short videos,
+  # and wraps a light and a dark diagram in a <div> each. Allow only those elements.
   MD033:
     allowed_elements:
       - picture
@@ -15,6 +15,7 @@ config:
       - a
       - br
       - video
+      - div
 
 ignores:
   # Written by semantic-release: one "#" heading per release.

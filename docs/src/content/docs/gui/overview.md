@@ -27,24 +27,40 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 
 ## Start and end times
 
-![How start and end times are read. A start time that passed at most 60 seconds ago records at once; one further in the past cannot start. An end time the same as or before the start is on the next day. When the start is late, a duration keeps its length, and a recording up to an end time is shorter.](../../../assets/diagrams/time-rules-en.svg)
+The start (now or a start time) and the stop (a duration or an end time) combine in four ways.
+The examples in the diagram use a margin of 0 seconds.
+
+<div class="dark:sl-hidden">
+
+![The four combinations of start and stop, with when the recording starts, its length and when it stops, for a reservation started at 10:00:20.](../../../assets/diagrams/time-rules-en-light.svg)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![The four combinations of start and stop, with when the recording starts, its length and when it stops, for a reservation started at 10:00:20.](../../../assets/diagrams/time-rules-en-dark.svg)
+
+</div>
 
 - **Start time**: a time that passed at most 60 seconds ago starts the recording at once. A time
   further in the past gets "(past)", and the reservation cannot start with it. Pressing "Start
   reservation" then shows the reason in red under the start row and under the button, with the
-  current time in it updated every second. Choose "Now" to record right away.
+  current time in it updated every second.
+- **Duration**: counts from when the recording starts. A late start does not change the length.
 - **End time**: a time the same as or before the start is taken as the next day. The label of the
   field changes to "End time (next day)", and a blue note appears below "Start reservation". The
-  reservation can still be started. The stop time is shown with "(next day)" once the reservation
-  has started.
-- **When the start is late**: a duration counts from when the start hotkey is sent, so the
-  recording keeps its length. An end time does not move, so the recording is shorter by the delay.
-  When the end time would pass before the recording starts, the reservation is cancelled without
-  sending a key.
+  reservation can still be started.
+
+:::note[A start time with an end time can record for less]
+In combination 4, the end time does not move when the recording starts later than the start time,
+so the recording is shorter by the delay. For example, a reservation from 10:00 to 10:30 started at
+10:00:20 records for 29 minutes 40 seconds. To keep the length, choose a duration for the stop.
+:::
 
 :::caution[An entry that records for almost 24 hours]
-An end time the same as or a little before the start time records until the next day (10:00 to
-10:00 is 24 hours). Check that the label does not say "End time (next day)" before starting.
+An end time the same as or a little before the start time records until the next day (11:00 to
+10:30 is 23 hours 30 minutes). Check that the label does not say "End time (next day)" before
+starting.
 :::
 
 ## The list of videos
