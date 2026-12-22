@@ -55,12 +55,6 @@ recslot run --now --duration 30m --display 2 --no-sound
 
 To use ffmpeg every time, set it in the [configuration file](/recslot/settings/config-file/#recorder).
 
-:::note[Other windows of the same program are heard too]
-Sound is recorded per program, not per window. A recording of a browser window, for example, also has the
-sound of the other windows and tabs of that browser. To keep them apart, open the other one in a
-different browser, or mute it.
-:::
-
 ## When it cannot record
 
 About 10 seconds before the start (at once with **Now**), recslot looks at the picture. In these cases
@@ -86,6 +80,13 @@ does not end the recording either.
 | Resized | The video keeps its size, and the window is scaled to fit |
 | Minimized | The picture stands still until the window is restored, and the sound goes on. A warning is shown |
 | Closed | Ends, and what was recorded is saved |
+
+## Limitations
+
+- **Sound of one window**: with two or more windows of the same program open, the sound of the chosen window
+  alone cannot be recorded. The picture is of the chosen window only, but the sound is that of the whole
+  program. With a browser, for example, the other windows and tabs of that browser are heard too. Mute the
+  other one, or open it in a different browser.
 
 ## Files during a recording
 
