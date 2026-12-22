@@ -1,6 +1,6 @@
 [project]
 name = "recslot"
-version = "0.7.1"
+version = "0.8.0"
 description = "Schedule NVIDIA App screen recordings on Windows, then crop and resize them with ffmpeg."
 readme = "README.md"
 license = "MIT"

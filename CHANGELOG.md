@@ -1,3 +1,39 @@
+# [v0.8.0](https://github.com/7rikazhexde/recslot/compare/v0.7.1...v0.8.0) (2026-12-22)
+
+## ✨ New Features
+
+- ✨ [`f5b7287`](https://github.com/7rikazhexde/recslot/commit/f5b72876583456a5388e16fb26a3c72c3fd486ac) Record a window or a display with ffmpeg
+- ✨ [`f648ad3`](https://github.com/7rikazhexde/recslot/commit/f648ad34d46ab5a6cbddff7aa5f5bce861fd21b7) Show the recorder in the status
+- ✨ [`bcb7217`](https://github.com/7rikazhexde/recslot/commit/bcb7217b18d41319d383042857994fd8e41843b5) Let the error in the window be closed
+- ✨ [`be0f72c`](https://github.com/7rikazhexde/recslot/commit/be0f72c915b331a5e93687d1dd936e79a9c65ce5) Say in the form that sound is per program
+
+## 🐛 Bug Fixes
+
+- 🐛 [`979163a`](https://github.com/7rikazhexde/recslot/commit/979163ae11f161ad7e9ae1d297dba4af460b76fe) Keep the reason for a past start time current
+
+## 🎨 Code Structure and Format
+
+- 🎨 [`afe6109`](https://github.com/7rikazhexde/recslot/commit/afe6109d26be7897b77dcd2f00455eef47dd2055) Show the note on sound when the pointer is on its field
+
+## 📝 Documentation
+
+- 📝 [`29af315`](https://github.com/7rikazhexde/recslot/commit/29af31577494609933989b4458258ba38bbf9f3e) Show 0.7.1 in the About and Versions pictures
+- 📝 [`bd07b1d`](https://github.com/7rikazhexde/recslot/commit/bd07b1d66d6eeba46d39b5b0f67d950b1e1dd6e1) Say that a start time up to 60 seconds ago still records
+- 📝 [`45dafbd`](https://github.com/7rikazhexde/recslot/commit/45dafbd1eb8632cc3b99aa9f4239541f863ea6ab) Show how start and end times are read, with a diagram
+- 📝 [`ba3093d`](https://github.com/7rikazhexde/recslot/commit/ba3093df575a2050f695df515325a955b0a7e7cf) Draw the start and end time rules in one style
+- 📝 [`83c8192`](https://github.com/7rikazhexde/recslot/commit/83c8192718ef17e5e12cd41dfa4f416717096fd3) Show every start and stop combination in the time diagram
+- 📝 [`5a35434`](https://github.com/7rikazhexde/recslot/commit/5a354347c22859b2db4cc6b9c66e87c432b99fd2) Record the remaining window checks of issue 16
+- 📝 [`c7ecd0c`](https://github.com/7rikazhexde/recslot/commit/c7ecd0c2b91c7b9af314bcf95629563a748f0533) Settle the scope of the recorder choice in issue 29
+- 📝 [`3c71d53`](https://github.com/7rikazhexde/recslot/commit/3c71d53b02edc63c82d5ddc61c44375b6c908525) Describe recording with ffmpeg
+- 📝 [`eb44ad7`](https://github.com/7rikazhexde/recslot/commit/eb44ad7749e1e090ba2bb1652c337bd92a9f68b6) Say that sound is recorded per program
+- 📝 [`e5d3f4a`](https://github.com/7rikazhexde/recslot/commit/e5d3f4aae5605aa0ef1fc2e142f6341aecfc1156) List the sound of one window as a limitation
+- 📝 [`032d545`](https://github.com/7rikazhexde/recslot/commit/032d54561530e79e1c7ec4a0c1b824a336e1ca71) Add issue 33 on videos that are black in a part of the picture
+
+## ⬆️ Dependency Upgrades
+
+- ⬆️ [`5dec5b3`](https://github.com/7rikazhexde/recslot/commit/5dec5b31c3d1cad7d86d47a006f8d2550ed0fcef) Bump actions/upload-pages-artifact
+- ⬆️ [`0665964`](https://github.com/7rikazhexde/recslot/commit/0665964d14454875e53a3564de4546939f870a06) Bump ruff from 0.17.7 to 0.17.8 in the dependencies group
+
 # [v0.7.1](https://github.com/7rikazhexde/recslot/compare/v0.7.0...v0.7.1) (2026-12-21)
 
 ## 🐛 Bug Fixes
