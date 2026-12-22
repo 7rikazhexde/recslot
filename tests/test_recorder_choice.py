@@ -182,11 +182,11 @@ class TestPanel:
 
     def test_the_note_on_sound_is_for_a_window_only(self) -> None:
         """Checks: the note that one program's windows cannot be recorded with separate sound.
-        Expected: beside the sound for a window, not for the whole screen.
+        Expected: shown over the sound field for a window, not for the whole screen.
         """
-        assert not Panel().choose_ffmpeg().sound_info.visible
-        note = Panel().choose_ffmpeg(PLAYER).sound_info
-        assert note.visible and note.tooltip == t("gui.recorder.sound_hint")
+        assert Panel().choose_ffmpeg().sound.tooltip is None
+        sound = Panel().choose_ffmpeg(PLAYER).sound
+        assert sound.tooltip == t("gui.recorder.sound_hint")
 
     def test_no_window_chosen(self) -> None:
         """Checks: the start button with no window chosen.
