@@ -40,6 +40,7 @@ export default defineConfig({
           items: [
             { slug: "getting-started/overview" },
             { slug: "getting-started/installation" },
+            { slug: "getting-started/recorders" },
           ],
         },
         {

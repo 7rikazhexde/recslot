@@ -2,12 +2,12 @@
 title: Overview
 ---
 
-recslot is a Python tool for Windows that schedules NVIDIA App recordings, then crops and resizes them
-with ffmpeg.
+recslot is a Python tool for Windows that schedules recordings with NVIDIA App or ffmpeg, then crops and
+resizes them with ffmpeg.
 
 ## Features
 
-- **Scheduled recording**: records the screen with NVIDIA App at the times you set
+- **Scheduled recording**: records the screen with NVIDIA App or ffmpeg at the times you set ([Choose the recorder](/recslot/getting-started/recorders/))
 - **Crop and resize**: cuts the part you need out of a video and makes it smaller
 - **Discord notifications**: tells you when a recording starts and ends (optional)
 - **`/status` on Discord**: shows the state of a recording while you are away (optional, GUI only)
@@ -39,7 +39,7 @@ See [Schedule a recording](/recslot/cli/run/) for details.
 
 ## Workflow
 
-recslot does not record by itself. It operates NVIDIA App and ffmpeg for you.
+This is how a recording with NVIDIA App goes. With ffmpeg there is no hotkey: recslot runs ffmpeg itself.
 
 | | What recslot does | Details |
 | --- | --- | --- |
@@ -56,6 +56,6 @@ The hotkey is a toggle: the same key starts and stops a recording. That is why s
 | | What for |
 | --- | --- |
 | Windows 10 or 11 | Running recslot |
-| [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) and an NVIDIA GPU | Recording |
-| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) and an NVIDIA GPU | Crop and resize |
+| [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) and an NVIDIA GPU | Recording with NVIDIA App |
+| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) and an NVIDIA GPU | Crop and resize (ffmpeg 5.1 or later), recording with ffmpeg (8.1 or later with `gfxcapture`) |
 | Python 3.12 or later | CLI only (the exe includes it) |

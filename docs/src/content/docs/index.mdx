@@ -1,13 +1,13 @@
 ---
 title: recslot
-description: Schedule NVIDIA App recordings on Windows, then crop and resize them on the GPU.
+description: Schedule recordings with NVIDIA App or ffmpeg on Windows, then crop and resize them on the GPU.
 template: doc
 # Not in the sidebar, so the footer link to the first page is set here.
 next:
   link: /recslot/getting-started/overview/
   label: Overview
 hero:
-  tagline: Start and stop NVIDIA App recordings at the times you set, then crop and resize each recording on the GPU.
+  tagline: Start and stop recordings at the times you set, then crop and resize each recording on the GPU.
   image:
     file: ../../assets/recslot.png
   actions:
@@ -23,9 +23,10 @@ hero:
 import { CardGrid } from "@astrojs/starlight/components";
 import IconLinkCard from "../../components/IconLinkCard.astro";
 
-recslot sends NVIDIA App's record hotkey at the start time and again at the stop time (or after a
-given duration), and can crop and resize each recording when it ends.
-It currently works with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) only.
+recslot starts a recording at the start time and stops it at the stop time (or after a given duration),
+and can crop and resize each recording when it ends. It records with
+[NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) or ffmpeg
+([Choose the recorder](/recslot/getting-started/recorders/)).
 
 <CardGrid>
   <IconLinkCard title="Scheduled recording" icon="seti:clock" href="/recslot/gui/overview/">

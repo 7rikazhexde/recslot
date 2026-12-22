@@ -2,6 +2,9 @@
 title: 注意事項
 ---
 
+ホットキーと録画中の推定についての説明は、NVIDIA App で録画する場合のものです。
+ffmpeg で録画する場合は、[録画ソフトの選び方](/recslot/ja/getting-started/recorders/)を参照してください。
+
 ## ホットキーの動き
 
 :::caution[ホットキーはトグル動作です]

@@ -25,15 +25,15 @@
 
 [English README](https://github.com/7rikazhexde/recslot/blob/main/README.md)
 
-NVIDIA App の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Windows 用の Python ツールです。
+NVIDIA App か ffmpeg での録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Windows 用の Python ツールです。
 
 <a href="https://7rikazhexde.github.io/recslot/ja/gui/overview/">
 <img alt="recslot が予約した録画の開始までカウントダウンし、録画のあとに動画をクロップしてリサイズする様子" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-ja.webp" width="960">
 </a>
 
 - **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）、Discord の `/status`（GUI）
-- **処理の流れ**：NVIDIA App をホットキーで操作して録画 → ffmpeg でクロップ、リサイズ（GPU）
-- **動作環境**：Windows 10 / 11、NVIDIA App、ffmpeg
+- **処理の流れ**：NVIDIA App か ffmpeg で録画 → ffmpeg でクロップ、リサイズ（GPU）
+- **動作環境**：Windows 10 / 11、NVIDIA GPU、ffmpeg、NVIDIA App（8.1 以降の ffmpeg で録画するなら不要。[録画ソフトの選び方](https://7rikazhexde.github.io/recslot/ja/getting-started/recorders/)）
 
 ## 📦 インストール
 
@@ -64,7 +64,7 @@ pip install recslot
 
 ### ffmpeg
 
-クロップとリサイズには、`PATH` の通った `ffmpeg` と `ffprobe` が必要です（[設定方法](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#ffmpeg)）。
+クロップとリサイズ、ffmpeg での録画には、`PATH` の通った `ffmpeg` と `ffprobe` が必要です（[設定方法](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#ffmpeg)）。
 
 更新とアンインストールの方法は、[インストール](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/)を参照してください。
 
@@ -104,6 +104,12 @@ recslot run --start 21:00 --end 22:30
 
 ```powershell
 recslot stop
+```
+
+題名に「VLC」を含むウインドウを、ffmpeg で 30 分録画します。
+
+```powershell
+recslot run --now --duration 30m --window "VLC"
 ```
 
 録画した `video.mp4` を幅 640 に縮めて、`resized\video_resize.mp4` に書き出します。

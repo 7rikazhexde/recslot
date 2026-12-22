@@ -25,15 +25,15 @@
 
 [日本語版 README](https://github.com/7rikazhexde/recslot/blob/main/README.ja.md)
 
-A Python tool for Windows that schedules NVIDIA App recordings, then crops and resizes them with ffmpeg.
+A Python tool for Windows that schedules recordings with NVIDIA App or ffmpeg, then crops and resizes them with ffmpeg.
 
 <a href="https://7rikazhexde.github.io/recslot/gui/overview/">
 <img alt="recslot counts down to a reserved recording, records, then crops and resizes the video" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-en.webp" width="960">
 </a>
 
 - **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI), `/status` on Discord (GUI)
-- **Workflow**: record by operating NVIDIA App with its hotkey → crop and resize with ffmpeg (GPU)
-- **Requirements**: Windows 10 / 11, NVIDIA App, ffmpeg
+- **Workflow**: record with NVIDIA App or ffmpeg → crop and resize with ffmpeg (GPU)
+- **Requirements**: Windows 10 / 11, an NVIDIA GPU, ffmpeg, NVIDIA App (not needed to record with ffmpeg 8.1 or later; see [Choose the recorder](https://7rikazhexde.github.io/recslot/getting-started/recorders/))
 
 ## 📦 Installation
 
@@ -64,7 +64,7 @@ pip install recslot
 
 ### ffmpeg
 
-To crop and resize, `ffmpeg` and `ffprobe` must be on `PATH`
+To crop and resize, or to record with ffmpeg, `ffmpeg` and `ffprobe` must be on `PATH`
 ([how to set up](https://7rikazhexde.github.io/recslot/getting-started/installation/#ffmpeg)).
 
 See [Installation](https://7rikazhexde.github.io/recslot/getting-started/installation/) for updating and uninstalling.
@@ -103,6 +103,12 @@ This stops a reservation or a recording early. Run it in another terminal.
 
 ```powershell
 recslot stop
+```
+
+This records a window with "VLC" in its title for 30 minutes with ffmpeg.
+
+```powershell
+recslot run --now --duration 30m --window "VLC"
 ```
 
 This makes a copy of `video.mp4` with a width of 640 pixels, `resized\video_resize.mp4`.

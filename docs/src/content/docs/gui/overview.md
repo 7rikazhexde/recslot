@@ -7,6 +7,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 
+- **Recorder** chooses NVIDIA App or ffmpeg. This page is about NVIDIA App; for the fields of ffmpeg see
+  [Choose the recorder](/recslot/getting-started/recorders/#use-ffmpeg-in-the-gui).
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
   defaults. The recording folder read from NVIDIA App is shown with where it came from; click it to
   open the folder in Explorer.

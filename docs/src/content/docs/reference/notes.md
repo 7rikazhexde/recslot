@@ -2,6 +2,9 @@
 title: Important notes
 ---
 
+What is said here about the hotkey and about detecting a recording applies to NVIDIA App. For ffmpeg see
+[Choose the recorder](/recslot/getting-started/recorders/).
+
 ## How the hotkey works
 
 :::caution[The hotkey is a toggle]

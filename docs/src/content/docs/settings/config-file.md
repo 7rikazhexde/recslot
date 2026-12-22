@@ -114,6 +114,22 @@ See [/status on Discord](/recslot/settings/discord-status/) for the setup.
 You can also pick an area while watching the video, in the
 [crop area dialog](/recslot/gui/crop-and-resize/), and save it as a preset.
 
+## Recorder
+
+The `[recorder]` table sets the recorder to use. In the GUI, these are the values the form starts with.
+This records with ffmpeg and saves to `D:\recordings`.
+
+```toml
+[recorder]
+name = "ffmpeg"
+folder = "D:\\recordings"
+sound = true
+```
+
+- **`name`**: `"nvidia"` or `"ffmpeg"`. Default `"nvidia"`.
+- **`folder`**: where recordings made with ffmpeg are saved. Default `%USERPROFILE%\Videos\recslot`.
+- **`sound`**: whether ffmpeg records the sound. Default `true`.
+
 ## Which files the recording check counts
 
 When recslot estimates whether a recording is in progress before the start, it counts only NVIDIA

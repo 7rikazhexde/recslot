@@ -13,6 +13,7 @@ recslot stop
 - If `run` is **waiting**, the reservation is cancelled without sending a key.
 - If `run` is recording, `run` sends the stop hotkey and then exits. If the recording has already
   stopped, no key is sent.
+- If `run` is recording with ffmpeg, no key is sent: `run` stops ffmpeg and saves the recording.
 - `stop` waits up to 5 seconds for `run` to exit and reports the result.
 
 Ctrl+C in the terminal running `run` does the same: before the recording starts nothing is sent,

@@ -74,12 +74,26 @@ pip uninstall recslot
 
 ## ffmpeg
 
-crop処理と resize処理には、GUI でも CLI でも `ffmpeg`（5.1 以降）と `ffprobe` を使います。
-NVENC と CUDA に対応したものを [ffmpeg のダウンロードページ](https://ffmpeg.org/download.html)から入手し、`bin` フォルダを `PATH` に追加してください。
+GUI でも CLI でも、次の処理に `ffmpeg` と `ffprobe` を使います。
+
+| 用途 | 必要な ffmpeg |
+| --- | --- |
+| crop処理、resize処理 | 5.1 以降（NVENC と CUDA に対応） |
+| ffmpeg での録画 | 8.1 以降（NVENC と `gfxcapture` に対応） |
+
+[ffmpeg のダウンロードページ](https://ffmpeg.org/download.html)から入手し、`bin` フォルダを `PATH` に追加してください。
+動作は、[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の release full build 9.1 で確かめています。
 
 `ffmpeg` が GPU でのエンコードに対応しているかを確かめます。
-`h264_nvenc` が表示されれば、準備は完了です。
+`h264_nvenc` が表示されれば、対応しています。
 
 ```powershell
 ffmpeg -hide_banner -encoders | Select-String h264_nvenc
+```
+
+ffmpeg で録画する場合は、画面を取り込む機能があるかも確かめます。
+`gfxcapture` が表示されれば、対応しています。
+
+```powershell
+ffmpeg -hide_banner -filters | Select-String gfxcapture
 ```

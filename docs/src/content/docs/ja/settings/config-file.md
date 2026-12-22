@@ -122,6 +122,23 @@ Webhook URL そのものは、この画面のどこにも表示しません。
 
 範囲は、[crop範囲を選ぶ画面](/recslot/ja/gui/crop-and-resize/)で動画を見ながら選んで、プリセットとして保存することもできます。
 
+## 録画ソフト
+
+使う録画ソフトは、`[recorder]` の表で決めます。
+GUI では、フォームに最初に表示する値になります。
+次の例では、ffmpeg で録画し、`D:\recordings` に保存します。
+
+```toml
+[recorder]
+name = "ffmpeg"
+folder = "D:\\recordings"
+sound = true
+```
+
+- **`name`**：`"nvidia"` か `"ffmpeg"`。省略すると `"nvidia"` です。
+- **`folder`**：ffmpeg で録画した動画の保存先。省略すると `%USERPROFILE%\Videos\recslot` です。
+- **`sound`**：ffmpeg で音を録るかどうか。省略すると録ります。
+
 ## 録画中の判定の対象
 
 開始の前に録画中かどうかを推定するとき、recslot は既定で NVIDIA App の録画だけを数えます（[注意事項](/recslot/ja/reference/notes/)を参照）。

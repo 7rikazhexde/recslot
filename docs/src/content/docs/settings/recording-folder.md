@@ -2,6 +2,11 @@
 title: Recording folder
 ---
 
+:::note
+This page is about recording with NVIDIA App. With ffmpeg, the folder is `--watch-dir`, then `folder` in
+`[recorder]` of `config.toml`, then `%USERPROFILE%\Videos\recslot`.
+:::
+
 recslot watches the folder the recorder saves to. It uses it to detect a recording that is
 already in progress, to check that recording really stopped, and as the source for `--output`.
 The folder is chosen in this order:
@@ -17,7 +22,7 @@ recslot cannot change where NVIDIA App saves. To save somewhere else, change the
 in NVIDIA App (open it with Alt+Z), or move each recording with `--output`.
 
 - **GUI**: the folder is shown as a link that opens it in Explorer; hover over it for how to change
-  it. The GUI has no field of its own for the folder.
+  it. With NVIDIA App chosen, the GUI has no field for the folder.
 - **`--watch-dir`**: only says where the recorder saves. When it does not hold the NVIDIA App
   gallery location, the log warns that recordings will not be found there.
 

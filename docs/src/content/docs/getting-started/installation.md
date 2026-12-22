@@ -72,12 +72,25 @@ pip uninstall recslot
 
 ## ffmpeg
 
-Both the GUI and the CLI use `ffmpeg` (5.1 or later) and `ffprobe` to crop and resize. Install a build with
-NVENC and CUDA support from the [ffmpeg download page](https://ffmpeg.org/download.html), and add its `bin`
-folder to `PATH`.
+Both the GUI and the CLI use `ffmpeg` and `ffprobe` for the following.
 
-This checks that `ffmpeg` can encode on the GPU. It shows `h264_nvenc` if `ffmpeg` is ready.
+| What for | ffmpeg needed |
+| --- | --- |
+| Crop and resize | 5.1 or later (with NVENC and CUDA) |
+| Recording with ffmpeg | 8.1 or later (with NVENC and `gfxcapture`) |
+
+Get a build from the [ffmpeg download page](https://ffmpeg.org/download.html), and add its `bin` folder to
+`PATH`. recslot is tested with the release full build 9.1 from
+[gyan.dev](https://www.gyan.dev/ffmpeg/builds/).
+
+This checks that `ffmpeg` can encode on the GPU. It shows `h264_nvenc` if it can.
 
 ```powershell
 ffmpeg -hide_banner -encoders | Select-String h264_nvenc
+```
+
+To record with ffmpeg, also check that it can capture the screen. It shows `gfxcapture` if it can.
+
+```powershell
+ffmpeg -hide_banner -filters | Select-String gfxcapture
 ```

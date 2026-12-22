@@ -2,7 +2,10 @@
 title: 予約録画（recslot run）
 ---
 
-`recslot run` は、NVIDIA App の録画機能を使います。
+`recslot run` は、NVIDIA App か ffmpeg で録画します。
+このページでは、最初に選ばれている NVIDIA App の場合を説明します。
+ffmpeg の場合は、[録画ソフトの選び方](/recslot/ja/getting-started/recorders/#cli-で-ffmpeg-を使う)を参照してください。
+
 指定した時刻に録画のホットキー（既定は `Alt+F9`）を送って録画を始め、指定した時刻か時間のあとにもう一度送って止めます。
 
 :::caution[ホットキーはトグル動作です]
@@ -113,9 +116,13 @@ recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.lo
 | `--now` | すぐに録画を開始する |
 | `--end HH:MM[:SS]` | 録画停止時刻。`--duration` と同時には指定できない |
 | `--duration` | 録画時間。`90m`、`1h30m`、`45s`、`2h` の形式で書く |
+| `--recorder` | 録画ソフト。`nvidia` か `ffmpeg`（省略時は設定ファイルの値、なければ `nvidia`） |
+| `--window TITLE` | ffmpeg で録画するウインドウの題名（一部でもよい）。`--display` と同時には指定できない |
+| `--display NUMBER` | ffmpeg で録画するディスプレイの番号（省略時はメイン） |
+| `--sound`、`--no-sound` | ffmpeg で音を録るかどうか（省略時は設定ファイルの値、なければ録る） |
 | `--hotkey` | 開始と停止に使うキー（デフォルトは `alt+f9`） |
 | `--stop-hotkey` | 停止に別のキーを使う場合に指定する（省略時は `--hotkey` と同じ） |
-| `--watch-dir PATH` | 録画ソフトの保存先フォルダ（[録画の保存先](/recslot/ja/settings/recording-folder/)を参照） |
+| `--watch-dir PATH` | 録画ソフトの保存先フォルダ。ffmpeg では、ここに保存する（[録画の保存先](/recslot/ja/settings/recording-folder/)を参照） |
 | `--output DIR` | 録画が終わったら、今回の録画ファイルを保存先から `DIR` に移動する |
 | `--yes` | 録画中の可能性がある場合も、確認せずに続行する |
 | `--dry-run` | キーを送らず、送るはずだったタイミングをログに出すだけにする |
@@ -166,7 +173,7 @@ recslot は `--log-file` のファイルを読み返さず、消したり大き�
 ## 終了コード
 
 - **0**：録画を終えた（録画中に `recslot stop` で止めた場合を含む）
-- **1**：エラー。キーを送れずに止めた場合も含みます（[キーを送れないとき](/recslot/ja/reference/notes/#キーを送れないとき)を参照）
+- **1**：エラー。キーを送れずに止めた場合（[キーを送れないとき](/recslot/ja/reference/notes/#キーを送れないとき)を参照）と、ffmpeg で録画できなかった場合（[録画できないとき](/recslot/ja/getting-started/recorders/#録画できないとき)を参照）を含む
 - **2**：引数の誤り
 - **3**：録画開始前に取り消した（キーは送っていない）。録画を始める前に終了時刻を過ぎた場合を含む
 - **4**：recslot が止める前に、録画が止まっていた（[録画が途中で止まったとき](/recslot/ja/reference/notes/#録画が途中で止まったとき)を参照）

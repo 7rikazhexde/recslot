@@ -118,5 +118,7 @@ how it starts, stops and where it saves.
 - [x] CLI options and `config.toml` keys for the recorder
 - [x] Tests
 - [ ] Try what is listed under Open
-- [ ] Documentation (en/ja), with the requirements and the ffmpeg installation steps
+- [x] Documentation (en/ja), with the requirements and the ffmpeg installation steps
+- [ ] Pictures of the GUI in the docs, with the recorder drop-down (at the release)
+- [ ] Checks by the user in the real window
 - [ ] Encoder detection without an NVIDIA GPU (a later version)

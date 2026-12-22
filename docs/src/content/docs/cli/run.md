@@ -2,7 +2,10 @@
 title: Schedule a recording (recslot run)
 ---
 
-`recslot run` uses the recording feature of NVIDIA App. It sends the recording hotkey (`Alt+F9` by
+`recslot run` records with NVIDIA App or ffmpeg. This page is about NVIDIA App, which is used unless you
+choose ffmpeg; for ffmpeg see [Choose the recorder](/recslot/getting-started/recorders/#use-ffmpeg-in-the-cli).
+
+It sends the recording hotkey (`Alt+F9` by
 default) at the time you give to start recording, and sends it again at the end time, or after the
 duration, to stop.
 
@@ -112,9 +115,13 @@ recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.lo
 | `--now` | Start recording immediately |
 | `--end HH:MM[:SS]` | Stop time. Mutually exclusive with `--duration` |
 | `--duration` | Recording length: `90m`, `1h30m`, `45s`, `2h` |
+| `--recorder` | The recorder: `nvidia` or `ffmpeg` (default: the configuration file, else `nvidia`) |
+| `--window TITLE` | Title of the window to record with ffmpeg; a part is enough. Mutually exclusive with `--display` |
+| `--display NUMBER` | Number of the display to record with ffmpeg (default: the main one) |
+| `--sound`, `--no-sound` | Whether ffmpeg records the sound (default: the configuration file, else yes) |
 | `--hotkey` | Hotkey used for start and stop (default `alt+f9`) |
 | `--stop-hotkey` | Use a different hotkey for stopping (defaults to `--hotkey`) |
-| `--watch-dir PATH` | Recording folder of your recorder (see [Recording folder](/recslot/settings/recording-folder/)) |
+| `--watch-dir PATH` | Recording folder of your recorder; ffmpeg saves there (see [Recording folder](/recslot/settings/recording-folder/)) |
 | `--output DIR` | After the run, move this run's recordings from the recording folder to `DIR` |
 | `--yes` | Continue without asking even if a recording seems to be in progress |
 | `--dry-run` | Do not send keys; only log when they would be sent |
@@ -163,7 +170,7 @@ deleted, see [Files recslot makes](/recslot/settings/config-file/#files-recslot-
 ## Exit codes
 
 - **0**: the recording finished (including when stopped with `recslot stop` while recording)
-- **1**: error, including when a hotkey could not be sent (see [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent))
+- **1**: error, including when a hotkey could not be sent (see [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)) or ffmpeg could not record (see [When it cannot record](/recslot/getting-started/recorders/#when-it-cannot-record))
 - **2**: invalid arguments
 - **3**: cancelled before the recording started (no key was sent), including when the end time passed first
 - **4**: the recording had stopped before recslot stopped it (see [When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early))
