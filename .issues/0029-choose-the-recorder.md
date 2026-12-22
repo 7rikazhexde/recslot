@@ -35,11 +35,73 @@ how it starts, stops and where it saves.
 | Crop and resize | ffmpeg, with NVENC when there is an NVIDIA GPU | Encoders and defaults without a GPU, and with AMD or Intel GPUs |
 | Installer | Setup.exe for Windows | Unchanged on Windows |
 
+## Decided (2026-12-22)
+
+- Two recorders: NVIDIA App (the default) and ffmpeg.
+- The GUI offers the recorder in a drop-down, not in buttons side by side: more
+  recorders (such as QuickTime, issue 30) may follow.
+- ffmpeg records the whole screen or one window.
+- The windows are offered in a list that follows windows being opened and closed.
+- The first version records the sound too: for a window, the sound of that program
+  only; for the whole screen, the sound of the whole PC.
+- Some windows can only be captured as black. recslot tells this before the
+  recording: it warns, does not record and saves no file.
+- The layout of the form (recorder, screen or window, list, sound, folder) is agreed.
+- Crop and resize stay as they are: they work on the recorded file.
+- Recording with ffmpeg needs a build with the `gfxcapture` filter (ffmpeg 8.1 or
+  later). It becomes part of the requirements and the installation steps when this
+  is released. Crop and resize alone keep their requirement (5.1 or later).
+
+## Found out
+
+- `gfxcapture` (Windows.Graphics.Capture) captures a window by its handle, and a
+  monitor. When the window closes, the capture ends.
+- The size of the video is fixed when the recording starts. A window resized later
+  is cropped or padded unless `resize_mode` says otherwise.
+- Tried with ffmpeg 9.1: a window of its own (ffplay) was recorded with `gfxcapture`
+  and `h264_nvenc` at 640x360, 30 fps. Crop, resize and detect-crop work with 9.1.
+- ffmpeg has no input for the sound the PC plays (no WASAPI). DirectShow devices
+  such as a stereo mix work where the PC has one.
+
+### Trials with ffmpeg 9.1 (2026-12-22, a test window, 640x360, 30 fps)
+
+| The window is | Result |
+| --- | --- |
+| Covered by another window | Recorded as usual |
+| Resized | The size of the video stays. `resize_mode=scale_aspect` fits the window in |
+| Minimized | No frames come. ffmpeg does not react to `q` until the window is restored; then it goes on, and the length is right |
+| Closed | ffmpeg ends, often with an access violation (0xC0000005) |
+| Protected from capture | Every pixel is black (`SetWindowDisplayAffinity`) |
+
+- A plain MP4 is lost when ffmpeg crashes or is killed. A fragmented MP4 with
+  `-frag_duration 500000 -flush_packets 1` stayed readable in all 4 tries, without
+  about the last half second to second.
+- WASAPI process loopback (`ActivateAudioInterfaceAsync`, called with ctypes, no new
+  package) took one program's sound only, without the other program's. Excluding a
+  process instead gives the whole PC. A silent program still delivers samples, which
+  helps to keep the sound in step. Excluding recslot also excludes its child processes.
+- Not tried: a real copy-protected video, a browser (its sound comes from a child
+  process), a recording with picture and sound together, and long recordings.
+
+## Open
+
+- Black: how long to look before the start, and how to tell a dark scene from a
+  window that cannot be captured. What to do when it turns black later.
+- What to do when the window is closed or minimized before or during a recording.
+- The oldest Windows version that `gfxcapture` runs on.
+- Encoder without an NVIDIA GPU: in the first version or later.
+
 ## Tasks
 
-- [ ] Decide the recorders and how each starts, stops and saves
+- [x] Try `gfxcapture` with ffmpeg 8.1 or later: covered, minimized, resized and closed windows
+- [ ] Settle the open points
+- [ ] Record the sound in step with the picture
+- [ ] Look for a black picture before the start: warn, do not record, save nothing
+- [ ] Check at the start that ffmpeg has `gfxcapture`, and say what to install if not
+- [ ] Start and stop ffmpeg from recslot; write a fragmented MP4, and end ffmpeg by force
+      when it does not react because the window is minimized
 - [ ] Encoder detection without an NVIDIA GPU
-- [ ] GUI drop-down and the folder field shown only when needed
-- [ ] CLI option and `config.toml` key for the recorder
+- [ ] GUI: recorder drop-down, screen or window, the live list of windows, and the folder field
+- [ ] CLI options and `config.toml` keys for the recorder
 - [ ] Tests
-- [ ] Documentation (en/ja)
+- [ ] Documentation (en/ja), with the requirements and the ffmpeg installation steps
