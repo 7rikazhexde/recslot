@@ -43,8 +43,8 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   sending a key.
 
 :::caution[An entry that records for almost 24 hours]
-An end time the same as or a little before the start time records until the next day (0:40 to
-0:40 is 24 hours). Check that the label does not say "End time (next day)" before starting.
+An end time the same as or a little before the start time records until the next day (10:00 to
+10:00 is 24 hours). Check that the label does not say "End time (next day)" before starting.
 :::
 
 ## The list of videos
