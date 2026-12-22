@@ -108,6 +108,13 @@ class RecorderPanel:
             expand=True,
             text_size=13,
         )
+        # Windows gives the sound per program, which nobody would guess from "This program".
+        self.sound_info = ft.Icon(
+            ft.Icons.INFO_OUTLINE,
+            size=18,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            tooltip=t("gui.recorder.sound_hint"),
+        )
         self.folder = ft.TextField(
             label=t("gui.form.recording_folder"),
             value=hide_home(str(config.save_folder)),
@@ -119,7 +126,7 @@ class RecorderPanel:
         self.source = ft.Column(
             [
                 title,
-                ft.Row([self.kind, self.sound], spacing=12),
+                ft.Row([self.kind, self.sound, self.sound_info], spacing=8),
                 ft.Row([self.display, self.window]),
                 self.window_error,
             ],
@@ -234,6 +241,7 @@ class RecorderPanel:
         self.display.visible = not self._with_window
         self.window.visible = self._with_window
         self.window_error.visible = self._with_window and self._closed
+        self.sound_info.visible = self._with_window
         what = "sound_program" if self._with_window else "sound_pc"
         self.sound.options = [
             ft.DropdownOption(key=SOUND_ON, text=t(f"gui.recorder.{what}")),
