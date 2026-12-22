@@ -73,35 +73,50 @@ how it starts, stops and where it saves.
 | Closed | ffmpeg ends, often with an access violation (0xC0000005) |
 | Protected from capture | Every pixel is black (`SetWindowDisplayAffinity`) |
 
-- A plain MP4 is lost when ffmpeg crashes or is killed. A fragmented MP4 with
-  `-frag_duration 500000 -flush_packets 1` stayed readable in all 4 tries, without
-  about the last half second to second.
+- A window whose picture does not change gives no frames either, just like a minimized
+  one: a constant frame rate wrote nothing at all, and `q` did not work.
+- So the pictures are written as they come to MPEG-TS, which stays readable when ffmpeg
+  is ended by force, and the sound to a file of its own. Both become one MP4 at the end
+  without encoding again. This replaces the fragmented MP4 tried first.
 - WASAPI process loopback (`ActivateAudioInterfaceAsync`, called with ctypes, no new
   package) took one program's sound only, without the other program's. Excluding a
   process instead gives the whole PC. A silent program still delivers samples, which
   helps to keep the sound in step. Excluding recslot also excludes its child processes.
-- Not tried: a real copy-protected video, a browser (its sound comes from a child
-  process), a recording with picture and sound together, and long recordings.
+- Picture and sound were 13 to 32 ms apart in an 8 s recording of a flash and a beep.
+
+## How it works now
+
+| Case | What recslot does |
+| --- | --- |
+| Window missing or minimized at the start | Does not record, and notifies |
+| Black for 3 s before the start | Does not record, and notifies. With a crop preset only its area is looked at. A round corner (8 px at the edge) does not count |
+| Minimized during the recording | Warns and goes on: the picture stands still, the sound is recorded |
+| Closed during the recording | Saves what was recorded, and notifies |
+| No sound from Windows | Records without sound, and notifies |
+| recslot is ended by force | ffmpeg ends too. The parts stay in the folder |
+
+- CLI: `--recorder`, `--window`, `--display`, `--sound` / `--no-sound` and `recslot windows`.
+- `config.toml`: `[recorder]` with `name`, `folder` and `sound`.
+- The first version needs an NVIDIA GPU.
 
 ## Open
 
-- Black: how long to look before the start, and how to tell a dark scene from a
-  window that cannot be captured. What to do when it turns black later.
-- What to do when the window is closed or minimized before or during a recording.
+- A protected video inside a browser window is black only in its own area, so the look
+  before the start does not notice it unless a crop preset names that area.
+- A picture that turns black later is not noticed.
+- Not tried: a real protected video, the sound of a browser, a recording of an hour or more.
 - The oldest Windows version that `gfxcapture` runs on.
-- Encoder without an NVIDIA GPU: in the first version or later.
 
 ## Tasks
 
 - [x] Try `gfxcapture` with ffmpeg 8.1 or later: covered, minimized, resized and closed windows
-- [ ] Settle the open points
-- [ ] Record the sound in step with the picture
-- [ ] Look for a black picture before the start: warn, do not record, save nothing
-- [ ] Check at the start that ffmpeg has `gfxcapture`, and say what to install if not
-- [ ] Start and stop ffmpeg from recslot; write a fragmented MP4, and end ffmpeg by force
-      when it does not react because the window is minimized
-- [ ] Encoder detection without an NVIDIA GPU
-- [ ] GUI: recorder drop-down, screen or window, the live list of windows, and the folder field
-- [ ] CLI options and `config.toml` keys for the recorder
-- [ ] Tests
+- [x] Record the sound in step with the picture
+- [x] Look for a black picture before the start: warn, do not record, save nothing
+- [x] Check at the start that ffmpeg has `gfxcapture`, and say what to install if not
+- [x] Start and stop ffmpeg from recslot, also when it does not react
+- [x] GUI: recorder drop-down, screen or window, the live list of windows, and the folder field
+- [x] CLI options and `config.toml` keys for the recorder
+- [x] Tests
+- [ ] Try what is listed under Open
 - [ ] Documentation (en/ja), with the requirements and the ffmpeg installation steps
+- [ ] Encoder detection without an NVIDIA GPU (a later version)

@@ -1,0 +1,229 @@
+"""A reservation that recslot records itself (ffmpeg), with the Harness from conftest and a fake
+recorder. The reservation starts at 21:00:00, a minute after the clock's start, for 30 minutes.
+"""
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from recslot.config import ConfigError, parse_config
+from recslot.ffrecord import CaptureError
+from recslot.notify import Notification
+from recslot.runner import Outcome, Runner
+from recslot.schedule import Schedule
+from tests.conftest import T0, Harness
+
+START = T0 + timedelta(minutes=1)
+STOP = START + timedelta(minutes=30)
+
+
+class FakeRecorder:
+    def __init__(self, harness: Harness, folder: Path) -> None:
+        self.harness = harness
+        self.folder = folder
+        self.sound_problem: str | None = None
+        self.calls: list[tuple[str, datetime]] = []
+        self.fail: dict[str, str] = {}
+        self.over = False
+        self.minimized = False
+        self.writing: Path | None = None
+
+    def _call(self, name: str) -> None:
+        self.calls.append((name, self.harness.clock.now()))
+        if name in self.fail:
+            raise CaptureError(self.fail[name])
+
+    def prepare(self) -> None:
+        self._call("prepare")
+
+    def check(self) -> None:
+        self._call("check")
+
+    def start(self, now: datetime) -> None:
+        self._call("start")
+
+    def ended(self) -> bool:
+        return self.over
+
+    def paused(self) -> bool:
+        return self.minimized
+
+    def stop(self) -> Path:
+        self._call("stop")
+        path = self.folder / "recslot 2026-12-11 21.00.00.mp4"
+        path.write_bytes(b"video")
+        return path
+
+    @property
+    def names(self) -> list[str]:
+        return [name for name, _ in self.calls]
+
+
+class Notices:
+    def __init__(self) -> None:
+        self.sent: list[Notification] = []
+
+    def send(self, notification: Notification) -> None:
+        self.sent.append(notification)
+
+    def close(self, timeout: float) -> None:
+        pass
+
+
+class Direct:
+    def __init__(self, harness: Harness, folder: Path) -> None:
+        self.harness = harness
+        self.folder = folder
+        self.recorder = FakeRecorder(harness, folder)
+        self.notices = Notices()
+
+    def runner(self, **options: object) -> Runner:
+        runner = self.harness.runner(
+            Schedule(start_at=START, duration=timedelta(minutes=30)),
+            watch_dir=self.folder,
+            notifier=self.notices,
+            **options,  # type: ignore[arg-type]
+        )
+        runner._direct = self.recorder
+        return runner
+
+    def at(self, minutes: float, action: Callable[[], None]) -> None:
+        self.harness.clock.at(START + timedelta(minutes=minutes), action)
+
+
+@pytest.fixture
+def direct(harness: Harness, tmp_path: Path) -> Direct:
+    folder = tmp_path / "videos"
+    folder.mkdir()
+    return Direct(harness, folder)
+
+
+def test_records_without_any_hotkey(direct: Direct) -> None:
+    """Checks: a normal reservation.
+    Expected: the picture is looked at before the start, the recording runs from 21:00 to
+        21:30, and neither a key nor the check for NVIDIA App is used.
+    """
+    runner = direct.runner()
+    assert runner.run() is Outcome.COMPLETED
+    times = dict(direct.recorder.calls)
+    assert direct.recorder.names == ["prepare", "check", "start", "stop"]
+    assert times["prepare"] == T0
+    assert times["check"] < START
+    assert (times["start"], times["stop"]) == (START, STOP)
+    assert direct.harness.sent_keys() == []
+    assert direct.harness.detector.calls == []
+    assert runner.recorded is not None and runner.recorded.is_file()
+
+
+def test_moves_the_recording(direct: Direct, tmp_path: Path) -> None:
+    """Checks: a reservation with --output.
+    Expected: the finished file is there and not in the recording folder.
+    """
+    assert direct.runner(output_dir=tmp_path / "out").run() is Outcome.COMPLETED
+    assert [path.name for path in (tmp_path / "out").iterdir()] == [
+        "recslot 2026-12-11 21.00.00.mp4"
+    ]
+    assert list(direct.folder.iterdir()) == []
+
+
+@pytest.mark.parametrize("step", ["prepare", "check", "start"])
+def test_what_cannot_be_recorded_is_not_recorded(direct: Direct, step: str) -> None:
+    """Checks: a problem at each step before the recording (here: a black picture).
+    Expected: failed, with the reason for the GUI and in an error notification, no file, and
+        nothing to stop.
+    """
+    direct.recorder.fail[step] = "black"
+    runner = direct.runner()
+    assert runner.run() is Outcome.FAILED
+    assert direct.recorder.names[-1] == step
+    assert "真っ黒" in (runner.failure or "")
+    assert [notice.kind for notice in direct.notices.sent] == ["error"]
+    assert list(direct.folder.iterdir()) == []
+
+
+def test_a_closed_window_ends_the_recording(direct: Direct) -> None:
+    """Checks: the window is closed after 10 minutes.
+    Expected: ended early then, with what was recorded saved and a warning.
+    """
+    direct.at(10, lambda: setattr(direct.recorder, "over", True))
+    runner = direct.runner()
+    assert runner.run() is Outcome.ENDED_EARLY
+    assert dict(direct.recorder.calls)["stop"] < START + timedelta(minutes=11)
+    assert runner.recorded is not None and runner.recorded.is_file()
+    assert direct.notices.sent[-1].kind == "warn"
+
+
+def test_a_minimized_window_is_reported_once_and_goes_on(direct: Direct) -> None:
+    """Checks: the window is minimized, restored, and minimized again.
+    Expected: one warning each time, and the recording goes on to its end.
+    """
+    for minutes, value in ((5, True), (10, False), (15, True)):
+        direct.at(minutes, lambda value=value: setattr(direct.recorder, "minimized", value))
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert direct.harness.log.count("the window is minimized") == 2
+
+
+def test_no_sound_is_reported(direct: Direct) -> None:
+    """Checks: Windows does not give the sound.
+    Expected: the recording is made, with a warning.
+    """
+    direct.recorder.sound_problem = "refused"
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert "recording without sound: refused" in direct.harness.log
+
+
+def test_not_saved(direct: Direct) -> None:
+    """Checks: the parts cannot be made into an MP4.
+    Expected: failed, and it is not said to be complete.
+    """
+    direct.recorder.fail["stop"] = "no_picture"
+    assert direct.runner().run() is Outcome.FAILED
+    assert "complete" not in [notice.kind for notice in direct.notices.sent]
+
+
+def test_stop_request_and_ctrl_c(direct: Direct) -> None:
+    """Checks: Ctrl+C during the recording.
+    Expected: interrupted, with the recording stopped once and saved.
+    """
+
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    direct.at(5, interrupt)
+    assert direct.runner().run() is Outcome.INTERRUPTED
+    assert direct.recorder.names.count("stop") == 1
+
+
+def test_dry_run_records_nothing(direct: Direct) -> None:
+    """Checks: --dry-run.
+    Expected: completed without using the recorder.
+    """
+    assert direct.runner(dry_run=True).run() is Outcome.COMPLETED
+    assert direct.recorder.calls == []
+
+
+class TestConfig:
+    def test_defaults_and_values(self) -> None:
+        """Checks: no [recorder] table, and one with every key.
+        Expected: NVIDIA App with sound, then the given values.
+        """
+        assert parse_config({}).recorder.name == "nvidia"
+        table = {"name": "ffmpeg", "folder": "D:\\rec", "sound": False}
+        recorder = parse_config({"recorder": table}).recorder
+        assert (recorder.name, recorder.save_folder, recorder.sound) == (
+            "ffmpeg",
+            Path("D:\\rec"),
+            False,
+        )
+
+    @pytest.mark.parametrize(
+        "table", [{"name": "obs"}, {"sound": "yes"}, {"folder": 1}, {"other": 1}, "ffmpeg"]
+    )
+    def test_bad_values(self, table: object) -> None:
+        """Checks: an unknown recorder, values of the wrong type and an unknown key.
+        Expected: an error that names the table.
+        """
+        with pytest.raises(ConfigError, match="recorder"):
+            parse_config({"recorder": table})

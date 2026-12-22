@@ -24,7 +24,7 @@ from recslot.cli import (
     resolve_watch_dir,
 )
 from recslot.clock import Clock, SystemClock
-from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, Config
+from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, FFMPEG, NVIDIA, Config
 from recslot.crop import (
     BATCH_FOLDER,
     RESIZE_FOLDER,
@@ -35,18 +35,21 @@ from recslot.crop import (
     plan_outputs,
     preset_label,
 )
-from recslot.detect import NVIDIA_RECORDER, VIDEO_EXTENSIONS, is_recslot_output
+from recslot.detect import NVIDIA_RECORDER, VIDEO_EXTENSIONS, Recorder, is_recslot_output
 from recslot.home import hide_home
 from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
 from recslot.report import Report, build_report
-from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, format_size
+from recslot.runner import NOTIFY_FLUSH_TIMEOUT, Outcome, Runner, format_size
+from recslot.screens import WindowTarget
 from recslot.state import AlreadyRunningError, RunState, StateStore, Status, is_process_alive
 
 # How often, and how many times, the file of a recording is looked for.
 FILE_SEARCH_INTERVAL = 1.0
 FILE_SEARCHES = 30
+# What writes the file of a recording that recslot makes itself.
+FFMPEG_RECORDER = Recorder(None, frozenset({"ffmpeg.exe"}))
 
 
 class FormError(ValueError):
@@ -71,6 +74,12 @@ class FormValues:
     crop_preset: str = ""
     # Width to resize recordings to after recording; "" means do not resize.
     resize_width: str = ""
+    recorder: str = NVIDIA
+    # Only for ffmpeg: a window, or else a display (0 is the main one).
+    window: WindowTarget | None = None
+    display: int = 0
+    sound: bool = True
+    save_dir: str = ""
 
     def to_argv(self) -> list[str]:
         """Translate the form into ``recslot run`` arguments (empty fields are omitted)."""
@@ -83,15 +92,21 @@ class FormValues:
             argv += ["--duration", _required(self.duration, t("gui.form.duration"))]
         else:
             argv += ["--end", _required(self.end_time, t("gui.form.end_time"))]
+        with_ffmpeg = self.recorder == FFMPEG
         for flag, value in (
             ("--margin", self.margin),
-            ("--hotkey", self.hotkey),
-            ("--stop-hotkey", self.stop_hotkey),
+            ("--hotkey", "" if with_ffmpeg else self.hotkey),
+            ("--stop-hotkey", "" if with_ffmpeg else self.stop_hotkey),
+            ("--watch-dir", os.path.expandvars(self.save_dir) if with_ffmpeg else ""),
             ("--output", self.output_dir),
         ):
             if value.strip():
                 argv += [flag, value.strip()]
-        if self.assume_yes:
+        if with_ffmpeg:
+            argv.append("--sound" if self.sound else "--no-sound")
+            if self.window is None and self.display:
+                argv += ["--display", str(self.display)]
+        if self.assume_yes and not with_ffmpeg:
             argv.append("--yes")
         if self.dry_run:
             argv.append("--dry-run")
@@ -104,7 +119,10 @@ class FormValues:
         return argv
 
     def to_args(self) -> argparse.Namespace:
-        return build_parser().parse_args(self.to_argv())
+        args = build_parser().parse_args(self.to_argv())
+        args.recorder = self.recorder  # also over the one in config.toml
+        args.window_target = self.window if self.recorder == FFMPEG else None
+        return args
 
 
 def plan_video_jobs(
@@ -245,6 +263,7 @@ def line_level(line: str) -> str:
 _LINK_LINES = (
     re.compile(r"^(.*\b(?:CROP|VIDEO) done: )(.+?)( \([^()]*\))$"),
     re.compile(r"^(.*\bMOVE .+ -> )(.+)()$"),
+    re.compile(r"^(.*\bSAVED )(.+?)( \([^()]*\))$"),
 )
 
 
@@ -313,6 +332,7 @@ def describe_config(config: Config, path: Path, notify: str) -> list[str]:
         f"stop hotkey {config.stop_hotkey or 'same as hotkey'}",
         f"margin {margin}, lead {lead}",
         f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}",
+        f"recorder {config.recorder.name}, ffmpeg saves to {config.recorder.save_folder}",
         f"crop presets {presets or 'none'}",
         f"resize width {config.resize.width or 'not set'}",
         f"notify {notify}",
@@ -464,6 +484,7 @@ class RunSession:
         self.recording_outcomes: dict[Path, Outcome] = {}
         self._watch_dir: Path | None = None
         self._finder: threading.Thread | None = None
+        self._runner: Runner | None = None  # only while recslot records itself
         # One queue for the whole session: crops continue while the next run waits or records.
         self.crop_queue = crop_queue or CropQueue()
 
@@ -500,6 +521,7 @@ class RunSession:
         self.recording_file = None
         self._finder = None
         self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir
+        self._runner = runner if form.recorder == FFMPEG else None
 
         def work() -> None:
             try:
@@ -509,6 +531,8 @@ class RunSession:
             except Exception as exc:
                 self._on_finish(None, f"{type(exc).__name__}: {exc}")
             else:
+                if runner.recorded is not None:
+                    self.recording_file = runner.recorded
                 if self.recording_file is not None:
                     path = runner.moved_files.get(self.recording_file, self.recording_file)
                     self.recording_outcomes[path] = outcome
@@ -581,6 +605,7 @@ class RunSession:
         """The answer to ``/status``; takes a few seconds while recording, and changes nothing."""
         # A reservation made with ``recslot run`` is in the state file too, but not its folder.
         folder = self._watch_dir if self.running else None
+        direct = self._runner if self.running else None
         if folder is None:
             folder, _ = resolve_watch_dir(
                 None, self._config, self._gallery_reader or capture.read_gallery_dir
@@ -588,8 +613,10 @@ class RunSession:
         return build_report(
             self._store.active_state(is_process_alive),
             self._clock.now(),
-            recorder=self._config.detect.recorder(),
-            recording_file=self.recording_file if self.running else None,
+            recorder=FFMPEG_RECORDER if direct else self._config.detect.recorder(),
+            recording_file=direct.writing
+            if direct
+            else (self.recording_file if self.running else None),
             watch_dir=folder,
             jobs=self.crop_queue.snapshot(),
             last_result=last_result,
@@ -598,7 +625,7 @@ class RunSession:
     def _look_for_file(self, started_at: datetime) -> None:
         """Find the recording's file once, in the background: a large folder takes a while."""
         watch_dir = self._watch_dir
-        if self._finder is not None or watch_dir is None:
+        if self._finder is not None or watch_dir is None or self._runner is not None:
             return
 
         def look() -> None:

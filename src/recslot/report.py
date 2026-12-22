@@ -82,8 +82,11 @@ def build_report(
             fields.append((t(f"report.{key}"), format_timedelta(target - now)))
     if state is not None and state.status is Status.RECORDING:
         size: int | None = None
+        with_ffmpeg = not state.hotkey
         if recording_file is not None:
             detection, size = file_state(recording_file, recorder)
+        elif with_ffmpeg:  # started with `recslot run`, which watches ffmpeg itself
+            detection = Detection.UNKNOWN
         else:
             detection = detector(watch_dir, recorder=recorder)
         kind = "warn" if detection is Detection.NOT_DETECTED else "start"

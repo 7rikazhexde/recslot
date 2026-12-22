@@ -34,6 +34,7 @@ from recslot.discord_bot import (
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
+from recslot.gui.recorder_view import RecorderPanel
 from recslot.gui.session import (
     DEFAULT_LOG_LEVEL,
     DEFAULT_LOG_SOURCE,
@@ -334,6 +335,13 @@ class RecslotApp:
             dense=True,
             expand=True,
         )
+        self.recorder_panel = RecorderPanel(
+            self.config.recorder,
+            selector_width=SELECTOR_WIDTH,
+            on_event=self._event,
+            on_change=self._refresh_recorder,
+            on_pick_folder=self._pick_save_folder,
+        )
         # Where NVIDIA App saves; changed in NVIDIA App only (a hint says how).
         self.watch_dir_text = ft.Text(
             selectable=True, size=13, tooltip=t("gui.watch_dir.change_hint")
@@ -427,8 +435,15 @@ class RecslotApp:
             visible=False,
         )
 
+        self.nvidia_folder = _section(
+            t("gui.form.recording_folder"),
+            ft.Row([self.watch_dir_badge, self.watch_dir_text], spacing=8, wrap=True),
+        )
+        panel = self.recorder_panel
         form_fields = ft.Column(
             [
+                ft.Row([panel.recorder]),
+                panel.source,
                 _section(
                     t("gui.form.start"),
                     _choice_row(self.start_mode, self.start_time),
@@ -438,10 +453,8 @@ class RecslotApp:
                     t("gui.form.stop"), _choice_row(self.stop_mode, self.duration, self.end_time)
                 ),
                 ft.Row([self.margin, self.hotkey, self.stop_hotkey], spacing=8),
-                _section(
-                    t("gui.form.recording_folder"),
-                    ft.Row([self.watch_dir_badge, self.watch_dir_text], spacing=8, wrap=True),
-                ),
+                self.nvidia_folder,
+                panel.folder_row,
                 ft.Row(
                     [
                         self.output_dir,
@@ -501,7 +514,13 @@ class RecslotApp:
         # Always visible, as in the settings screen: on a short window the lower part
         # of the form is below the fold.
         form = ft.Column(
-            [ft.Container(content=form_fields, padding=ft.Padding.only(right=SCROLLBAR_GUTTER))],
+            [
+                ft.Container(
+                    content=form_fields,
+                    # Room at the top for the label on the border of the first field.
+                    padding=ft.Padding.only(right=SCROLLBAR_GUTTER, top=8),
+                )
+            ],
             scroll=ft.ScrollMode.ALWAYS,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
@@ -721,8 +740,10 @@ class RecslotApp:
             self.output_dir,
             self.crop_width,
             self.video_target,
+            self.recorder_panel.folder,
         )
         self._refresh_watch_dir()
+        self._refresh_recorder()
 
     # ------------------------------------------------------------- form logic
 
@@ -746,6 +767,14 @@ class RecslotApp:
                 bool(self.resize.value), self.crop_width.value or "", self.config
             ),
         )
+
+    def _refresh_recorder(self) -> None:
+        """Show what the chosen recorder needs: ffmpeg has no hotkey and nothing to confirm."""
+        with_ffmpeg = self.recorder_panel.with_ffmpeg
+        self.hotkey.visible = self.stop_hotkey.visible = not with_ffmpeg
+        self.nvidia_folder.visible = self.assume_yes.visible = not with_ffmpeg
+        self.dry_run.label = t("gui.form.dry_run_ffmpeg" if with_ffmpeg else "gui.form.dry_run")
+        self.page.update()
 
     def _refresh_crop(self) -> None:
         """Offer the registered presets, then auto detect (always available)."""
@@ -1307,8 +1336,10 @@ class RecslotApp:
                 control.value = after
         if (self.crop_width.value or "") == str(self.config.resize.width or ""):
             self.crop_width.value = str(config.resize.width or "")
+        self.recorder_panel.apply_config(self.config.recorder, config.recorder)
         self.config = config
         self.session.update_config(config)
+        self._refresh_recorder()
         self._refresh_notify()
         self._refresh_crop()
         self._refresh_watch_dir()
@@ -1370,6 +1401,12 @@ class RecslotApp:
         if path:
             self.output_dir.value = path
             self._field_changed(self.output_dir)
+
+    async def _pick_save_folder(self, e: ft.Event[ft.IconButton]) -> None:
+        path = await self.picker.get_directory_path(dialog_title=t("gui.dialog.save_folder"))
+        if path:
+            self.recorder_panel.folder.value = hide_home(path)
+            self._field_changed(self.recorder_panel.folder)
 
     async def _pick_video_file(self, e: ft.Event[ft.IconButton]) -> None:
         files = await self.picker.pick_files(
@@ -1444,7 +1481,7 @@ class RecslotApp:
                 self._show_error(check.reason, from_field=field)
                 return
         try:
-            self.session.start(self._form())
+            self.session.start(self.recorder_panel.fill(self._form()))
         except FormError as exc:
             self._show_error(str(exc))
             return
@@ -1907,6 +1944,8 @@ class RecslotApp:
 
     def _drain(self) -> None:
         self._check_times()
+        if not self.session.running:
+            self.recorder_panel.refresh()
         while not self.updates.empty():
             self._show_update(self.updates.get_nowait())
         while not self.bot_events.empty():

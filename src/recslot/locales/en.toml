@@ -42,6 +42,7 @@ ended_early = "The recording stopped early"
 failed = "Stopped: the hotkey could not be sent"
 
 [gui.form]
+dry_run_ffmpeg = "Try without recording (--dry-run)"
 start = "Start"
 stop = "Stop"
 start_now = "Now"
@@ -242,6 +243,7 @@ title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"
 
 [gui.dialog]
+save_folder = "Folder to save recordings in"
 output = "Move to"
 video = "Video to process"
 video_folder = "Folder of videos to process"
@@ -290,6 +292,7 @@ x = "Left X"
 y = "Top Y"
 
 [form.error]
+no_window = "Choose the window to record"
 required = "Enter the {name}"
 no_target = "Choose a video file or folder to process"
 no_action = "Choose crop or resize"
@@ -387,6 +390,8 @@ title = "The recording seems to continue after the stop hotkey"
 body = "The recorder may be out of sync. Check it and stop it by hand if needed."
 
 [notify.ended_early]
+direct = "The recording ended early at {time}: the window was closed, or ffmpeg stopped. What was recorded is saved"
+direct_body = "The window was closed, or ffmpeg stopped. What was recorded is saved."
 title = "The recording stopped early"
 body = "The recorder stopped before recslot stopped it. No stop hotkey was sent, as it would start a new recording. To go on, make a new reservation."
 summary = "The recording stopped early, at {time}. No stop hotkey was sent, as it would start a new recording. To go on, start a new reservation."
@@ -407,6 +412,8 @@ crop_waiting = "Processing {count} recording(s) in the background; press Ctrl+C 
 finished = "Finished: {done} done, {failed} failed"
 
 [cli.error]
+needs_ffmpeg = "--window and --display need --recorder ffmpeg"
+display = "--display must be 1 or higher"
 prefix = "error: {error}"
 lead = "--lead must not be negative"
 output_needs_watch_dir = "--output needs the folder the recorder saves to; it could not be read from NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
@@ -420,6 +427,7 @@ no_rect = "error: no crop rectangle found; use a preset or choose it by hand"
 not_processed = "error: could not process {path}"
 
 [cli.stop]
+stopped_ffmpeg = "Stopped (the recording is saved)"
 use_force = "Use --force to send the stop hotkey anyway."
 sent = "Stop hotkey sent ({hotkey})."
 requested = "Stop requested (PID {pid}, status {status}). Waiting for it to finish..."
@@ -468,6 +476,11 @@ preview_failed = "warning: could not write the preview {path}"
 saved = "Saved preset {name} to {path}"
 
 [cli.help]
+recorder = "recorder (default: name in [recorder] of config.toml, else nvidia)"
+window = "title of the window to record with ffmpeg (a part is enough)"
+display = "number of the display to record with ffmpeg (default: the main one)"
+sound = "whether ffmpeg records the sound (default: yes)"
+windows = "list the windows and displays that can be recorded"
 config = 'config file (default: %%APPDATA%%\recslot\config.toml)'
 lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the Windows display language)"
 run = "schedule an NVIDIA App recording and wait for it"
@@ -524,6 +537,8 @@ ffprobe_missing = "ffprobe not found; add it to PATH"
 video_unreadable = "cannot read {path}: {reason}"
 
 [error.config]
+recorder_name = "{source}: name in [recorder] must be one of {choices}"
+recorder_sound = "{source}: sound in [recorder] must be true or false"
 not_found = "config file not found: {path}"
 unreadable = "cannot read config file {path}: {error}"
 unknown_keys = "{source}: unknown key(s): {keys}"
@@ -628,3 +643,55 @@ size = "{text} ({size})"
 recording_likely = "being written"
 not_detected = "no longer written; the recording may have stopped"
 unknown = "cannot be checked"
+
+[error.capture]
+no_ffmpeg = "ffmpeg was not found. Install ffmpeg 8.1 or later"
+no_gfxcapture = "This ffmpeg cannot record the screen. ffmpeg 8.1 or later with gfxcapture is needed"
+no_nvenc = "ffmpeg cannot use the NVIDIA GPU. Check the GPU driver"
+no_folder = "The folder to save in cannot be made ({folder})"
+ffmpeg_failed = "ffmpeg reported an error ({error})"
+window_missing = "The window to record was not found"
+window_minimized = "The window to record is minimized"
+display_missing = "Display {number} was not found"
+black = "The picture is all black and cannot be recorded. The video or the program may forbid recording"
+no_picture = "The picture cannot be captured"
+not_joined = "The recording could not be made into an MP4. The picture is still in {file}"
+
+[notify.not_recorded]
+title = "Not recorded"
+summary = "{title}: {reason}"
+
+[notify.not_saved]
+title = "The recording was not saved"
+
+[notify.no_sound]
+title = "Recording without sound"
+
+[notify.minimized]
+title = "The window being recorded is minimized"
+body = "Its picture stands still until the window is restored. The sound is recorded."
+
+[cli.windows]
+displays = "Displays:"
+display = "{number}: {width}x{height}"
+main_display = "{number}: {width}x{height} (main)"
+windows = "Windows:"
+size = "{width}x{height}"
+minimized = "minimized"
+
+[gui.recorder]
+recorder = "Recorder"
+source = "What to record"
+whole_screen = "Screen"
+window = "Window"
+window_hint = "The open windows. The list follows windows being opened and closed"
+window_size = "{name} ({width}×{height})"
+minimized = "{name} (minimized)"
+closed = "The chosen window is closed. Open it again, or choose another one"
+display = "Display"
+display_size = "Display {number} ({width}×{height})"
+main_display = "Display {number} ({width}×{height}, main)"
+sound = "Sound"
+sound_program = "This program"
+sound_pc = "The whole PC"
+no_sound = "None"

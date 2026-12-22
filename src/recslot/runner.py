@@ -7,10 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
+from typing import Protocol
 
 from recslot.clock import Clock
 from recslot.crop import CropPlan, CropQueue, CropResult, preset_label
 from recslot.detect import Detection
+from recslot.ffrecord import CaptureError
+from recslot.home import hide_home
 from recslot.hotkey import Hotkey
 from recslot.i18n import t
 from recslot.log import EventLogger
@@ -49,10 +52,33 @@ NOTIFY_FLUSH_TIMEOUT = 30.0
 # Extra time allowed on top of a measured check duration.
 DETECT_LEAD_SLACK = timedelta(seconds=1)
 
+# Before the start, look whether the picture can be recorded. A black one takes about 4 s to
+# judge, on top of the time ffmpeg needs to start.
+DEFAULT_CHECK_LEAD = 10.0
+
 ALREADY_RECORDING_WARNING = (
     "A recording may already be in progress. "
     "Sending the start hotkey now would STOP that recording."
 )
+
+
+class DirectRecorder(Protocol):
+    """A recorder that recslot starts and stops itself, instead of with a hotkey.
+
+    ``prepare``, ``check``, ``start`` and ``stop`` raise CaptureError.
+    """
+
+    sound_problem: str | None
+
+    @property
+    def writing(self) -> Path | None: ...
+
+    def prepare(self) -> None: ...
+    def check(self) -> None: ...
+    def start(self, now: datetime) -> None: ...
+    def ended(self) -> bool: ...
+    def paused(self) -> bool: ...
+    def stop(self) -> Path: ...
 
 
 class Outcome(Enum):
@@ -100,6 +126,8 @@ class RunOptions:
     crop: CropPlan | None = None
     # Why cropping was asked for but will not happen (e.g. no presets registered).
     crop_skipped: str = ""
+    # What is recorded, for the log, when recslot records with ffmpeg itself.
+    capture: str = ""
 
 
 class Runner:
@@ -124,6 +152,8 @@ class Runner:
         notify_flush_timeout: float = NOTIFY_FLUSH_TIMEOUT,
         crop_queue: CropQueue | None = None,
         watcher: Watcher | None = None,
+        direct: DirectRecorder | None = None,
+        check_lead: float = DEFAULT_CHECK_LEAD,
     ) -> None:
         self.options = options
         self._sender = sender
@@ -153,6 +183,11 @@ class Runner:
         self._last_watched: Watched | None = None
         self._missing_reported = False
         self._ended_early = False
+        self._direct = direct
+        self._check_lead = timedelta(seconds=check_lead)
+        self._pause_reported = False
+        # The file made by the direct recorder (before it is moved).
+        self.recorded: Path | None = None
 
         self._state: RunState | None = None
         self._last_detect_duration: timedelta | None = None
@@ -176,8 +211,8 @@ class Runner:
             start_at=max(schedule.start_key_at, now),
             stop_at=schedule.stop_at_for(max(schedule.start_key_at, now)),
             recording_started_at=None,
-            hotkey=self.options.hotkey.text,
-            stop_hotkey=self.options.stop_hotkey.text,
+            hotkey=self.options.hotkey.text if self._direct is None else "",
+            stop_hotkey=self.options.stop_hotkey.text if self._direct is None else "",
             updated_at=now,
         )
         warning = self._store.acquire(self._state, self._is_alive)
@@ -196,9 +231,11 @@ class Runner:
                     self._send_stop()
                 except HotkeyBlockedError as exc:
                     return self._stop_blocked(exc)
+                except CaptureError as exc:
+                    return self._not_saved(exc)
                 self._notify_complete(Outcome.INTERRUPTED)
             else:
-                self._log.event("CANCEL", "Ctrl+C received before recording; no hotkey sent")
+                self._log.event("CANCEL", f"Ctrl+C received before recording; {self._nothing_done}")
             return Outcome.INTERRUPTED
         except Exception as exc:
             self._log.clear_status()
@@ -244,9 +281,16 @@ class Runner:
             )
         self._log.event(
             "SCHEDULED",
-            f"start at {_fmt(schedule.start_at)}, {stop_text}, hotkey {opts.hotkey.text}, "
-            f"stop hotkey {opts.stop_hotkey.text}" + (" [dry-run]" if opts.dry_run else ""),
+            f"start at {_fmt(schedule.start_at)}, {stop_text}, "
+            + (
+                f"hotkey {opts.hotkey.text}, stop hotkey {opts.stop_hotkey.text}"
+                if self._direct is None
+                else "recorder ffmpeg"
+            )
+            + (" [dry-run]" if opts.dry_run else ""),
         )
+        if opts.capture:
+            self._log.event("CAPTURE", opts.capture)
 
         if opts.watch_dir is not None:
             source = f" ({opts.watch_dir_source})" if opts.watch_dir_source else ""
@@ -261,6 +305,9 @@ class Runner:
             )
         elif opts.crop_skipped:
             self._log.event("CROP", opts.crop_skipped)
+
+        if self._direct is not None:
+            return self._run_direct(self._direct)
 
         self._initial_check()
 
@@ -322,6 +369,129 @@ class Runner:
         self._queue_crops()
         return outcome
 
+    @property
+    def writing(self) -> Path | None:
+        """The file ffmpeg writes now, or None."""
+        return self._direct.writing if self._direct is not None else None
+
+    def _run_direct(self, recorder: DirectRecorder) -> Outcome:
+        """Like the rest of ``_run_locked``, for a recorder that needs no hotkey."""
+        opts = self.options
+        schedule = opts.schedule
+        try:
+            if not opts.dry_run:
+                recorder.prepare()
+            if not self._wait_until(schedule.start_key_at - self._check_lead, self._countdown):
+                return self._cancel_waiting()
+            if not opts.dry_run:
+                recorder.check()
+                self._log.event("CHECK", "the picture can be recorded")
+        except CaptureError as exc:
+            return self._not_recorded(exc)
+        if opts.watch_dir is not None:
+            self._videos_before = list_videos(opts.watch_dir)
+        if not self._wait_until(schedule.start_key_at, self._countdown):
+            return self._cancel_waiting()
+        started_at = self._clock.now()
+        if schedule.end_at is not None and started_at >= schedule.end_at:
+            return self._cancel_end_passed(schedule.end_at)
+        self._log.clear_status()
+        if opts.dry_run:
+            self._log.event("START", "recording not started (dry-run)")
+        else:
+            try:
+                recorder.start(started_at)
+            except CaptureError as exc:
+                return self._not_recorded(exc)
+            # The first picture is there only now: a duration counts from here.
+            started_at = self._clock.now()
+            self._log.event("START", "recording started (ffmpeg)")
+            if recorder.sound_problem:
+                self._warn(
+                    f"recording without sound: {recorder.sound_problem}",
+                    t("notify.no_sound.title"),
+                    recorder.sound_problem,
+                )
+        self._recording = True
+        self._started_at = started_at
+        stop_at = schedule.stop_at_for(started_at)
+        self._update_state(
+            status=Status.RECORDING, recording_started_at=started_at, stop_at=stop_at
+        )
+        self._notify_start(started_at, stop_at)
+
+        def tick(remaining: float) -> None:
+            self._recording_status(stop_at)
+            if not opts.dry_run:
+                self._watch_direct(recorder)
+
+        reached = self._wait_until(stop_at, tick, lambda: self._ended_early)
+        self._update_state(status=Status.STOPPING)
+        if not reached and not self._ended_early:
+            self._log.event("STOP_REQUEST", "stop requested while recording")
+        try:
+            self._stop_direct(recorder)
+        except CaptureError as exc:
+            return self._not_saved(exc)
+        self._after_stop()
+        if self._ended_early:
+            outcome = Outcome.ENDED_EARLY
+        else:
+            outcome = Outcome.COMPLETED if reached else Outcome.STOPPED
+        self._notify_complete(outcome)
+        self._queue_crops()
+        return outcome
+
+    def _watch_direct(self, recorder: DirectRecorder) -> None:
+        if recorder.ended():
+            self._ended_early = True
+            self._stopped_at = self._clock.now()
+            self._log.clear_status()
+            self._log.event(
+                "WARN",
+                f"the recording already ended at {_fmt(self._stopped_at)}: "
+                "the window was closed, or ffmpeg stopped",
+            )
+            self.failure = t("notify.ended_early.direct", time=_hms(self._stopped_at))
+        elif recorder.paused():
+            if not self._pause_reported:
+                self._pause_reported = True
+                self._log.clear_status()
+                self._warn(
+                    "the window is minimized: its picture stands still until it is restored",
+                    t("notify.minimized.title"),
+                    t("notify.minimized.body"),
+                )
+        else:
+            self._pause_reported = False
+
+    def _stop_direct(self, recorder: DirectRecorder) -> None:
+        self._stop_sent = True  # first: a second Ctrl+C must not stop it twice
+        self._log.clear_status()
+        self._stopped_at = self._stopped_at or self._clock.now()
+        self._recording = False
+        if self.options.dry_run:
+            self._log.event("STOP", "recording not stopped (dry-run)")
+            return
+        self._log.event("STOP", "recording stopped; saving")
+        self.recorded = recorder.stop()
+        self._log.event("SAVED", f"{self.recorded} ({format_size(self.recorded)})")
+
+    def _not_recorded(self, exc: CaptureError) -> Outcome:
+        self._log.clear_status()
+        self._log.event("ERROR", f"{exc.reason_en()}; nothing was recorded")
+        return self._capture_failed(t("notify.not_recorded.title"), exc, "start")
+
+    def _not_saved(self, exc: CaptureError) -> Outcome:
+        self._log.event("ERROR", exc.reason_en())
+        return self._capture_failed(t("notify.not_saved.title"), exc, "complete")
+
+    def _capture_failed(self, title: str, exc: CaptureError, also_for: str) -> Outcome:
+        reason = hide_home(exc.reason())
+        self.failure = t("notify.not_recorded.summary", title=title, reason=reason)
+        self._notify("error", title, description=reason, also_for=frozenset({also_for}))
+        return Outcome.FAILED
+
     def _after_stop(self) -> None:
         opts = self.options
         if opts.watch_dir is None:
@@ -337,7 +507,11 @@ class Runner:
                 )
             return
         self._clock.sleep(self._post_stop_delay)
-        if not self._ended_early and self._detector(opts.watch_dir) is Detection.RECORDING_LIKELY:
+        if (
+            self._direct is None
+            and not self._ended_early
+            and self._detector(opts.watch_dir) is Detection.RECORDING_LIKELY
+        ):
             # The hotkey only toggles, so a recording that was already running
             # (or a missed key) leaves the recorder in the opposite state.
             self._warn(
@@ -499,7 +673,7 @@ class Runner:
 
     def _cancel_waiting(self) -> Outcome:
         self._log.event("STOP_REQUEST", "stop requested while waiting")
-        self._log.event("CANCEL", "reservation cancelled; no hotkey sent")
+        self._log.event("CANCEL", f"reservation cancelled; {self._nothing_done}")
         return Outcome.CANCELLED
 
     def _cancel_end_passed(self, end_at: datetime) -> Outcome:
@@ -509,7 +683,7 @@ class Runner:
         that is still starting may ignore it and go on recording.
         """
         self._log.event("WARN", f"the end time {_fmt(end_at)} passed before the recording started")
-        self._log.event("CANCEL", "reservation cancelled; no hotkey sent")
+        self._log.event("CANCEL", f"reservation cancelled; {self._nothing_done}")
         self._notify(
             "warn",
             t("notify.already.cancelled"),
@@ -518,6 +692,10 @@ class Runner:
         return Outcome.CANCELLED
 
     # --------------------------------------------------------------- helpers
+
+    @property
+    def _nothing_done(self) -> str:
+        return "no hotkey sent" if self._direct is None else "nothing recorded"
 
     def _effective_detect_lead(self) -> timedelta:
         # A large watch folder can make the check slower than the default lead;
@@ -686,6 +864,9 @@ class Runner:
         )
 
     def _send_stop(self) -> None:
+        if self._direct is not None:
+            self._stop_direct(self._direct)
+            return
         if self._already_stopped():
             self._end_early()
             return
@@ -764,7 +945,11 @@ class Runner:
                 "warn",
                 t("notify.ended_early.title"),
                 tuple(fields),
-                description=t("notify.ended_early.body"),
+                description=t(
+                    "notify.ended_early.body"
+                    if self._direct is None
+                    else "notify.ended_early.direct_body"
+                ),
                 also_for=frozenset({"complete"}),
             )
             return

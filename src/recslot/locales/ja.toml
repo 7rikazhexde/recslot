@@ -41,6 +41,7 @@ ended_early = "録画が途中で止まりました"
 failed = "キーを送れなかったため止めました"
 
 [gui.form]
+dry_run_ffmpeg = "録画せずに試す（--dry-run）"
 start = "開始"
 stop = "停止"
 start_now = "今すぐ"
@@ -241,6 +242,7 @@ title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"
 
 [gui.dialog]
+save_folder = "録画の保存先フォルダ"
 output = "移動先"
 video = "処理する動画"
 video_folder = "処理する動画のフォルダ"
@@ -289,6 +291,7 @@ x = "左上 X"
 y = "左上 Y"
 
 [form.error]
+no_window = "録画するウインドウを選んでください"
 required = "{name}を入力してください"
 no_target = "処理する動画ファイルかフォルダを選んでください"
 no_action = "crop処理か resize処理を選んでください"
@@ -386,6 +389,8 @@ title = "停止キーのあとも録画が続いているようです"
 body = "録画ソフトの状態と食い違っている可能性があります。確認して、必要なら手動で止めてください。"
 
 [notify.ended_early]
+direct = "{time} に録画が途中で終わりました。ウインドウが閉じられたか、ffmpeg が止まりました。そこまでの録画は保存しました"
+direct_body = "ウインドウが閉じられたか、ffmpeg が止まりました。そこまでの録画は保存しました。"
 title = "録画が途中で止まりました"
 body = "recslot が止める前に、録画ソフトが録画を止めました。停止キーを送ると新しい録画が始まるため、送っていません。続きを録画するときは、予約し直してください。"
 summary = "録画が {time} に途中で止まりました。停止キーを送ると新しい録画が始まるため、送っていません。続きを録画するときは、予約し直してください。"
@@ -406,6 +411,8 @@ crop_waiting = "録画 {count} 本を裏で処理しています。待たずに�
 finished = "完了: 成功 {done} 本、失敗 {failed} 本"
 
 [cli.error]
+needs_ffmpeg = "--window と --display は、--recorder ffmpeg のときだけ使えます"
+display = "--display は 1 以上の番号にしてください"
 prefix = "エラー: {error}"
 lead = "--lead に負の値は指定できません"
 output_needs_watch_dir = "--output には録画の保存先が必要です。NVIDIA App から読めなかったので、config.toml の watch_dir か --watch-dir で指定してください"
@@ -419,6 +426,7 @@ no_rect = "エラー: crop の範囲が見つかりませんでした。プリ�
 not_processed = "エラー: 処理できませんでした: {path}"
 
 [cli.stop]
+stopped_ffmpeg = "停止しました（録画を保存しました）"
 use_force = "それでも停止キーを送るときは --force を付けてください。"
 sent = "停止キーを送りました（{hotkey}）。"
 requested = "停止を要求しました（PID {pid}、状態 {status}）。終わるのを待っています…"
@@ -467,6 +475,11 @@ preview_failed = "警告: プレビューを書き込めませんでした: {pat
 saved = "プリセット {name} を保存しました: {path}"
 
 [cli.help]
+recorder = "録画ソフト（既定: config.toml の [recorder] name、なければ nvidia）"
+window = "ffmpeg で録画するウインドウの題名（一部でも可）"
+display = "ffmpeg で録画するディスプレイの番号（既定: メイン）"
+sound = "ffmpeg で音を録るかどうか（既定: 録る）"
+windows = "録画できるウインドウとディスプレイの一覧"
 config = '設定ファイル（既定: %%APPDATA%%\recslot\config.toml）'
 lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、Windows の表示言語の順）"
 run = "NVIDIA App の録画を予約して、終わるまで待ちます"
@@ -523,6 +536,8 @@ ffprobe_missing = "ffprobe が見つかりません。PATH に追加してくだ
 video_unreadable = "{path} を読めません: {reason}"
 
 [error.config]
+recorder_name = "{source}: [recorder] の name は {choices} のどれかにしてください"
+recorder_sound = "{source}: [recorder] の sound は true か false にしてください"
 not_found = "設定ファイルが見つかりません: {path}"
 unreadable = "設定ファイル {path} を読めません: {error}"
 unknown_keys = "{source}: 不明なキーがあります: {keys}"
@@ -627,3 +642,55 @@ size = "{text}（{size}）"
 recording_likely = "書き込み中"
 not_detected = "書き込みが止まっています。録画が止まった可能性があります"
 unknown = "確認できません"
+
+[error.capture]
+no_ffmpeg = "ffmpeg が見つかりません。ffmpeg 8.1 以降をインストールしてください"
+no_gfxcapture = "この ffmpeg では画面を録画できません。gfxcapture を含む ffmpeg 8.1 以降が必要です"
+no_nvenc = "ffmpeg から NVIDIA の GPU を使えません。GPU ドライバーを確認してください"
+no_folder = "保存先のフォルダーを作れません（{folder}）"
+ffmpeg_failed = "ffmpeg がエラーになりました（{error}）"
+window_missing = "録画するウインドウが見つかりません"
+window_minimized = "録画するウインドウが最小化されています"
+display_missing = "ディスプレイ {number} が見つかりません"
+black = "画面が真っ黒で、録画できません。録画を禁止している動画やアプリの可能性があります"
+no_picture = "画面を取り込めません"
+not_joined = "録画を MP4 にまとめられませんでした。映像は {file} に残っています"
+
+[notify.not_recorded]
+title = "録画できませんでした"
+summary = "{title}：{reason}"
+
+[notify.not_saved]
+title = "録画を保存できませんでした"
+
+[notify.no_sound]
+title = "音なしで録画しています"
+
+[notify.minimized]
+title = "録画中のウインドウが最小化されています"
+body = "元に戻すまで、映像は止まったままになります。音は録っています。"
+
+[cli.windows]
+displays = "ディスプレイ:"
+display = "{number}: {width}x{height}"
+main_display = "{number}: {width}x{height}（メイン）"
+windows = "ウインドウ:"
+size = "{width}x{height}"
+minimized = "最小化中"
+
+[gui.recorder]
+recorder = "録画ソフト"
+source = "録画する範囲"
+whole_screen = "全画面"
+window = "ウインドウ"
+window_hint = "開いているウインドウの一覧です。開く、閉じるに合わせて更新します"
+window_size = "{name}（{width}×{height}）"
+minimized = "{name}（最小化中）"
+closed = "選んだウインドウが閉じています。開き直すか、別のウインドウを選んでください"
+display = "ディスプレイ"
+display_size = "ディスプレイ {number}（{width}×{height}）"
+main_display = "ディスプレイ {number}（{width}×{height}、メイン）"
+sound = "音声"
+sound_program = "このアプリの音"
+sound_pc = "PC 全体の音"
+no_sound = "なし"

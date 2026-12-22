@@ -15,6 +15,9 @@ from recslot.clock import Clock, SystemClock
 from recslot.config import (
     DEFAULT_HOTKEY,
     DEFAULT_LEAD,
+    FFMPEG,
+    NVIDIA,
+    RECORDERS,
     Config,
     ConfigError,
     default_config_path,
@@ -44,6 +47,7 @@ from recslot.crop import (
 from recslot.cropdetect import METHODS as DETECT_METHODS
 from recslot.cropdetect import CropDetector, DetectError
 from recslot.detect import Detection, IgnoreReporter, detect_recording
+from recslot.ffrecord import CaptureOptions, FfmpegRecorder
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
 from recslot.i18n import (
@@ -77,6 +81,7 @@ from recslot.schedule import (
     parse_time_of_day,
     resolve_schedule,
 )
+from recslot.screens import WindowTarget, list_displays, list_windows
 from recslot.sender import (
     HotkeyBlockedError,
     KeySender,
@@ -121,6 +126,13 @@ def build_parser() -> argparse.ArgumentParser:
     stop.add_argument("--duration", metavar="DURATION", help=t("cli.help.duration"))
     run.add_argument("--hotkey", help=t("cli.help.hotkey", default=DEFAULT_HOTKEY))
     run.add_argument("--stop-hotkey", help=t("cli.help.stop_hotkey"))
+    run.add_argument("--recorder", choices=RECORDERS, help=t("cli.help.recorder"))
+    what = run.add_mutually_exclusive_group()
+    what.add_argument("--window", metavar="TITLE", help=t("cli.help.window"))
+    what.add_argument("--display", type=int, metavar="NUMBER", help=t("cli.help.display"))
+    run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=t("cli.help.sound"))
+    # The GUI sets it to the window chosen from its list, which a title may not tell apart.
+    run.set_defaults(window_target=None)
     run.add_argument("--watch-dir", type=Path, metavar="PATH", help=t("cli.help.watch_dir"))
     run.add_argument("--output", type=Path, metavar="DIR", help=t("cli.help.output"))
     run.add_argument("--yes", action="store_true", help=t("cli.help.yes"))
@@ -184,6 +196,8 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--save-masks", action="store_true", help=t("cli.help.save_masks"))
     detect.add_argument("--save-preset", metavar="NAME", help=t("cli.help.save_preset"))
 
+    sub.add_parser("windows", help=t("cli.help.windows"))
+
     status = sub.add_parser("status", help=t("cli.help.status"))
     status.add_argument(
         "--watch-dir", type=Path, metavar="PATH", help=t("cli.help.status_watch_dir")
@@ -246,6 +260,27 @@ def resolve_watch_dir(
     if config.watch_dir is not None:
         return config.watch_dir, "config.toml"
     return None, ""
+
+
+def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
+    """Pick the recorder: --recorder, what only ffmpeg can do, then config.toml."""
+    only_ffmpeg = args.window or args.window_target or args.display is not None
+    if only_ffmpeg and args.recorder == NVIDIA:
+        raise UsageError(t("cli.error.needs_ffmpeg"))
+    if args.display is not None and args.display < 1:
+        raise UsageError(t("cli.error.display"))
+    return args.recorder or (FFMPEG if only_ffmpeg else config.recorder.name)
+
+
+def resolve_save_folder(cli_watch_dir: Path | None, config: Config) -> tuple[Path, str]:
+    """Where ffmpeg saves: --watch-dir, then config.toml, then Videos\\recslot."""
+    if cli_watch_dir is not None:
+        return cli_watch_dir, "--watch-dir"
+    return config.recorder.save_folder, "config.toml" if config.recorder.folder else "default"
+
+
+def _no_gallery() -> Path | None:
+    return None
 
 
 def _fmt(value: object) -> str:
@@ -314,7 +349,12 @@ def build_runner(
     if lead < 0:
         raise UsageError(t("cli.error.lead"))
     read_gallery = gallery_reader or capture.read_gallery_dir
-    watch_dir, watch_dir_source = resolve_watch_dir(args.watch_dir, config, read_gallery)
+    with_ffmpeg = resolve_recorder(args, config) == FFMPEG
+    if with_ffmpeg:
+        watch_dir, watch_dir_source = resolve_save_folder(args.watch_dir, config)
+        read_gallery = _no_gallery
+    else:
+        watch_dir, watch_dir_source = resolve_watch_dir(args.watch_dir, config, read_gallery)
     # --watch-dir only tells recslot where the recorder saves; it cannot change that.
     cli_watch_dir: Path | None = args.watch_dir
     gallery = read_gallery() if cli_watch_dir is not None else None
@@ -353,7 +393,20 @@ def build_runner(
             ),
         )
 
-    sender = create_sender(args.dry_run)
+    # recslot starts ffmpeg itself: no hotkey is ever sent then.
+    sender = create_sender(args.dry_run or with_ffmpeg)
+    direct = None
+    capture_text = ""
+    if with_ffmpeg:
+        assert watch_dir is not None
+        wanted = CaptureOptions(
+            window=args.window_target or (WindowTarget(args.window) if args.window else None),
+            display=args.display or 0,
+            sound=config.recorder.sound if args.sound is None else args.sound,
+            region=crop_plan.rect if crop_plan is not None else None,
+        )
+        direct = FfmpegRecorder(wanted, watch_dir)
+        capture_text = wanted.describe()
     options = RunOptions(
         schedule=schedule,
         hotkey=hotkey,
@@ -367,6 +420,7 @@ def build_runner(
         notify_target=settings.describe() if settings is not None else "",
         crop=crop_plan,
         crop_skipped=crop_skipped,
+        capture=capture_text,
     )
     if crop_plan is not None and crop_queue is None:
         crop_queue = CropQueue()
@@ -391,6 +445,7 @@ def build_runner(
         notifier=notifier,
         crop_queue=crop_queue,
         watcher=functools.partial(RecordingWatch, recorder=config.detect.recorder()),
+        direct=direct,
     )
 
 
@@ -501,11 +556,29 @@ def cmd_stop(
             if state.status is Status.WAITING:
                 _echo(t("cli.stop.cancelled"))
             else:
-                _echo(t("cli.stop.stopped", hotkey=state.stop_hotkey))
+                key = "stopped" if state.stop_hotkey else "stopped_ffmpeg"
+                _echo(t(f"cli.stop.{key}", hotkey=state.stop_hotkey))
             return 0
         sleep(STOP_POLL_INTERVAL)
     _echo(t("cli.stop.timeout", pid=state.pid, seconds=f"{timeout:g}"), file=sys.stderr)
     return EXIT_ERROR
+
+
+def cmd_windows() -> int:
+    """List what ``--window`` and ``--display`` can choose."""
+    _echo(t("cli.windows.displays"))
+    for display in list_displays():
+        key = "cli.windows.main_display" if display.primary else "cli.windows.display"
+        _echo("  " + t(key, number=display.number, width=display.width, height=display.height))
+    _echo(t("cli.windows.windows"))
+    for window in list_windows():
+        size = (
+            t("cli.windows.minimized")
+            if window.minimized
+            else t("cli.windows.size", width=window.width, height=window.height)
+        )
+        _echo(f"  {window.title}  [{window.program}, {size}]")
+    return 0
 
 
 def cmd_status(
@@ -538,7 +611,9 @@ def cmd_status(
     watch_dir, source = resolve_watch_dir(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
-    if watch_dir is not None:
+    # A run without a hotkey records with ffmpeg: the check looks for NVIDIA App.
+    with_ffmpeg = state is not None and not state.hotkey
+    if watch_dir is not None and not with_ffmpeg:
         detection = detector(watch_dir)
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))
         recording = state is not None and state.status is Status.RECORDING
@@ -707,8 +782,9 @@ def _describe_state(state: RunState, clock: Clock) -> str:
     lines += [
         t("cli.state.stop_at", value=_fmt(state.stop_at)),
         t("cli.state.remaining", value=remaining),
-        t("cli.state.hotkey", value=state.hotkey, stop=state.stop_hotkey),
     ]
+    if state.hotkey:  # none with ffmpeg
+        lines.append(t("cli.state.hotkey", value=state.hotkey, stop=state.stop_hotkey))
     return "\n".join(lines)
 
 
@@ -772,6 +848,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_resize(args, config)
         if args.command == "detect-crop":
             return cmd_detect_crop(args, config)
+        if args.command == "windows":
+            return cmd_windows()
         if args.command == "gui":
             from recslot.gui import main as gui_main
 

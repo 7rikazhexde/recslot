@@ -16,6 +16,9 @@ from recslot.schedule import ScheduleError, parse_margin
 
 DEFAULT_HOTKEY = "alt+f9"
 DEFAULT_LEAD = 10
+NVIDIA = "nvidia"
+FFMPEG = "ffmpeg"
+RECORDERS = (NVIDIA, FFMPEG)
 
 
 class ConfigError(ValueError):
@@ -34,6 +37,19 @@ class ResizeConfig:
     """The ``[resize]`` table: the width ``recslot resize`` and the GUI start from."""
 
     width: int | None = None
+
+
+@dataclass(frozen=True)
+class RecorderConfig:
+    """The ``[recorder]`` table: which recorder to use, and what recording with ffmpeg does."""
+
+    name: str = NVIDIA
+    folder: Path | None = None  # where ffmpeg saves
+    sound: bool = True
+
+    @property
+    def save_folder(self) -> Path:
+        return self.folder or Path.home() / "Videos" / "recslot"
 
 
 @dataclass(frozen=True)
@@ -69,6 +85,7 @@ class Config:
     crop: CropConfig = field(default_factory=CropConfig)
     resize: ResizeConfig = field(default_factory=ResizeConfig)
     detect: DetectConfig = field(default_factory=DetectConfig)
+    recorder: RecorderConfig = field(default_factory=RecorderConfig)
     language: str | None = None
     bot: BotConfig = field(default_factory=BotConfig)
 
@@ -105,6 +122,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         "crop",
         "resize",
         "detect",
+        "recorder",
         "language",
         "discord_bot",
     }
@@ -141,6 +159,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         crop=_parse_crop(data.get("crop"), source),
         resize=_parse_resize(data.get("resize"), data.get("crop"), source),
         detect=_parse_detect(data.get("detect"), source),
+        recorder=_parse_recorder(data.get("recorder"), source),
         language=language,
         bot=_parse_bot(data.get("discord_bot"), source),
     )
@@ -215,6 +234,30 @@ def _parse_detect(value: object, source: str) -> DetectConfig:
         name_pattern=pattern,
         processes=None if processes is None else tuple(name.strip() for name in processes),
     )
+
+
+def _parse_recorder(value: object, source: str) -> RecorderConfig:
+    if value is None:
+        return RecorderConfig()
+    table = "[recorder]"
+    if not isinstance(value, dict):
+        raise ConfigError(t("error.config.not_table", source=source, table=table))
+    unknown = sorted(set(value) - {"name", "folder", "sound"})
+    if unknown:
+        raise ConfigError(
+            t("error.config.unknown_keys_in", source=source, table=table, keys=", ".join(unknown))
+        )
+    name = value.get("name", NVIDIA)
+    if name not in RECORDERS:
+        choices = ", ".join(RECORDERS)
+        raise ConfigError(t("error.config.recorder_name", source=source, choices=choices))
+    folder = value.get("folder")
+    if folder is not None and not isinstance(folder, str):
+        raise ConfigError(t("error.config.not_string", source=source, key=f"{table} folder"))
+    sound = value.get("sound", True)
+    if not isinstance(sound, bool):
+        raise ConfigError(t("error.config.recorder_sound", source=source))
+    return RecorderConfig(name, Path(os.path.expandvars(folder)) if folder else None, sound)
 
 
 def _parse_resize(value: object, crop: object, source: str) -> ResizeConfig:

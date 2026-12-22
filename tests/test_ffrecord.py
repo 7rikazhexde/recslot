@@ -1,0 +1,316 @@
+"""Recording with ffmpeg: where the sound goes in time, how a window is found again, and what the
+recorder does when something is wrong. No ffmpeg runs: a small Python program stands in for it, or
+the commands are only looked at.
+"""
+
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from recslot.crop import CropRect
+from recslot.ffrecord import (
+    SOUND_PART,
+    VIDEO_PART,
+    CaptureError,
+    CaptureOptions,
+    FfmpegRecorder,
+    SoundTrack,
+    check_tools,
+)
+from recslot.loopback import FRAME_BYTES, RATE
+from recslot.screens import Display, Window, WindowTarget
+from tests.conftest import T0
+
+PLAYER = Window(10, "demo.mp4 - Player", "player.exe", 100, 1280, 720)
+NOTES = Window(20, "notes", "notes.exe", 200, 900, 600)
+MAIN = Display(2, 1920, 1080, True, 7)
+SIDE = Display(1, 1280, 1024, False, 8)
+
+
+def sound(value: int, seconds: float) -> bytes:
+    return bytes([value]) * (round(seconds * RATE) * FRAME_BYTES)
+
+
+class Written:
+    def __init__(self) -> None:
+        self.data = b""
+        self.track = SoundTrack(self._write)
+
+    def _write(self, data: bytes) -> None:
+        self.data += data
+
+    @property
+    def seconds(self) -> float:
+        return len(self.data) / FRAME_BYTES / RATE
+
+    def at(self, second: float) -> int:
+        return self.data[round(second * RATE) * FRAME_BYTES]
+
+
+class TestSoundTrack:
+    def test_sound_before_the_recording_is_dropped(self) -> None:
+        """Checks: two seconds of sound of which the first is before the first picture.
+        Expected: only the second one is written.
+        """
+        written = Written()
+        written.track.add(10.0, sound(1, 1))
+        written.track.add(11.0, sound(2, 1))
+        written.track.begin(11.0)
+        assert written.seconds == pytest.approx(1.0)
+        assert written.at(0) == 2
+
+    def test_a_late_start_is_filled_with_silence(self) -> None:
+        """Checks: the first sound half a second after the first picture.
+        Expected: half a second of silence before it.
+        """
+        written = Written()
+        written.track.begin(10.0)
+        written.track.add(10.5, sound(3, 1))
+        assert written.seconds == pytest.approx(1.5)
+        assert (written.at(0.4), written.at(0.6)) == (0, 3)
+
+    def test_a_gap_is_filled_and_an_overlap_is_cut(self) -> None:
+        """Checks: a second of sound missing, then sound that comes 0.2 s too early.
+        Expected: each second of sound ends where it belongs in time.
+        """
+        written = Written()
+        written.track.begin(0.0)
+        written.track.add(0.0, sound(1, 1))
+        written.track.add(2.0, sound(2, 1))
+        assert written.seconds == pytest.approx(3.0)
+        written.track.add(2.8, sound(3, 1))
+        assert written.seconds == pytest.approx(3.8)
+
+    def test_small_differences_are_left_alone(self) -> None:
+        """Checks: sound that comes 10 ms late.
+        Expected: nothing is filled in: a click every few seconds would be worse.
+        """
+        written = Written()
+        written.track.begin(0.0)
+        written.track.add(0.0, sound(1, 1))
+        written.track.add(1.01, sound(2, 1))
+        assert written.seconds == pytest.approx(2.0)
+
+    def test_ends_with_silence_up_to_the_stop(self) -> None:
+        """Checks: a stop two seconds after the last sound, and sound that comes later still.
+        Expected: silence up to the stop, and nothing after it.
+        """
+        written = Written()
+        written.track.begin(0.0)
+        written.track.add(0.0, sound(1, 1))
+        written.track.end(3.0)
+        written.track.add(3.0, sound(2, 1))
+        assert written.seconds == pytest.approx(3.0)
+
+    def test_keeps_only_the_last_seconds_until_the_start(self) -> None:
+        """Checks: 30 seconds of sound before the first picture.
+        Expected: at most the last 11 are kept, so waiting does not fill the memory.
+        """
+        written = Written()
+        for second in range(30):
+            written.track.add(float(second), sound(1, 1))
+        written.track.begin(0.0)
+        assert written.data.count(b"\1") <= 11 * RATE * FRAME_BYTES
+
+
+class TestWindowTarget:
+    def test_the_handle_finds_a_window_whose_title_changed(self) -> None:
+        """Checks: a browser window that shows another page now.
+        Expected: still the same window.
+        """
+        target = WindowTarget("old title", "player.exe", 10)
+        assert target.find([NOTES, PLAYER]) is PLAYER
+
+    def test_a_reused_handle_of_another_program_is_not_taken(self) -> None:
+        """Checks: the handle now belongs to a window of another program.
+        Expected: not found, so that no other window is recorded by mistake.
+        """
+        assert WindowTarget("x", "player.exe", 20).find([NOTES]) is None
+
+    def test_a_window_opened_again_is_found_by_its_title(self) -> None:
+        """Checks: the chosen window was closed and opened again, with a new handle.
+        Expected: found by the program and the whole title, but not by a part of it.
+        """
+        assert WindowTarget("demo.mp4 - Player", "player.exe", 99).find([PLAYER]) is PLAYER
+        assert WindowTarget("demo.mp4", "player.exe", 99).find([PLAYER]) is None
+
+    def test_a_part_of_the_title_is_enough_on_the_command_line(self) -> None:
+        """Checks: ``--window`` with a part of the title in other letters.
+        Expected: found; a whole title wins over a part of another one.
+        """
+        other = Window(30, "my notes", "x.exe", 1)
+        assert WindowTarget("DEMO").find([NOTES, PLAYER]) is PLAYER
+        assert WindowTarget("notes").find([other, NOTES]) is NOTES
+
+
+def recorder(tmp_path: Path, options: CaptureOptions, **kwargs: object) -> FfmpegRecorder:
+    return FfmpegRecorder(
+        options,
+        tmp_path,
+        ffmpeg="ffmpeg",
+        windows=lambda: [NOTES, PLAYER],
+        displays=lambda: [SIDE, MAIN],
+        minimized=lambda handle: False,
+        exists=lambda handle: True,
+        **kwargs,  # type: ignore[arg-type]
+    )
+
+
+class TestSource:
+    def test_window_and_displays(self, tmp_path: Path) -> None:
+        """Checks: a window, no display given, and display 1.
+        Expected: the handle of that window, of the main display, and of display 1.
+        """
+        wanted = [
+            (CaptureOptions(WindowTarget("demo")), "gfxcapture=hwnd=10"),
+            (CaptureOptions(), "gfxcapture=hmonitor=7"),
+            (CaptureOptions(display=1), "gfxcapture=hmonitor=8"),
+        ]
+        for options, text in wanted:
+            assert recorder(tmp_path, options)._source().text == text
+
+    @pytest.mark.parametrize(
+        ("options", "key"),
+        [
+            (CaptureOptions(WindowTarget("gone")), "window_missing"),
+            (CaptureOptions(display=5), "display_missing"),
+        ],
+    )
+    def test_missing(self, tmp_path: Path, options: CaptureOptions, key: str) -> None:
+        """Checks: a window and a display that are not there.
+        Expected: an error that says which.
+        """
+        with pytest.raises(CaptureError) as error:
+            recorder(tmp_path, options)._source()
+        assert error.value.key == key
+
+    def test_minimized(self, tmp_path: Path) -> None:
+        """Checks: a minimized window at the start.
+        Expected: an error, as no picture would come. The title is not in it, since the
+            message also goes to Discord.
+        """
+        made = recorder(tmp_path, CaptureOptions(WindowTarget("demo")))
+        made._minimized = lambda handle: True
+        with pytest.raises(CaptureError) as error:
+            made._source()
+        assert error.value.key == "window_minimized"
+        assert "demo" not in error.value.reason() + error.value.reason_en()
+
+
+FAKE_FFMPEG = """
+import sys, time
+for line in {lines!r}:
+    print(line, flush=True)
+time.sleep({wait})
+"""
+
+
+@pytest.fixture
+def fake_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> object:
+    """Make every ffmpeg command a Python program that prints ``lines`` and then waits."""
+    import subprocess
+
+    real = subprocess.Popen
+    commands: list[list[str]] = []
+
+    def use(lines: list[str], wait: float = 30) -> list[list[str]]:
+        def popen(command: list[str], **kwargs: object) -> object:
+            commands.append(command)
+            code = FAKE_FFMPEG.format(lines=lines, wait=wait)
+            return real([sys.executable, "-c", code], **kwargs)  # type: ignore[call-overload]
+
+        monkeypatch.setattr("recslot.ffrecord.subprocess.Popen", popen)
+        return commands
+
+    return use
+
+
+class TestCheck:
+    def test_a_bright_picture_is_accepted_at_once(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
+        """Checks: a black picture, then one that is not black.
+        Expected: no error, long before the 3 seconds a black one takes.
+        """
+        fake_ffmpeg(["lavfi.signalstats.YMAX=16", "lavfi.signalstats.YMAX=180"])
+        recorder(tmp_path, CaptureOptions()).check()
+
+    def test_black_is_refused(self, tmp_path: Path, fake_ffmpeg, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+        """Checks: only black pictures.
+        Expected: an error, and no file.
+        """
+        monkeypatch.setattr("recslot.ffrecord.BLACK_SECONDS", 0.3)
+        fake_ffmpeg(["lavfi.signalstats.YMAX=16"])
+        with pytest.raises(CaptureError) as error:
+            recorder(tmp_path, CaptureOptions()).check()
+        assert error.value.key == "black"
+        assert list(tmp_path.iterdir()) == []
+
+    def test_no_picture(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
+        """Checks: ffmpeg ends without a picture.
+        Expected: an error that says so.
+        """
+        fake_ffmpeg([], wait=0)
+        with pytest.raises(CaptureError) as error:
+            recorder(tmp_path, CaptureOptions()).check()
+        assert error.value.key == "no_picture"
+
+    def test_only_the_crop_region_is_looked_at(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
+        """Checks: a crop region inside the window, and one that does not fit in it.
+        Expected: the first is cut out before the look; the second is left out, so that the
+            recording is still made.
+        """
+        commands = fake_ffmpeg(["lavfi.signalstats.YMAX=180"])
+        window = WindowTarget("demo")
+        for region in (CropRect(640, 360, 10, 20), CropRect(1920, 1080, 0, 0)):
+            recorder(tmp_path, CaptureOptions(window, region=region)).check()
+        graphs = [command[command.index("-filter_complex") + 1] for command in commands]
+        assert "crop=640:360:10:20," in graphs[0]
+        assert "1920" not in graphs[1]
+
+
+class TestStart:
+    def test_failure_leaves_no_file(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
+        """Checks: ffmpeg ends before the first picture, with parts of files there.
+        Expected: an error, and the parts are removed.
+        """
+        fake_ffmpeg([], wait=0)
+        made = recorder(tmp_path, CaptureOptions(sound=False))
+        stem = f"recslot {T0:%Y-%m-%d %H.%M.%S}"
+        with pytest.raises(CaptureError):
+            made.start(T0)
+        assert made._stem == stem
+        assert not (tmp_path / f"{stem}{VIDEO_PART}").exists()
+        assert not (tmp_path / f"{stem}{SOUND_PART}").exists()
+
+    def test_the_name_is_free(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
+        """Checks: a recording of the same second is already there.
+        Expected: another name, so nothing is overwritten.
+        """
+        fake_ffmpeg([], wait=0)
+        now = datetime(2026, 12, 22, 21, 0, 0)
+        (tmp_path / "recslot 2026-12-22 21.00.00.mp4").touch()
+        made = recorder(tmp_path, CaptureOptions(sound=False))
+        with pytest.raises(CaptureError):
+            made.start(now)
+        assert made._stem == "recslot 2026-12-22 21.00.00 (1)"
+
+
+class TestTools:
+    def test_no_ffmpeg(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: no ffmpeg on the PC.
+        Expected: an error that names the version to install.
+        """
+        monkeypatch.setattr("recslot.ffrecord.shutil.which", lambda name: None)
+        with pytest.raises(CaptureError) as error:
+            check_tools(None)
+        assert "8.1" in error.value.reason()
+
+    def test_old_ffmpeg(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: an ffmpeg without gfxcapture.
+        Expected: an error that says so.
+        """
+        monkeypatch.setattr("recslot.ffrecord._output", lambda command: "crop scale")
+        with pytest.raises(CaptureError) as error:
+            check_tools("ffmpeg")
+        assert error.value.key == "no_gfxcapture"

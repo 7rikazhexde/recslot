@@ -1,0 +1,590 @@
+"""Recording a window or a display with ffmpeg, which recslot starts and stops itself.
+
+Windows gives a new picture only when something changed. A paused video or a minimized window
+gives none, and ffmpeg then reacts to nothing, not even to ``q``. So the pictures are written as
+they come, with their times, to a file that stays readable when ffmpeg is ended by force
+(MPEG-TS). The sound is written to a file of its own. Both become one MP4 at the end, without
+encoding again.
+"""
+
+import contextlib
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Protocol
+
+from recslot.childjob import end_with_recslot
+from recslot.crop import CropRect
+from recslot.i18n import catalog, t
+from recslot.loopback import FRAME_BYTES, RATE, LoopbackCapture, LoopbackError, OnSound
+from recslot.mover import unique_destination
+from recslot.screens import (
+    Display,
+    Displays,
+    Window,
+    Windows,
+    WindowTarget,
+    list_displays,
+    list_windows,
+    window_exists,
+    window_minimized,
+)
+
+FPS = 60
+# A black picture for this long means that the window cannot be recorded.
+BLACK_SECONDS = 3.0
+# The brightest dot of a black picture (black is 16 in video levels; 1 for rounding).
+BLACK_LEVEL = 17
+# Not looked at: the round corners of a black window show a few dots of what is behind it.
+BLACK_EDGE = 8
+FIRST_PICTURE_TIMEOUT = 8.0
+QUIT_TIMEOUT = 1.5  # for ffmpeg to end by itself, before it is ended by force
+TOOL_TIMEOUT = 20.0
+# h264_nvenc takes pictures up to this wide.
+H264_MAX_WIDTH = 4096
+# The sound may be this far from where it belongs before it is put right.
+SOUND_TOLERANCE = 0.05
+# Sound kept until the first picture tells where the recording begins.
+SOUND_KEPT_SECONDS = 10.0
+# Not extensions of videos, so nothing takes the parts for finished recordings.
+VIDEO_PART = ".recslot-video"
+SOUND_PART = ".recslot-sound"
+WHOLE_PART = ".recslot-whole"
+
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_PICTURE = re.compile(r"\bn: *\d+ .*?pts_time:([0-9.]+)")
+_BRIGHTEST = re.compile(r"YMAX=([0-9.]+)")
+
+
+class CaptureError(RuntimeError):
+    """Nothing can be recorded, or the recording could not be saved.
+
+    ``key`` is the message under ``error.capture``.
+    """
+
+    def __init__(self, key: str, **values: object) -> None:
+        self.key = key
+        self._values = values
+        super().__init__(self.reason())
+
+    def reason(self) -> str:
+        """Why, in the display language."""
+        return t(f"error.capture.{self.key}", **self._values)
+
+    def reason_en(self) -> str:
+        """Why, in English (log lines stay in English)."""
+        return catalog("en")[f"error.capture.{self.key}"].format(**self._values)
+
+
+@dataclass(frozen=True)
+class CaptureOptions:
+    """What to record: ``window``, or the display ``display`` (0 is the main one)."""
+
+    window: WindowTarget | None = None
+    display: int = 0
+    sound: bool = True
+    # The part that is kept later (the crop preset): only this part must not be black.
+    region: CropRect | None = None
+
+    def describe(self) -> str:
+        """For the log."""
+        if self.window is not None:
+            where = f"window {self.window.title!r}"
+            what = "sound of the program"
+        else:
+            where = f"display {self.display}" if self.display else "main display"
+            what = "sound of the PC"
+        return f"{where}, {what if self.sound else 'no sound'}"
+
+
+class SoundCapture(Protocol):
+    def start(self) -> None: ...
+    def stop(self) -> None: ...
+
+
+SoundFactory = Callable[[int, OnSound, bool], SoundCapture]
+
+
+def _loopback(pid: int, on_sound: OnSound, exclude: bool) -> SoundCapture:
+    return LoopbackCapture(pid, on_sound, exclude=exclude)
+
+
+@dataclass(frozen=True)
+class _Source:
+    """What gfxcapture captures now."""
+
+    text: str
+    width: int
+    height: int
+    window: Window | None = None
+
+
+def check_tools(ffmpeg: str | None) -> str:
+    """The ffmpeg to use; raises CaptureError if it cannot record on this PC."""
+    ffmpeg = ffmpeg or shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise CaptureError("no_ffmpeg")
+    if "gfxcapture" not in _output([ffmpeg, "-hide_banner", "-filters"]):
+        raise CaptureError("no_gfxcapture")
+    test = "color=size=256x256:rate=1:duration=1"
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", test]
+    result = _run([*command, "-c:v", "h264_nvenc", "-f", "null", "-"])
+    if result.returncode != 0:
+        raise CaptureError("no_nvenc")
+    return ffmpeg
+
+
+def _run(
+    command: Sequence[str], timeout: float | None = TOOL_TIMEOUT
+) -> "subprocess.CompletedProcess[str]":
+    try:
+        return subprocess.run(
+            list(command),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=_NO_WINDOW,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CaptureError("ffmpeg_failed", error=type(exc).__name__) from exc
+
+
+def _output(command: Sequence[str]) -> str:
+    return _run(command).stdout
+
+
+class SoundTrack:
+    """Writes sound so that each sample is where it belongs in time.
+
+    Sound that came before the recording is dropped, and a gap is filled with silence: over
+    hours the clock of the sound and that of the PC drift apart.
+    """
+
+    def __init__(self, write: Callable[[bytes], None]) -> None:
+        self._write = write
+        self._lock = threading.Lock()
+        self._early: deque[tuple[float, bytes]] = deque()
+        self._origin: float | None = None
+        self._frames = 0
+        self._closed = False
+
+    def begin(self, origin: float) -> None:
+        """The recording begins at ``origin`` (time.perf_counter)."""
+        with self._lock:
+            self._origin = origin
+            for when, sound in self._early:
+                self._put(when, sound)
+            self._early.clear()
+
+    def add(self, when: float, sound: bytes) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            if self._origin is None:
+                self._early.append((when, sound))
+                while when - self._early[0][0] > SOUND_KEPT_SECONDS:
+                    self._early.popleft()
+            else:
+                self._put(when, sound)
+
+    def end(self, at: float) -> None:
+        """Nothing after ``at``; silence up to it, so that a still picture is not cut short."""
+        with self._lock:
+            if self._origin is not None and not self._closed:
+                missing = round((at - self._origin) * RATE) - self._frames
+                self._silence(max(0, missing))
+            self._closed = True
+
+    def _put(self, when: float, sound: bytes) -> None:
+        assert self._origin is not None
+        place = round((when - self._origin) * RATE)
+        ahead = self._frames - place  # samples already written past this place
+        if ahead > SOUND_TOLERANCE * RATE or not self._frames:
+            sound = sound[max(0, ahead) * FRAME_BYTES :]
+        if -ahead > SOUND_TOLERANCE * RATE or not self._frames:
+            self._silence(max(0, -ahead))
+        self._write(sound)
+        self._frames += len(sound) // FRAME_BYTES
+
+    def _silence(self, frames: int) -> None:
+        self._frames += frames
+        while frames > 0:
+            count = min(frames, RATE)
+            self._write(bytes(count * FRAME_BYTES))
+            frames -= count
+
+
+class FfmpegRecorder:
+    """One recording. ``check`` first, then ``start``, then ``stop``."""
+
+    def __init__(
+        self,
+        options: CaptureOptions,
+        folder: Path,
+        *,
+        ffmpeg: str | None = None,
+        windows: Windows = list_windows,
+        displays: Displays = list_displays,
+        sound: SoundFactory = _loopback,
+        exists: Callable[[int], bool] = window_exists,
+        minimized: Callable[[int], bool] = window_minimized,
+    ) -> None:
+        self.options = options
+        self.folder = folder
+        self.path: Path | None = None  # the finished recording
+        self.sound_problem: str | None = None  # why there is no sound
+        self._ffmpeg = ffmpeg
+        self._windows = windows
+        self._displays = displays
+        self._make_sound = sound
+        self._exists = exists
+        self._minimized = minimized
+        self._handle = 0
+        self._stem = ""
+        self._video: subprocess.Popen[bytes] | None = None
+        self._encoder: subprocess.Popen[bytes] | None = None
+        self._capture: SoundCapture | None = None
+        self._track: SoundTrack | None = None
+        self._reader: threading.Thread | None = None
+        self._first = threading.Event()
+        self._origin: float | None = None
+        self._last_picture = 0.0  # seconds from the start
+        self._errors: deque[str] = deque(maxlen=3)
+
+    # ---------------------------------------------------------------- before
+
+    def prepare(self) -> None:
+        """Whether ffmpeg can record here at all; raises CaptureError."""
+        self._ffmpeg = check_tools(self._ffmpeg)
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise CaptureError("no_folder", folder=self.folder) from exc
+
+    def check(self) -> None:
+        """Look at the picture without saving it; raises CaptureError if it cannot be recorded.
+
+        Returns with the first picture that is not black, so only a black one takes long.
+        """
+        assert self._ffmpeg is not None
+        source = self._source()
+        region = self.options.region
+        if region is not None and not _fits(region, source):
+            region = None  # the crop reports that itself; the recording is still good
+        crop = f"{region}," if region is not None else ""
+        inner = f"crop=iw-{2 * BLACK_EDGE}:ih-{2 * BLACK_EDGE},"
+        # The pointer would be a bright dot on a black picture.
+        graph = (
+            f"{source.text}:capture_cursor=0:max_framerate=10,hwdownload,format=bgra,{crop}{inner}"
+            "format=yuv420p,signalstats,"
+            "metadata=mode=print:key=lavfi.signalstats.YMAX:file='pipe\\:1':direct=1"
+        )
+        command = [self._ffmpeg, "-hide_banner", "-loglevel", "error"]
+        process = subprocess.Popen(
+            [*command, "-filter_complex", graph, "-f", "null", "-"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=_NO_WINDOW,
+        )
+        end_with_recslot(process)
+        seen = threading.Event()  # a picture came
+        bright = threading.Event()
+        over = threading.Event()
+
+        def read() -> None:
+            assert process.stdout is not None
+            for line in process.stdout:
+                match = _BRIGHTEST.search(line.decode("utf-8", "replace"))
+                if match:
+                    seen.set()
+                    if float(match[1]) > BLACK_LEVEL:
+                        bright.set()
+                        break
+            over.set()
+
+        reader = threading.Thread(target=read, name="recslot-look", daemon=True)
+        reader.start()
+        try:
+            deadline = time.monotonic() + FIRST_PICTURE_TIMEOUT
+            while not seen.wait(0.05) and not over.is_set() and time.monotonic() < deadline:
+                pass
+            if seen.is_set():
+                deadline = time.monotonic() + BLACK_SECONDS
+                while not over.wait(0.05) and time.monotonic() < deadline:
+                    pass
+        finally:
+            with contextlib.suppress(OSError):
+                process.kill()
+            _, errors = process.communicate()
+            reader.join(5)
+        if bright.is_set():
+            return
+        if seen.is_set():
+            raise CaptureError("black")
+        detail = errors.decode("utf-8", "replace").strip().splitlines()
+        if detail:
+            raise CaptureError("ffmpeg_failed", error=detail[-1])
+        raise CaptureError("no_picture")
+
+    def _source(self) -> _Source:
+        target = self.options.window
+        if target is not None:
+            window = target.find(self._windows())
+            if window is None:
+                raise CaptureError("window_missing")
+            if window.minimized or self._minimized(window.handle):
+                raise CaptureError("window_minimized")
+            return _Source(f"gfxcapture=hwnd={window.handle}", window.width, window.height, window)
+        display = _pick_display(self._displays(), self.options.display)
+        if display is None:
+            raise CaptureError("display_missing", number=self.options.display or 1)
+        return _Source(f"gfxcapture=hmonitor={display.handle}", display.width, display.height)
+
+    # ------------------------------------------------------------- recording
+
+    def start(self, now: datetime) -> None:
+        """Begin to record; returns once the first picture is there. Raises CaptureError."""
+        assert self._ffmpeg is not None
+        source = self._source()
+        self._handle = source.window.handle if source.window is not None else 0
+        self._stem = _free_stem(self.folder, f"recslot {now:%Y-%m-%d %H.%M.%S}")
+        if self.options.sound:
+            self._start_sound(source)
+        # An even size, as the encoder needs one. A window resized later is fitted into it.
+        graph = (
+            f"{source.text}:max_framerate={FPS}:width=-2:height=-2:resize_mode=scale_aspect,"
+            "showinfo=checksum=0"
+        )
+        codec = "h264_nvenc" if source.width <= H264_MAX_WIDTH else "hevc_nvenc"
+        self._video = subprocess.Popen(
+            [
+                self._ffmpeg,
+                *("-hide_banner", "-loglevel", "info", "-nostats", "-y"),
+                *("-filter_complex", graph, "-fps_mode", "passthrough"),
+                *("-c:v", codec, "-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0"),
+                # Each picture is written at once: none is held back for the ones after it.
+                *("-bf", "0", "-rc-lookahead", "0", "-delay", "0", "-zerolatency", "1"),
+                *("-forced-idr", "1", "-force_key_frames", "expr:gte(t,n_forced*2)"),
+                *("-flush_packets", "1", "-muxdelay", "0", "-muxpreload", "0"),
+                *("-f", "mpegts", str(self._part(VIDEO_PART))),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            creationflags=_NO_WINDOW,
+        )
+        end_with_recslot(self._video)
+        self._reader = threading.Thread(
+            target=self._read_pictures, args=(self._video,), name="recslot-video", daemon=True
+        )
+        self._reader.start()
+        deadline = time.monotonic() + FIRST_PICTURE_TIMEOUT
+        while not self._first.wait(0.02):
+            if self._video.poll() is not None or time.monotonic() >= deadline:
+                break
+        if not self._first.is_set():
+            self._abandon()
+            if self._errors:
+                raise CaptureError("ffmpeg_failed", error=self._errors[-1])
+            raise CaptureError("no_picture")
+
+    def _start_sound(self, source: _Source) -> None:
+        """A recording without sound is better than none, so a problem here is only noted."""
+        assert self._ffmpeg is not None
+        window = source.window
+        # For the display: everything but recslot itself.
+        pid = window.pid if window is not None else os.getpid()
+        self._encoder = subprocess.Popen(
+            [
+                self._ffmpeg,
+                *("-hide_banner", "-loglevel", "error", "-y"),
+                *("-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "pipe:0"),
+                *("-c:a", "aac", "-b:a", "192k", "-flush_packets", "1"),
+                *("-f", "matroska", str(self._part(SOUND_PART))),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=_NO_WINDOW,
+        )
+        end_with_recslot(self._encoder)
+        pipe = self._encoder.stdin
+        assert pipe is not None
+
+        def write(sound: bytes) -> None:
+            try:
+                pipe.write(sound)
+            except (OSError, ValueError) as exc:
+                self.sound_problem = self.sound_problem or type(exc).__name__
+
+        self._track = SoundTrack(write)
+        self._capture = self._make_sound(pid, self._track.add, window is None)
+        try:
+            self._capture.start()
+        except (LoopbackError, OSError) as exc:
+            self.sound_problem = str(exc) or type(exc).__name__
+            self._capture = None
+
+    def _read_pictures(self, process: "subprocess.Popen[bytes]") -> None:
+        assert process.stderr is not None
+        for raw in process.stderr:
+            now = time.perf_counter()
+            line = raw.decode("utf-8", "replace").strip()
+            match = _PICTURE.search(line)
+            if match is None:
+                if "error" in line.lower() or "failed" in line.lower():
+                    self._errors.append(line)
+                continue
+            at = float(match[1])
+            self._last_picture = at
+            if self._origin is None:
+                self._origin = now - at
+                if self._track is not None:
+                    self._track.begin(self._origin)
+                self._first.set()
+
+    def ended(self) -> bool:
+        """Whether the recording is over although nobody stopped it (the window was closed)."""
+        if self._video is None or self._video.poll() is not None:
+            return True
+        return bool(self._handle) and not self._exists(self._handle)
+
+    def paused(self) -> bool:
+        """Whether the window is minimized, so that its picture stands still."""
+        return bool(self._handle) and self._minimized(self._handle)
+
+    @property
+    def writing(self) -> Path | None:
+        """The file that grows while recording, or None."""
+        return self._part(VIDEO_PART) if self._video is not None and self.path is None else None
+
+    def stop(self) -> Path:
+        """End the recording and save it as an MP4; raises CaptureError if that fails."""
+        ended_at = time.perf_counter()
+        if self._track is not None:
+            self._track.end(ended_at)  # first: ending the picture can take a while
+        self._end_video()
+        if self._capture is not None:
+            self._capture.stop()
+        self._end_encoder()
+        length = ended_at - self._origin if self._origin is not None else self._last_picture
+        self.path = self._join(length)
+        return self.path
+
+    def _end_video(self) -> None:
+        process = self._video
+        if process is None:
+            return
+        with contextlib.suppress(OSError, ValueError):
+            assert process.stdin is not None
+            process.stdin.write(b"q")
+            process.stdin.flush()
+        try:
+            process.wait(QUIT_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            process.kill()  # no new picture comes; what was written is complete
+            process.wait()
+        if self._reader is not None:
+            self._reader.join(5)
+        for stream in (process.stdin, process.stderr):
+            with contextlib.suppress(OSError, ValueError):
+                if stream is not None:
+                    stream.close()
+
+    def _end_encoder(self) -> None:
+        process = self._encoder
+        if process is None:
+            return
+        with contextlib.suppress(OSError, ValueError):
+            assert process.stdin is not None
+            process.stdin.close()
+        try:
+            process.wait(TOOL_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+    def _join(self, length: float) -> Path:
+        """Put the picture and the sound into one MP4, without encoding again."""
+        assert self._ffmpeg is not None
+        video, sound = self._part(VIDEO_PART), self._part(SOUND_PART)
+        whole = self._part(WHOLE_PART)
+        command = [self._ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
+        command += ["-f", "mpegts", "-i", str(video)]
+        with_sound = self._capture is not None and _size(sound) > 0
+        if with_sound:
+            command += ["-f", "matroska", "-i", str(sound), "-map", "0:v:0", "-map", "1:a:0"]
+        # The last picture stays until the end of the recording.
+        last = self._last_picture
+        hold = max(0.0, length - last)
+        still = f"if(gte(PTS*TB,{last - 0.002:.4f}),{hold:.4f}/TB,DURATION)"
+        command += ["-c", "copy", "-bsf:v", f"setts=duration='{still}'"]
+        command += ["-t", f"{length:.3f}"]  # without the pictures that came while ending
+        # No time limit: a long recording takes as long as copying the file.
+        result = _run([*command, "-f", "mp4", str(whole)], timeout=None)
+        if result.returncode != 0 or not _size(whole):
+            with contextlib.suppress(OSError):
+                whole.unlink()
+            raise CaptureError("not_joined", file=video)
+        path = unique_destination(self.folder, f"{self._stem}.mp4")
+        whole.replace(path)
+        for part in (video, sound):
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
+        return path
+
+    def _abandon(self) -> None:
+        """End everything and leave no file."""
+        if self._capture is not None:
+            self._capture.stop()
+        self._end_video()
+        self._end_encoder()
+        for suffix in (VIDEO_PART, SOUND_PART):
+            with contextlib.suppress(OSError):
+                self._part(suffix).unlink(missing_ok=True)
+
+    def _part(self, suffix: str) -> Path:
+        return self.folder / f"{self._stem}{suffix}"
+
+
+def _pick_display(displays: Sequence[Display], number: int) -> Display | None:
+    for display in displays:
+        if display.number == number or (not number and display.primary):
+            return display
+    return None
+
+
+def _fits(region: CropRect, source: _Source) -> bool:
+    """Whether the region is inside the picture, and large enough to look at."""
+    return (
+        region.x + region.width <= source.width
+        and region.y + region.height <= source.height
+        and min(region.width, region.height) > 4 * BLACK_EDGE
+    )
+
+
+def _free_stem(folder: Path, stem: str) -> str:
+    free, index = stem, 1
+    while any((folder / f"{free}{s}").exists() for s in (".mp4", VIDEO_PART, SOUND_PART)):
+        free = f"{stem} ({index})"
+        index += 1
+    return free
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
