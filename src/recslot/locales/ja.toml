@@ -159,6 +159,7 @@ clear_tooltip = "終わった動画を一覧から消します（ファイルは
 
 [gui.notice]
 dismiss = "この警告を閉じる（ログには残ります）"
+close = "閉じる"
 more = "{text}（ほか {count} 件はログにあります）"
 
 [gui.log_source]

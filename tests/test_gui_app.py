@@ -537,6 +537,23 @@ class TestReservation:
         assert app.app.error.value == "SendInput failed"
         assert app.app.log_entries[-1][0] == "warn"
 
+    def test_the_error_can_be_closed(self, app: App) -> None:
+        """Checks: the close button beside the error of a failed run, then another failure.
+        Expected: the error goes away and stays away; the next one is shown again.
+        """
+        gui = app.app
+        gui.finished.put((None, "It could not be recorded"))
+        gui._drain()
+        assert gui.error_row.visible
+        close = gui.error_row.controls[-1]
+        assert isinstance(close, ft.IconButton)
+        app.press(close)
+        gui._drain()
+        assert not gui.error_row.visible and not gui.error.visible
+        gui.finished.put((None, "again"))
+        gui._drain()
+        assert gui.error_row.visible and gui.error.value == "again"
+
     def test_a_recording_that_stopped_early_shows_why_and_the_result(self, app: App) -> None:
         """Checks: the end of a recording that stopped by itself.
         Expected: the reason is shown, and the last result says it ended early.

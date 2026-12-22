@@ -662,13 +662,27 @@ class RecslotApp:
             expand=True,
             visible=False,
         )
+        self.error.expand = True
+        self.error_row = ft.Row(
+            [
+                self.error,
+                ft.IconButton(
+                    ft.Icons.CLOSE,
+                    icon_size=16,
+                    tooltip=t("gui.notice.close"),
+                    on_click=self._dismiss_error,
+                ),
+            ],
+            spacing=8,
+            visible=False,
+        )
         side = ft.Column(
             [
                 self.status_panel,
                 ft.Row([self.start_button, self.stop_button], spacing=8),
                 self.next_day_info,
                 self.short_warning,
-                self.error,
+                self.error_row,
                 self.notice,
                 self.queue_view.control,
                 ft.Row(
@@ -1545,8 +1559,11 @@ class RecslotApp:
         self.error_from = from_field
         self._show_start_time_error(message if from_field is self.start_time else None)
         self.error.value = message or ""
-        self.error.visible = bool(message)
+        self.error.visible = self.error_row.visible = bool(message)
         self.page.update()
+
+    def _dismiss_error(self, e: ft.Event[ft.IconButton]) -> None:
+        self._show_error(None)
 
     def _log(
         self, line: str, level: str | None = None, source: str = "app", *, notice: bool = True

@@ -160,6 +160,7 @@ clear_tooltip = "Remove the finished videos from this list (no file is deleted)"
 
 [gui.notice]
 dismiss = "Close this warning (it stays in the log)"
+close = "Close"
 more = "{text} ({count} more in the log)"
 
 [gui.log_source]
