@@ -121,4 +121,9 @@ how it starts, stops and where it saves.
 - [x] Documentation (en/ja), with the requirements and the ffmpeg installation steps
 - [ ] Pictures of the GUI in the docs, with the recorder drop-down (at the release)
 - [ ] Checks by the user in the real window
+  - [x] A browser video: picture, sound and sync
+  - [x] Sound of another program (VLC) is left out of a browser recording
+  - [x] Another window of the same browser is heard too: sound is taken per program, so this is a limit, written in the docs
+  - [x] Whole screen with the sound of the PC
+  - [ ] A protected video, the list of windows, NVIDIA App as before, an hour or more
 - [ ] Encoder detection without an NVIDIA GPU (a later version)
