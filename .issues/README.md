@@ -52,3 +52,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [30](0030-macos.md) | Support macOS (QuickTime) | open |
 | [31](0031-state-file-busy.md) | A run can fail while the state file is being read | done |
 | [32](0032-test-docstrings.md) | Describe every test file and test | done |
+| [33](0033-video-black-in-a-window.md) | Notice a protected video that is black in only a part of the picture | open |

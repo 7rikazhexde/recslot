@@ -102,9 +102,9 @@ how it starts, stops and where it saves.
 ## Open
 
 - A protected video inside a browser window is black only in its own area, so the look
-  before the start does not notice it unless a crop preset names that area.
-- A picture that turns black later is not noticed.
-- Not tried: a real protected video, the sound of a browser, a recording of an hour or more.
+  before the start does not notice it unless a crop preset names that area (issue 33).
+- A picture that turns black later is not noticed (issue 33).
+- Not tried: a recording of an hour or more.
 - The oldest Windows version that `gfxcapture` runs on.
 
 ## Tasks
@@ -128,7 +128,7 @@ how it starts, stops and where it saves.
   - [x] Two different browsers (Brave and Chrome): only the chosen one is heard
   - [x] The list of windows follows windows and page titles
   - [x] NVIDIA App as before
-  - [ ] A protected video
+  - [x] A protected video: refused in full screen; recorded with a black area inside a page (issue 33)
   - [ ] An hour or more
 - [x] The recorder in `recslot status` and in `/status` on Discord (no window title)
 - [ ] Encoder detection without an NVIDIA GPU (a later version)
