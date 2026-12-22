@@ -87,15 +87,18 @@ code do. So the safety net comes first, and the screen changes after it.
       changed; the new code only reads its state
 - [x] After the change, each of these still works as before (tried in the real
       window where a box is ticked, otherwise covered by the window tests only):
-  - [ ] Reserve, count down, record, stop; the stop button; the confirmation
+  - [x] Reserve, count down, record, stop; the stop button; the confirmation
         when a recording may be running
   - [x] Record while videos are processed, and process after a recording
   - [x] Cancel processing: ffmpeg ends and the unfinished file is removed
   - [x] Closing the window while recording, and while processing ("Close now"
         and "Close when done")
-  - [ ] Log: every line is kept while it is closed; filter, copy all, clear,
-        selection over several lines, and the links to the output folder
-  - [ ] Settings, select area, About, light and dark mode
+  - [x] Log: every line is kept while it is closed; filter, copy all, clear, and
+        the links to the output folder
+  - [x] Log: selection over several lines with the mouse, copied with Ctrl+C with
+        the line breaks (a drag that ended to the right of the text selected to the
+        last line)
+  - [x] Settings, select area, About, light and dark mode
   - [x] Discord notifications
 - [x] Compare pictures of the window before and after, in both languages, at
       the default and the smallest size
