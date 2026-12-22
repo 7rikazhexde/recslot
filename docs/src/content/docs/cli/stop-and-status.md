@@ -46,11 +46,14 @@ Show whether a `run` is active and what it is doing:
 recslot status
 ```
 
-It shows the state (`waiting`, `recording`, `stopping`), the planned start and stop times, the
+It shows the state (`waiting`, `recording`, `stopping`), the recorder, the planned start and stop times, the
 remaining time and the PID. If the recording folder is known, it also shows the recording state
 estimated from growing files (`recording_likely`, `not_detected`); see
 [Important notes](/recslot/reference/notes/) for how that works. When the reservation is recording
 but no file grows, it also says that the recording may have stopped.
+
+With ffmpeg, it also shows whether a window or the whole screen is recorded, and the sound. The title of the
+window is not shown.
 
 To check another folder, give it with `--watch-dir`. This checks whether a recording is in progress in the
 `Videos` folder:

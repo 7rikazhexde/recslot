@@ -343,6 +343,7 @@ class TestStatusCommand:
         )
         out = capsys.readouterr().out
         assert "Status:     waiting" in out
+        assert "Recorder:   NVIDIA App" in out
         assert "PID:        4242" in out
         assert "Start at:   2026-12-11 21:00:00" in out
         assert "Stop at:    2026-12-11 21:30:00" in out

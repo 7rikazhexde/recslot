@@ -447,6 +447,7 @@ notify_off = "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config
 
 [cli.state]
 status = "Status:     {value}"
+recorder = "Recorder:   {value}"
 pid = "PID:        {value}"
 start_at = "Start at:   {value}"
 started = "Started:    {value}"
@@ -623,11 +624,24 @@ error = "Could not answer /status on Discord: {error}"
 denied = "This bot answers only the user in its settings."
 failed = "Could not check the state."
 
+[recorder]
+ffmpeg = "ffmpeg ({source}, {sound})"
+
+[recorder.source]
+window = "a window"
+display = "the whole screen"
+
+[recorder.sound]
+window = "sound of the program"
+display = "sound of the PC"
+none = "no sound"
+
 [report]
 idle = "No reservation"
 waiting = "Waiting to record"
 recording = "Recording"
 stopping = "Saving the recording"
+recorder = "Recorder"
 start = "Start"
 stop = "Planned stop"
 until_start = "Starts in"

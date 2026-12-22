@@ -125,5 +125,10 @@ how it starts, stops and where it saves.
   - [x] Sound of another program (VLC) is left out of a browser recording
   - [x] Another window of the same browser is heard too: sound is taken per program, so this is a limit, written in the docs
   - [x] Whole screen with the sound of the PC
-  - [ ] A protected video, the list of windows, NVIDIA App as before, an hour or more
+  - [x] Two different browsers (Brave and Chrome): only the chosen one is heard
+  - [x] The list of windows follows windows and page titles
+  - [x] NVIDIA App as before
+  - [ ] A protected video
+  - [ ] An hour or more
+- [x] The recorder in `recslot status` and in `/status` on Discord (no window title)
 - [ ] Encoder detection without an NVIDIA GPU (a later version)

@@ -20,6 +20,9 @@ STOP = START + timedelta(minutes=30)
 
 
 class FakeRecorder:
+    source = "window"
+    sound = True
+
     def __init__(self, harness: Harness, folder: Path) -> None:
         self.harness = harness
         self.folder = folder
@@ -170,8 +173,36 @@ def test_no_sound_is_reported(direct: Direct) -> None:
     Expected: the recording is made, with a warning.
     """
     direct.recorder.sound_problem = "refused"
+    seen: list[str] = []
+    direct.at(1, lambda: seen.append(described(direct)))
     assert direct.runner().run() is Outcome.COMPLETED
     assert "recording without sound: refused" in direct.harness.log
+    assert seen == ["ffmpeg（ウインドウ、音なし）"]
+
+
+def described(direct: Direct) -> str:
+    state = direct.harness.store.read()
+    assert state is not None
+    return state.describe_recorder()
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("window", "ffmpeg（ウインドウ、アプリの音）"),
+        ("display", "ffmpeg（全画面、PC 全体の音）"),
+    ],
+)
+def test_the_state_says_what_is_recorded(direct: Direct, source: str, expected: str) -> None:
+    """Checks: the state file while waiting and while recording.
+    Expected: the recorder and what it records, for ``recslot status`` and ``/status``.
+    """
+    direct.recorder.source = source
+    seen: list[str] = []
+    for minutes in (-0.5, 1):
+        direct.at(minutes, lambda: seen.append(described(direct)))
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert seen == [expected, expected]
 
 
 def test_not_saved(direct: Direct) -> None:

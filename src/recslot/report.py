@@ -74,6 +74,7 @@ def build_report(
             fields.append((t("report.last"), last_result))
     else:
         title = t(f"report.{state.status}")
+        fields.append((t("report.recorder"), state.describe_recorder()))
         fields.append((t("report.start"), _time(state.recording_started_at or state.start_at)))
         fields.append((t("report.stop"), _time(state.stop_at)))
         target = state.start_at if state.status is Status.WAITING else state.stop_at
@@ -82,10 +83,9 @@ def build_report(
             fields.append((t(f"report.{key}"), format_timedelta(target - now)))
     if state is not None and state.status is Status.RECORDING:
         size: int | None = None
-        with_ffmpeg = not state.hotkey
         if recording_file is not None:
             detection, size = file_state(recording_file, recorder)
-        elif with_ffmpeg:  # started with `recslot run`, which watches ffmpeg itself
+        elif state.with_ffmpeg:  # started with `recslot run`, which watches ffmpeg itself
             detection = Detection.UNKNOWN
         else:
             detection = detector(watch_dir, recorder=recorder)

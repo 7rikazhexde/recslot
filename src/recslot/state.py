@@ -44,6 +44,27 @@ class RunState:
     hotkey: str
     stop_hotkey: str
     updated_at: datetime
+    # What ffmpeg records: "window" or "display"; empty with NVIDIA App.
+    source: str = ""
+    sound: bool = True
+
+    @property
+    def with_ffmpeg(self) -> bool:
+        """Whether recslot records with ffmpeg. NVIDIA App needs a hotkey, ffmpeg has none."""
+        return not self.hotkey
+
+    def describe_recorder(self) -> str:
+        """The recorder and what it records. It names no window: ``/status`` leaves the PC."""
+        if not self.with_ffmpeg:
+            return "NVIDIA App"
+        if self.source not in ("window", "display"):  # written by another version
+            return "ffmpeg"
+        sound = self.source if self.sound else "none"
+        return t(
+            "recorder.ffmpeg",
+            source=t(f"recorder.source.{self.source}"),
+            sound=t(f"recorder.sound.{sound}"),
+        )
 
     def with_changes(self, **changes: object) -> "RunState":
         return replace(self, **changes)  # type: ignore[arg-type]
@@ -61,6 +82,8 @@ class RunState:
             "hotkey": self.hotkey,
             "stop_hotkey": self.stop_hotkey,
             "updated_at": iso(self.updated_at),
+            "source": self.source,
+            "sound": self.sound,
         }
 
     @classmethod
@@ -76,6 +99,8 @@ class RunState:
                 hotkey=str(data["hotkey"]),
                 stop_hotkey=str(data["stop_hotkey"]),
                 updated_at=datetime.fromisoformat(str(data["updated_at"])),
+                source=str(data.get("source") or ""),
+                sound=data.get("sound") is not False,
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise StateError(t("error.state.malformed", error=exc)) from exc

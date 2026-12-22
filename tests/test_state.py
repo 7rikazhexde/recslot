@@ -71,7 +71,21 @@ class TestStateFile:
             "hotkey": "alt+f9",
             "stop_hotkey": "alt+f9",
             "updated_at": "2026-12-11T20:59:00+09:00",
+            "source": "",
+            "sound": True,
         }
+
+    @pytest.mark.parametrize(("hotkey", "expected"), [("alt+f9", "NVIDIA App"), ("", "ffmpeg")])
+    def test_a_file_without_the_source(self, store: StateStore, hotkey: str, expected: str) -> None:
+        """Checks: a state file of a version that did not write what is recorded.
+        Expected: it is read, and the recorder is told from the hotkey.
+        """
+        data = make_state().with_changes(hotkey=hotkey).to_dict()
+        del data["source"], data["sound"]
+        store.directory.mkdir(parents=True)
+        store.state_path.write_text(json.dumps(data), encoding="utf-8")
+        state = store.read()
+        assert state is not None and state.describe_recorder() == expected
 
     def test_write_leaves_no_temp_files(self, store: StateStore) -> None:
         """Checks: two writes in a row.

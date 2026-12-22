@@ -48,6 +48,7 @@ class TestBuildReport:
         """
         shown = report(Status.RECORDING, recording_file=tmp_path / "secret name.mp4")
         assert shown["title"] == "録画中" and shown["kind"] == "start"
+        assert shown["録画ソフト"] == "NVIDIA App"
         assert shown["開始"] == "12/11 20:59:00"
         assert shown["停止予定"] == "12/12 04:59:00"
         assert shown["残り時間"] == "7:30:00"
@@ -144,6 +145,14 @@ class TestBuildReport:
 
         shown = report(Status.RECORDING, recording_file=tmp_path / "a.mp4", free_space=away)
         assert shown["title"] == "録画中" and "空き容量" not in shown
+
+    def test_with_ffmpeg(self) -> None:
+        """Checks: a report on a reservation that records a window with ffmpeg.
+        Expected: the recorder, that it is a window, and the sound.
+        """
+        waiting = state(Status.WAITING).with_changes(hotkey="", source="window")
+        result = build_report(waiting, T0, recorder=NVIDIA_RECORDER)
+        assert dict(result.fields)["録画ソフト"] == "ffmpeg（ウインドウ、アプリの音）"
 
     @pytest.mark.lang("en")
     def test_english(self, tmp_path: Path) -> None:

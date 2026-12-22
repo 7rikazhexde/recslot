@@ -446,6 +446,7 @@ notify_off = "オフ（RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.d
 
 [cli.state]
 status = "状態:       {value}"
+recorder = "録画ソフト: {value}"
 pid = "PID:        {value}"
 start_at = "開始予定:   {value}"
 started = "開始:       {value}"
@@ -622,11 +623,24 @@ error = "Discord の /status に答えられませんでした: {error}"
 denied = "この bot は、設定したユーザーにだけ答えます。"
 failed = "状態を確認できませんでした。"
 
+[recorder]
+ffmpeg = "ffmpeg（{source}、{sound}）"
+
+[recorder.source]
+window = "ウインドウ"
+display = "全画面"
+
+[recorder.sound]
+window = "アプリの音"
+display = "PC 全体の音"
+none = "音なし"
+
 [report]
 idle = "予約はありません"
 waiting = "録画の開始待ち"
 recording = "録画中"
 stopping = "録画を保存中"
+recorder = "録画ソフト"
 start = "開始"
 stop = "停止予定"
 until_start = "開始まで"

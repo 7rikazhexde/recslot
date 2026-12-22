@@ -15,6 +15,7 @@ during a long recording.
 | Item | Content |
 | --- | --- |
 | Reservation | None, waiting to record, recording, or saving the recording |
+| Recorder | NVIDIA App or ffmpeg. With ffmpeg, also whether a window or the whole screen is recorded, and the sound. The title of the window is not included |
 | Times | Start, planned stop, time left |
 | Recording file | Whether it is still being written, and its size |
 | Video processing | How many are running and waiting, progress and about how long is left |

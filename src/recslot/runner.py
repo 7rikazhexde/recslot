@@ -71,6 +71,10 @@ class DirectRecorder(Protocol):
     sound_problem: str | None
 
     @property
+    def source(self) -> str: ...  # "window" or "display"
+    @property
+    def sound(self) -> bool: ...
+    @property
     def writing(self) -> Path | None: ...
 
     def prepare(self) -> None: ...
@@ -214,6 +218,8 @@ class Runner:
             hotkey=self.options.hotkey.text if self._direct is None else "",
             stop_hotkey=self.options.stop_hotkey.text if self._direct is None else "",
             updated_at=now,
+            source=self._direct.source if self._direct is not None else "",
+            sound=self._direct is None or self._direct.sound,
         )
         warning = self._store.acquire(self._state, self._is_alive)
         try:
@@ -412,6 +418,7 @@ class Runner:
                     t("notify.no_sound.title"),
                     recorder.sound_problem,
                 )
+                self._update_state(sound=False)
         self._recording = True
         self._started_at = started_at
         stop_at = schedule.stop_at_for(started_at)

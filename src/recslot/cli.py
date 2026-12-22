@@ -612,7 +612,7 @@ def cmd_status(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     # A run without a hotkey records with ffmpeg: the check looks for NVIDIA App.
-    with_ffmpeg = state is not None and not state.hotkey
+    with_ffmpeg = state is not None and state.with_ffmpeg
     if watch_dir is not None and not with_ffmpeg:
         detection = detector(watch_dir)
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))
@@ -774,6 +774,7 @@ def _describe_state(state: RunState, clock: Clock) -> str:
         remaining = t("cli.state.stops_in", time=format_timedelta(state.stop_at - now))
     lines = [
         t("cli.state.status", value=state.status),
+        t("cli.state.recorder", value=state.describe_recorder()),
         t("cli.state.pid", value=state.pid),
         t("cli.state.start_at", value=_fmt(state.start_at)),
     ]

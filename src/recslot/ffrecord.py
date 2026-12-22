@@ -262,6 +262,14 @@ class FfmpegRecorder:
         self._last_picture = 0.0  # seconds from the start
         self._errors: deque[str] = deque(maxlen=3)
 
+    @property
+    def source(self) -> str:
+        return "display" if self.options.window is None else "window"
+
+    @property
+    def sound(self) -> bool:
+        return self.options.sound
+
     # ---------------------------------------------------------------- before
 
     def prepare(self) -> None:
