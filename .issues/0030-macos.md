@@ -72,14 +72,21 @@ Checked on the MacBook Air (M5) by the user, 2026-12-23:
 - A display with sound: 10.00 s saved, 2940 x 1912, 3.2 MB, started within 0.2 s.
 - **Sound while the Mac is muted**: recorded, with Apple Music playing and the speakers
   as the output. A virtual device such as BlackHole is not needed.
+- **The permission** belongs to the program that starts the script (Terminal), not to
+  Python.
+- **A window with sound** (Safari with YouTube, 20 s, muted): only the picture and the sound
+  of Safari. Music, playing at the same time, was not recorded, and neither was its window
+  when it covered Safari. The mouse pointer was, over the covered window too;
+  `--no-cursor` leaves it out (not tried yet).
 
 To check on the Mac:
 
-- [ ] The permission: which app macOS asks for (the terminal or Python), and whether a
-      restart is needed
+- [x] The permission: which app macOS asks for
 - [ ] A display with sound: sharp picture, sound in step
-- [ ] A window with sound: only the sound of that app, or of the whole Mac
-- [ ] A window that is covered, resized, minimized or closed while recording
+- [x] A window with sound: only the sound of that app
+- [ ] Two windows of the same app: whose sound is recorded
+- [x] A window that is covered while recording
+- [ ] A window that is resized, minimized or closed while recording
 - [ ] A protected video: black, or refused
 - [ ] Ctrl+C: the file can be played
 - [ ] An hour or more: size, sound in step at the end, sleep prevented
@@ -93,6 +100,7 @@ To check on the Mac:
 - [ ] Let recslot start on a Mac: keep the parts that need Windows apart (key sending,
       window list, sound, sleep, files in use, taskbar, folders for settings and state)
 - [ ] CLI: record a display or a window
+- [ ] Choice: leave the mouse pointer out
 - [ ] Choice: mute the Mac while recording, and put the sound back afterwards (also after
       an error)
 - [ ] Crop and resize with VideoToolbox
