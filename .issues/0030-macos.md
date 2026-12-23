@@ -170,9 +170,8 @@ Left for later steps:
 - [ ] Step 4: a click on a path in the GUI starts Explorer, which a Mac does not have; `open -R`
       shows a file in the Finder
 - [x] Step 3: the help named `%APPDATA%` for the settings file; see [Step 3](#step-3)
-- [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the
-      user). recslot only sets its own for the taskbar of Windows; how to do it on a Mac is
-      not looked into yet
+- [x] Step 4: the window belonged to an app called Flet and showed the icon of Flet (seen by the
+      user). See [Step 4](#step-4); the new icon is to be confirmed by the user
 
 ### Step 2
 
@@ -292,6 +291,11 @@ To check by recording in Terminal:
 - The sound of everything is called "the whole Mac". The hint on the list of windows says that
   only the open tab of a browser is recorded, on Windows too.
 - Seen in the real window in dark mode: the display, the 11 windows, the note and how it goes.
+
+- **Name and icon**: `macapp.py` copies the Flet app to `~/Library/Caches/recslot`, gives the
+  copy recslot's name and icon, signs it again and lets Flet open it (`FLET_VIEW_PATH`). The
+  original is not changed. If it fails, the window is that of Flet as before. macOS reports the
+  app as recslot with the new icon, 2026-12-23. Old copies stay after an update of Flet.
 
 To check by the user in the GUI:
 

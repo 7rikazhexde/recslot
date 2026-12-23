@@ -36,7 +36,7 @@ DISPLAY = "display"
 WINDOW = "window"
 SOUND_ON = "on"
 SOUND_OFF = "off"
-OWN_PROGRAMS = ("flet.exe", "flet")  # Windows, macOS
+OWN_PROGRAMS = ("flet.exe", "flet", "recslot")  # Windows, then macOS
 RECORDER_NAMES = {
     NVIDIA: "NVIDIA App",
     FFMPEG: "ffmpeg",

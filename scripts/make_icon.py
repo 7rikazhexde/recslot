@@ -1,4 +1,4 @@
-"""Draw the recslot icon (a clock face with a record dot) and save it as .ico and .png.
+"""Draw the recslot icon (a clock face with a record dot) and save it as .ico, .png and .icns.
 
 Run: uv run --with pillow python scripts/make_icon.py
 """
@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw  # pyright: ignore[reportMissingImports]
 ASSETS = Path(__file__).resolve().parents[1] / "src" / "recslot" / "gui" / "assets"
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SUPERSAMPLE = 4
+MAC_SIZE = 1024
+MAC_BODY = 824  # icons on a Mac have a clear margin around them
 
 BACKGROUND = (63, 81, 181)  # indigo, the GUI's theme seed color
 FACE = (255, 255, 255)
@@ -57,7 +59,11 @@ def main() -> None:
         append_images=images[:-1],
     )
     largest.save(ASSETS / "recslot.png")
-    print(f"wrote {ASSETS / 'recslot.ico'} and recslot.png")
+    mac = Image.new("RGBA", (MAC_SIZE, MAC_SIZE), (0, 0, 0, 0))
+    margin = (MAC_SIZE - MAC_BODY) // 2
+    mac.paste(draw(MAC_BODY), (margin, margin))
+    mac.save(ASSETS / "recslot.icns")
+    print(f"wrote recslot.ico, recslot.png and recslot.icns to {ASSETS}")
 
 
 if __name__ == "__main__":
