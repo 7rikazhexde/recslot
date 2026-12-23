@@ -53,14 +53,18 @@ The GUI and the CLI share their settings.
 
 ## Examples
 
-The pictures are from Windows.
-
 ### GUI
 
 Set the times and the processing in the form, then press **Start reservation**.
 See [Using the GUI](/recslot/gui/overview/) for details.
 
+**On Windows**:
+
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
+
+**On macOS**:
+
+![The recslot window on macOS during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/mac-gui-en.png)
 
 ### CLI
 

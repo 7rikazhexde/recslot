@@ -396,9 +396,6 @@ and the choice in the window.
 
 - **CI**: the tests run on `macos-latest` too, with Python 3.14 only, as runners with macOS can
   be long in coming (decided by the user on 2026-12-23). The first run passed: 1770 tests.
-- **Documentation**: a page "Using a Mac" in English and Japanese, with links from the pages on
-  installation, recorders, crop and resize, and from both READMEs. The rest of the pages is
-  still written for Windows. The site was built and its links were checked.
 - There is no installer for a Mac: it is installed with uv, from the release after 0.8.0.
 
 - **Documentation by feature**: the user did not want the Mac added as a page of its own. That
@@ -407,6 +404,23 @@ and the choice in the window.
   (decided 2026-12-23).
 - **Versions**: the window showed "Windows" and the version of the kernel on a Mac, found by the
   user on 2026-12-23. It names macOS with its own version now.
+- **Pictures and videos**: the pages show macOS beside Windows, in both languages: the window
+  while it records, a window chosen in the form, the log, the settings, the versions, the crop
+  area, and videos of a reservation (really recorded), of choosing the area and of processing.
+  The files are called `mac-*`. They show made-up data and a sample video only.
+
+Taking them showed four faults, which are fixed:
+
+- **A recording that ends unnoticed**: when two programs of the same executable record, macOS
+  (27.2) finishes the files of both when one of them stops. It gives no error, so recslot went on
+  waiting while nothing was recorded. It now ends the reservation as "ended early" and keeps the
+  file. Seen with two recordings from Python; whether another app can cause it is not known.
+- **The crop area dialog** was taller than the screen of a MacBook, so the name of the preset was
+  cut. The size of the screen was only known on Windows.
+- **Paths**: an error and the notice about a saved preset showed the home folder with the user
+  name. They show the variable now, on Windows too.
+- **`$HOME` in the form**: a folder to move to, or a video to process, may now be typed with
+  `$HOME` on a Mac, as the window shows it.
 
 Seen by the user on 2026-12-23: the text over the field for the sound. Left for later, as the
 user decided: how processed videos look, and `/status` with recslot closed on Windows.
@@ -509,6 +523,6 @@ where it is used, so that Windows and the tests never need it.
 - [ ] Recording for an hour
 
 The checks by Claude on 2026-12-23 used a config file and a folder of their own, and no Discord.
-macOS puts a button for sharing over the buttons of a window while it is recorded; whether it is
-in the picture is not looked at. The field for the sound says that every source is recorded, as
+macOS puts a button for sharing over the buttons of a window while it is recorded. It is in the
+picture too; the documentation says so. The field for the sound says that every source is recorded, as
 the user asked.

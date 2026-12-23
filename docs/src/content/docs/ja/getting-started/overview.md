@@ -53,14 +53,18 @@ GUI と CLI の設定は共通です。
 
 ## 使用例
 
-画像は Windows のものです。
-
 ### GUI
 
 フォームで時刻と処理を設定し、「予約を開始」を押します。
 詳細は [GUI の使い方](/recslot/ja/gui/overview/)を参照してください。
 
+**Windows の場合**：
+
 ![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
+
+**macOS の場合**：
+
+![macOS で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/mac-gui-ja.png)
 
 ### CLI
 

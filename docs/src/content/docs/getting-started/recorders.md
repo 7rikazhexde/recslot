@@ -25,6 +25,10 @@ The rest of this page is about ffmpeg on Windows, and about macOS. For NVIDIA Ap
 3. Choose the display or the window from the list.
 4. Set the times and press **Start reservation**.
 
+Here a window is chosen on macOS:
+
+![The form with Window chosen under What to record, and the window of the sample video chosen in the list below.](../../../assets/screenshots/mac-window-en.png)
+
 **None** under **Sound** records no sound.
 
 The list of windows follows windows being opened and closed. Windows that are not on the screen are treated
@@ -123,6 +127,9 @@ On macOS, moving the window to another desktop shows the same warning as minimiz
   alone cannot be recorded. The picture is of the chosen window only, but the sound is that of the whole
   program. With a browser, for example, the other windows and tabs of that browser are heard too. Mute the
   other one, or open it in a different browser.
+- **Button for screen sharing (macOS)**: a recording of a window also shows the button that macOS puts at the
+  top left of that window. To remove it together with the title bar, [crop](/recslot/gui/crop-and-resize/) the
+  recording.
 - **Locked screen (macOS)**: a locked Mac may not be recorded. Do not lock it until the recording has ended.
 
 ## Files during a recording

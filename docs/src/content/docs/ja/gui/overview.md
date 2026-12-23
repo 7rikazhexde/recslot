@@ -6,9 +6,13 @@ title: GUI の使い方
   uv か pip でインストールした場合は、`recslot-gui` コマンドで開きます。
 - **macOS の場合**：ターミナルから `recslot-gui` コマンドで開きます。
 
-このページの画像と動画は Windows のものです。
+**Windows の場合**：
 
 ![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
+
+**macOS の場合**：
+
+![macOS で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/mac-gui-ja.png)
 
 - フォームの項目は `recslot run` のオプションと同じです。空欄の項目には `config.toml` の値か既定値を使います。録画ソフトによって、次の項目が変わります。
   - **Windows の NVIDIA App の場合**：ホットキーの欄があります。[録画の保存先](/recslot/ja/settings/recording-folder/)は NVIDIA App から読み取って表示します。
@@ -112,11 +116,19 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 「コピー」を押すと、すべてを文字としてコピーします。
 [不具合を報告する](/recslot/ja/reference/bug-report/)ときに貼り付けてください。
 
+**Windows の場合**：
+
 ![「バージョン情報」のウィンドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
+
+**macOS の場合**：
+
+![macOS での「バージョン情報」。最後の行に macOS のバージョンがある。](../../../../assets/screenshots/mac-versions-ja.png)
 
 ## 予約から処理の完了までの例
 
-次の動画では、VLC でサンプル動画を再生している画面を、Windows の NVIDIA App で実際に録画しています。
+### Windows の場合
+
+次の動画では、VLC でサンプル動画を再生している画面を、NVIDIA App で実際に録画しています。
 
 - **予約**：開始時刻を 24 秒後に、録画時間を 10 秒にします。移動先は `C:\recslot-demo\out` です。
 - **処理**：プリセット「desktop-vlc」（`896:504:18:212`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、録画の中の VLC の映像の部分です。
@@ -126,3 +138,16 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 動画は、VLC と recslot のウィンドウの部分だけを切り出して並べたものです。
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/reserve-flow-ja.jpg" width="1280" height="674" src="/recslot/videos/reserve-flow-ja.mp4"></video>
+
+### macOS の場合
+
+次の動画では、サンプル動画を再生しているウインドウを、ScreenCaptureKit で実際に録画しています。
+
+- **予約**：録画する範囲に、サンプル動画のウインドウを選びます。開始時刻を 24 秒後に、録画時間を 10 秒にします。移動先は `$HOME/Movies/clips` です。
+- **処理**：プリセット「player」（`1280:720:0:64`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、タイトルバーを除いた映像の部分です。
+- **流れ**：残り時間が減って録画が始まり、停止時刻に止まります。そのあと、録画を移動先に移して crop処理と resize処理をし、一覧に「完了」と表示します。
+
+録画中は、録画しているウインドウの左上に、macOS が画面共有のボタンを出します。
+動画は、サンプル動画と recslot のウインドウだけを写して並べたものです。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-reserve-flow-ja.jpg" width="1280" height="666" src="/recslot/videos/mac-reserve-flow-ja.mp4"></video>

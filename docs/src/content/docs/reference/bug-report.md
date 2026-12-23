@@ -46,7 +46,13 @@ Steps to reproduce:
 2. Press **Versions**.
 3. Press **Copy**, then paste into "Versions" in the form.
 
+**On Windows**:
+
 ![The Versions window with the Copy and Close buttons.](../../../assets/screenshots/versions-en.png)
+
+**On macOS**:
+
+![Versions on macOS, with the version of macOS in the last line.](../../../assets/screenshots/mac-versions-en.png)
 
 Only versions are copied, no folder names or settings.
 
