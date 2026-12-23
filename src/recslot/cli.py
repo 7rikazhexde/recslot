@@ -22,6 +22,7 @@ from recslot.config import (
     SCREENCAPTUREKIT,
     Config,
     ConfigError,
+    RecorderConfig,
     default_config_path,
     load_config,
     recorders,
@@ -56,6 +57,7 @@ from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
 from recslot.i18n import (
     LANGUAGES,
     LanguageError,
+    catalog,
     choose_language,
     peek_language,
     set_language,
@@ -120,99 +122,108 @@ def _on_a_mac() -> bool:
     return recorders() == (SCREENCAPTUREKIT,)
 
 
+def _help(name: str, **values: object) -> str:
+    """The help for an option, in the words for a Mac if there are any."""
+    key = f"cli.help_mac.{name}"
+    if not _on_a_mac() or key not in catalog("en"):
+        return t(f"cli.help.{name}", **values)
+    paths = {"config": default_config_path, "watch_dir": lambda: RecorderConfig().save_folder}
+    if name in paths:
+        values["path"] = hide_home(str(paths[name]())).replace("%", "%%")
+    return t(key, **values)
+
+
+def _help_windows(name: str, **values: object) -> str:
+    """The help for an option that only NVIDIA App needs: a Mac does not show it."""
+    return argparse.SUPPRESS if _on_a_mac() else _help(name, **values)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="recslot", description=t("cli.description"))
+    description = _help("description") if _on_a_mac() else t("cli.description")
+    parser = argparse.ArgumentParser(prog="recslot", description=description)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--config", type=Path, help=t("cli.help.config"))
-    parser.add_argument("--lang", choices=LANGUAGES, help=t("cli.help.lang"))
+    parser.add_argument("--config", type=Path, help=_help("config"))
+    parser.add_argument("--lang", choices=LANGUAGES, help=_help("lang"))
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
-    run = sub.add_parser("run", help=t("cli.help.run"))
+    run = sub.add_parser("run", help=_help("run"))
     start = run.add_mutually_exclusive_group(required=True)
-    start.add_argument("--start", metavar="HH:MM[:SS]", help=t("cli.help.start"))
-    start.add_argument("--now", action="store_true", help=t("cli.help.now"))
+    start.add_argument("--start", metavar="HH:MM[:SS]", help=_help("start"))
+    start.add_argument("--now", action="store_true", help=_help("now"))
     stop = run.add_mutually_exclusive_group(required=True)
-    stop.add_argument("--end", metavar="HH:MM[:SS]", help=t("cli.help.end"))
-    stop.add_argument("--duration", metavar="DURATION", help=t("cli.help.duration"))
-    run.add_argument("--hotkey", help=t("cli.help.hotkey", default=DEFAULT_HOTKEY))
-    run.add_argument("--stop-hotkey", help=t("cli.help.stop_hotkey"))
-    run.add_argument("--recorder", choices=recorders(), help=t("cli.help.recorder"))
+    stop.add_argument("--end", metavar="HH:MM[:SS]", help=_help("end"))
+    stop.add_argument("--duration", metavar="DURATION", help=_help("duration"))
+    run.add_argument("--hotkey", help=_help_windows("hotkey", default=DEFAULT_HOTKEY))
+    run.add_argument("--stop-hotkey", help=_help_windows("stop_hotkey"))
+    run.add_argument("--recorder", choices=recorders(), help=_help("recorder"))
     what = run.add_mutually_exclusive_group()
     # Without a title the window is chosen from a list.
-    what.add_argument("--window", metavar="TITLE", nargs="?", const="", help=t("cli.help.window"))
-    what.add_argument("--display", type=int, metavar="NUMBER", help=t("cli.help.display"))
-    run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=t("cli.help.sound"))
+    what.add_argument("--window", metavar="TITLE", nargs="?", const="", help=_help("window"))
+    what.add_argument("--display", type=int, metavar="NUMBER", help=_help("display"))
+    run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=_help("sound"))
     # The GUI sets it to the window chosen from its list, which a title may not tell apart.
     run.set_defaults(window_target=None)
-    run.add_argument("--watch-dir", type=Path, metavar="PATH", help=t("cli.help.watch_dir"))
-    run.add_argument("--output", type=Path, metavar="DIR", help=t("cli.help.output"))
-    run.add_argument("--yes", action="store_true", help=t("cli.help.yes"))
-    run.add_argument("--dry-run", action="store_true", help=t("cli.help.dry_run"))
+    run.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("watch_dir"))
+    run.add_argument("--output", type=Path, metavar="DIR", help=_help("output"))
+    run.add_argument("--yes", action="store_true", help=_help_windows("yes"))
+    run.add_argument("--dry-run", action="store_true", help=_help("dry_run"))
     run.add_argument(
-        "--lead", type=int, metavar="SECONDS", help=t("cli.help.lead", default=DEFAULT_LEAD)
+        "--lead", type=int, metavar="SECONDS", help=_help("lead", default=DEFAULT_LEAD)
     )
-    run.add_argument("--margin", metavar="DURATION", help=t("cli.help.margin"))
-    run.add_argument("--log-file", type=Path, metavar="PATH", help=t("cli.help.log_file"))
-    run.add_argument("--no-notify", action="store_true", help=t("cli.help.no_notify"))
-    run.add_argument("--crop", metavar="PRESET|auto", help=t("cli.help.run_crop"))
-    run.add_argument(
-        "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.run_resize_width")
-    )
+    run.add_argument("--margin", metavar="DURATION", help=_help("margin"))
+    run.add_argument("--log-file", type=Path, metavar="PATH", help=_help("log_file"))
+    run.add_argument("--no-notify", action="store_true", help=_help("no_notify"))
+    run.add_argument("--crop", metavar="PRESET|auto", help=_help("run_crop"))
+    run.add_argument("--resize-width", type=int, metavar="PIXELS", help=_help("run_resize_width"))
 
-    stop_cmd = sub.add_parser("stop", help=t("cli.help.stop"))
-    stop_cmd.add_argument("--force", action="store_true", help=t("cli.help.force"))
+    stop_cmd = sub.add_parser("stop", help=_help("stop"))
+    stop_cmd.add_argument("--force", action="store_true", help=_help_windows("force"))
 
-    sub.add_parser("gui", help=t("cli.help.gui"))
+    sub.add_parser("gui", help=_help("gui"))
 
-    notify = sub.add_parser("notify", help=t("cli.help.notify"))
+    notify = sub.add_parser("notify", help=_help("notify"))
     notify_sub = notify.add_subparsers(dest="notify_command", required=True, metavar="ACTION")
-    notify_sub.add_parser("test", help=t("cli.help.notify_test"))
+    notify_sub.add_parser("test", help=_help("notify_test"))
 
-    crop = sub.add_parser(
-        "crop", help=t("cli.help.crop"), description=t("cli.help.crop_description")
-    )
-    crop.add_argument("input", type=Path, help=t("cli.help.input"))
+    crop = sub.add_parser("crop", help=_help("crop"), description=_help("crop_description"))
+    crop.add_argument("input", type=Path, help=_help("input"))
     crop.add_argument(
         "-c",
         "--crop",
         required=True,
         metavar="W:H:X:Y|PRESET|auto",
-        help=t("cli.help.crop_rect"),
+        help=_help("crop_rect"),
     )
     crop.add_argument(
-        "-w", "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.crop_resize_width")
+        "-w", "--resize-width", type=int, metavar="PIXELS", help=_help("crop_resize_width")
     )
     _add_encode_arguments(crop, BATCH_FOLDER)
 
-    resize = sub.add_parser(
-        "resize", help=t("cli.help.resize"), description=t("cli.help.resize_description")
-    )
-    resize.add_argument("input", type=Path, help=t("cli.help.input"))
+    resize = sub.add_parser("resize", help=_help("resize"), description=_help("resize_description"))
+    resize.add_argument("input", type=Path, help=_help("input"))
     resize.add_argument(
-        "-w", "--resize-width", type=int, metavar="PIXELS", help=t("cli.help.resize_width")
+        "-w", "--resize-width", type=int, metavar="PIXELS", help=_help("resize_width")
     )
     _add_encode_arguments(resize, RESIZE_FOLDER)
 
     detect = sub.add_parser(
-        "detect-crop", help=t("cli.help.detect"), description=t("cli.help.detect_description")
+        "detect-crop", help=_help("detect"), description=_help("detect_description")
     )
-    detect.add_argument("input", type=Path, help=t("cli.help.detect_input"))
+    detect.add_argument("input", type=Path, help=_help("detect_input"))
     detect.add_argument(
-        "--method", action="append", choices=DETECT_METHODS, help=t("cli.help.detect_method")
+        "--method", action="append", choices=DETECT_METHODS, help=_help("detect_method")
     )
-    detect.add_argument("--start", type=float, metavar="SECONDS", help=t("cli.help.detect_start"))
-    detect.add_argument("--end", type=float, metavar="SECONDS", help=t("cli.help.detect_end"))
-    detect.add_argument("--preview", type=Path, metavar="PNG", help=t("cli.help.preview"))
-    detect.add_argument("--no-preview", action="store_true", help=t("cli.help.no_preview"))
-    detect.add_argument("--save-masks", action="store_true", help=t("cli.help.save_masks"))
-    detect.add_argument("--save-preset", metavar="NAME", help=t("cli.help.save_preset"))
+    detect.add_argument("--start", type=float, metavar="SECONDS", help=_help("detect_start"))
+    detect.add_argument("--end", type=float, metavar="SECONDS", help=_help("detect_end"))
+    detect.add_argument("--preview", type=Path, metavar="PNG", help=_help("preview"))
+    detect.add_argument("--no-preview", action="store_true", help=_help("no_preview"))
+    detect.add_argument("--save-masks", action="store_true", help=_help("save_masks"))
+    detect.add_argument("--save-preset", metavar="NAME", help=_help("save_preset"))
 
-    sub.add_parser("windows", help=t("cli.help.windows"))
+    sub.add_parser("windows", help=_help("windows"))
 
-    status = sub.add_parser("status", help=t("cli.help.status"))
-    status.add_argument(
-        "--watch-dir", type=Path, metavar="PATH", help=t("cli.help.status_watch_dir")
-    )
+    status = sub.add_parser("status", help=_help("status"))
+    status.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("status_watch_dir"))
     return parser
 
 
@@ -222,21 +233,19 @@ def _add_encode_arguments(parser: argparse.ArgumentParser, folder: str) -> None:
         "--output",
         type=Path,
         metavar="PATH",
-        help=t("cli.help.encode_output", folder=folder),
+        help=_help("encode_output", folder=folder),
     )
     parser.add_argument(
-        "--crf", type=int, default=DEFAULT_CRF, help=t("cli.help.crf", default=DEFAULT_CRF)
+        "--crf", type=int, default=DEFAULT_CRF, help=_help("crf", default=DEFAULT_CRF)
     )
     parser.add_argument(
         "--nvenc-preset",
         default=DEFAULT_NVENC_PRESET,
         metavar="p1-p7",
-        help=t("cli.help.nvenc_preset", default=DEFAULT_NVENC_PRESET),
+        help=_help("nvenc_preset", default=DEFAULT_NVENC_PRESET),
     )
-    parser.add_argument(
-        "--method", choices=METHODS, default="auto", help=t("cli.help.encode_method")
-    )
-    parser.add_argument("-y", "--overwrite", action="store_true", help=t("cli.help.overwrite"))
+    parser.add_argument("--method", choices=METHODS, default="auto", help=_help("encode_method"))
+    parser.add_argument("-y", "--overwrite", action="store_true", help=_help("overwrite"))
 
 
 # --------------------------------------------------------------------- helpers
@@ -605,8 +614,9 @@ def cmd_stop(
     state = store.active_state(is_alive)
     if state is None:
         _echo(t("cli.no_run"))
-        if not args.force:
-            _echo(t("cli.stop.use_force"))
+        if not args.force or _on_a_mac():  # a Mac has no hotkey to send
+            if not _on_a_mac():
+                _echo(t("cli.stop.use_force"))
             return EXIT_ERROR
         _, stop_hotkey = resolve_hotkeys(None, None, config)
         sender = sender_factory() if sender_factory else create_sender(dry_run=False)

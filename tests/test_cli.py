@@ -16,10 +16,11 @@ from recslot.cli import UsageError, build_parser, cmd_run, cmd_status, cmd_stop,
 from recslot.config import Config
 from recslot.detect import Detection
 from recslot.hotkey import Hotkey
+from recslot.i18n import set_language
 from recslot.prompt import Answer, ConsolePrompter, interpret
 from recslot.sender import HotkeyBlockedError
 from recslot.state import RunState, StateStore, Status
-from tests.conftest import T0, FakeClock
+from tests.conftest import T0, TEST_HOME, FakeClock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # The CLI output these tests check is the English text.
@@ -551,3 +552,47 @@ class TestEndToEnd:
             process.kill()
         assert second.returncode == 1
         assert "another recslot run is active" in second.stderr
+
+
+class TestHelpOnAMac:
+    @pytest.mark.parametrize("language", ["en", "ja"])
+    def test_only_what_a_mac_has(
+        self, mac: None, capsys: pytest.CaptureFixture[str], language: str
+    ) -> None:
+        """Checks: the help of recslot, run and stop on a Mac, in both languages.
+        Expected: nothing about NVIDIA App, hotkeys, ffmpeg as a recorder or folders of Windows;
+            the real place of the settings, without the user name.
+        """
+        shown = {}
+        for command in ("", "run", "stop"):
+            with pytest.raises(SystemExit) as info:
+                main(["--lang", language, *command.split(), "--help"])
+            assert info.value.code == 0
+            shown[command] = capsys.readouterr().out
+        text = "".join(shown.values())
+        for word in ("NVIDIA", "nvidia", "APPDATA", "Windows", "otkey", "ホットキー", "--force"):
+            assert word not in text, word
+        assert "ffmpeg" not in shown["run"]
+        assert "config.toml" in shown[""] and TEST_HOME not in text
+
+    def test_windows_keeps_its_help(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """Checks: the help of run on Windows.
+        Expected: the hotkeys and NVIDIA App are still explained.
+        """
+        with pytest.raises(SystemExit):
+            main(["--lang", "en", "run", "--help"])
+        out = capsys.readouterr().out
+        assert "--stop-hotkey" in out and "NVIDIA App" in out and "--yes" in out
+
+    def test_stop_without_a_run(
+        self, mac: None, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Checks: stop with no run on a Mac, without and with --force.
+        Expected: it says so, exit code 1; nothing about a hotkey, not even an error.
+        """
+        set_language("en")
+        for force in ([], ["--force"]):
+            args = build_parser().parse_args(["stop", *force])
+            assert cmd_stop(args, Config(), store=StateStore(tmp_path)) == 1
+            printed = capsys.readouterr()
+            assert printed.out.strip() == "No recslot run is active." and not printed.err

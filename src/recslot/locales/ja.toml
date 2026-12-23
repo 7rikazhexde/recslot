@@ -532,6 +532,20 @@ nvenc_preset = "NVENC のプリセット（既定: {default}）"
 encode_method = "auto: GPU、だめなら legacy（既定）。gpu: GPU だけ。legacy: CPU でクロップとリサイズ、NVENC で書き出し"
 overwrite = "既存の出力ファイルを上書きします"
 
+[cli.help_mac]
+description = "画面の録画を予約します。指定した時刻に、macOS の ScreenCaptureKit で録画します。"
+run = "録画を予約して、終わるまで待ちます"
+recorder = "録画ソフト（Mac ではこれだけです）"
+window = "録画するウインドウ。題名の一部を書く。題名なし、または複数が一致したときは一覧から選ぶ"
+display = "録画するディスプレイの番号（既定: メイン）"
+sound = "音を録るかどうか（既定: 録る）"
+config = "設定ファイル（既定: {path}）"
+lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、LANG の順）"
+watch_dir = "保存先フォルダ（既定: config.toml の [recorder] folder、なければ {path}）"
+output = "録画が終わったら DIR へ移動します"
+dry_run = "録画せずにログだけ出します"
+margin = "この分だけ早く始めて、この分だけ遅く止めます（2 や 1.5 のような秒数か、2s のような時間。既定 0）"
+
 [error]
 ffmpeg_missing = "ffmpeg が見つかりません。PATH に追加してください"
 ffprobe_missing = "ffprobe が見つかりません。PATH に追加してください"
