@@ -53,6 +53,8 @@ The hotkey is a toggle: the same key starts and stops a recording. That is why s
 
 ## Requirements
 
+This is for Windows. For a Mac, see [Using a Mac](/recslot/getting-started/macos/).
+
 | | What for |
 | --- | --- |
 | Windows 10 or 11 | Running recslot |

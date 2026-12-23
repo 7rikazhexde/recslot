@@ -3,6 +3,7 @@ title: Choose the recorder
 ---
 
 Recordings are made with NVIDIA App or with ffmpeg. NVIDIA App is used unless you choose ffmpeg.
+A Mac has a recorder of its own: see [Using a Mac](/recslot/getting-started/macos/).
 
 | | NVIDIA App | ffmpeg |
 | --- | --- | --- |

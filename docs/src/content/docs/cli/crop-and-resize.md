@@ -8,7 +8,8 @@ every mp4/mov directly inside a folder.
 
 :::note[What you need]
 Both use ffmpeg on an NVIDIA GPU. `ffmpeg` (5.1 or later) and `ffprobe` with NVENC/CUDA support
-must be on `PATH`.
+must be on `PATH`. On a Mac no NVIDIA GPU is needed: see
+[Using a Mac](/recslot/getting-started/macos/#crop-and-resize).
 :::
 
 ## Examples

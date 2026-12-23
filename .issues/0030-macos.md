@@ -391,6 +391,17 @@ SIGTERM, a Mac that was silent already, and the sound turned on by hand. Not che
 recording made with this choice (the Mac was locked; the trial had the sound of a Mac muted by
 hand), headphones, a display with speakers, and the choice in the window.
 
+### Step 7
+
+- **CI**: the tests run on `macos-latest` too, for the same versions of Python as on Windows.
+- **Documentation**: a page "Using a Mac" in English and Japanese, with links from the pages on
+  installation, recorders, crop and resize, and from both READMEs. The rest of the pages is
+  still written for Windows. The site was built and its links were checked.
+- There is no installer for a Mac: it is installed with uv, from the release after 0.8.0.
+
+Seen by the user on 2026-12-23: the text over the field for the sound. Left for later, as the
+user decided: how processed videos look, and `/status` with recslot closed on Windows.
+
 ## Handover to a session on the Mac
 
 From 2026-12-23 this branch is worked on from the Mac only, so that two sessions never

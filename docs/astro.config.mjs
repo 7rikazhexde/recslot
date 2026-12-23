@@ -41,6 +41,7 @@ export default defineConfig({
             { slug: "getting-started/overview" },
             { slug: "getting-started/installation" },
             { slug: "getting-started/recorders" },
+            { slug: "getting-started/macos" },
           ],
         },
         {
