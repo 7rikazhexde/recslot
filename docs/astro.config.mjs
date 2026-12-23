@@ -22,7 +22,7 @@ export default defineConfig({
         "Schedule screen recordings on Windows and macOS, then crop and resize them.",
       logo: { src: "./src/assets/recslot.png" },
       favicon: "/favicon.ico",
-      customCss: ["./src/styles/tables.css"],
+      customCss: ["./src/styles/tables.css", "./src/styles/images.css"],
       social: [
         { icon: "github", label: "GitHub", href: "https://github.com/7rikazhexde/recslot" },
       ],
