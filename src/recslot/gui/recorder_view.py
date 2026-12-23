@@ -160,6 +160,12 @@ class RecorderPanel:
             expand=True,
             text_size=13,
         )
+        self.mute = ft.Checkbox(
+            label=t("gui.recorder.mute"),
+            value=config.mute,
+            tooltip=t("gui.recorder.mute_hint"),
+            visible=config_module.on_mac(),
+        )
         self.folder = ft.TextField(
             label=t("gui.form.recording_folder"),
             value=hide_home(str(config.save_folder)),
@@ -174,6 +180,7 @@ class RecorderPanel:
                 ft.Row([self.kind, self.sound], spacing=12),
                 ft.Row([self.display, self.window]),
                 self.window_error,
+                self.mute,
             ],
             spacing=8,
         )
@@ -205,6 +212,7 @@ class RecorderPanel:
         if not self.records_itself:
             return values
         values.sound = self.sound.value != SOUND_OFF
+        values.mute = bool(self.mute.value) if config_module.on_mac() else None
         values.save_dir = self.folder.value or ""
         if not self._with_window:
             if self._problem:
@@ -228,6 +236,8 @@ class RecorderPanel:
             self.recorder.value = after.name
         if (self.sound.value == SOUND_ON) == before.sound:
             self.sound.value = SOUND_ON if after.sound else SOUND_OFF
+        if bool(self.mute.value) == before.mute:
+            self.mute.value = after.mute
         if self.folder.value == hide_home(str(before.save_folder)):
             self.folder.value = hide_home(str(after.save_folder))
         self._layout()

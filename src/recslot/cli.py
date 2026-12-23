@@ -140,6 +140,11 @@ def _help_windows(name: str, **values: object) -> str:
     return argparse.SUPPRESS if _on_a_mac() else _help(name, **values)
 
 
+def _help_mac(name: str) -> str:
+    """The help for an option that only a Mac has."""
+    return _help(name) if _on_a_mac() else argparse.SUPPRESS
+
+
 def build_parser() -> argparse.ArgumentParser:
     description = _help("description") if _on_a_mac() else t("cli.description")
     parser = Parser(prog="recslot", description=description)
@@ -163,6 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     what.add_argument("--window", metavar="TITLE", nargs="?", const="", help=_help("window"))
     what.add_argument("--display", type=int, metavar="NUMBER", help=_help("display"))
     run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=_help("sound"))
+    run.add_argument("--mute", action=argparse.BooleanOptionalAction, help=_help_mac("mute"))
     # The GUI sets it to the window chosen from its list, which a title may not tell apart.
     run.set_defaults(window_target=None)
     run.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("watch_dir"))
@@ -298,6 +304,8 @@ def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
         raise UsageError(t("cli.error.display"))
     if _on_a_mac():
         return SCREENCAPTUREKIT
+    if args.mute:
+        raise UsageError(t("cli.error.mute"))
     return args.recorder or (FFMPEG if only_ffmpeg else config.recorder.name)
 
 
@@ -434,6 +442,7 @@ def build_runner(
             window=args.window_target or (WindowTarget(args.window) if args.window else None),
             display=args.display or 0,
             sound=config.recorder.sound if args.sound is None else args.sound,
+            mute=config.recorder.mute if args.mute is None else args.mute,
             region=crop_plan.rect if crop_plan is not None else None,
         )
         if recorder == SCREENCAPTUREKIT:

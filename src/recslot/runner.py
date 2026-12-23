@@ -70,6 +70,7 @@ class DirectRecorder(Protocol):
 
     sound_problem: str | None
     unchecked: str | None  # why ``check`` could not look at the picture
+    speaker_problem: str | None  # why they were not muted, or may still be
 
     @property
     def name(self) -> str: ...  # for the log
@@ -435,6 +436,8 @@ class Runner:
                     recorder.sound_problem,
                 )
                 self._update_state(sound=False)
+            if recorder.speaker_problem:
+                self._log.event("WARN", recorder.speaker_problem)
         self._recording = True
         self._started_at = started_at
         stop_at = schedule.stop_at_for(started_at)
@@ -502,7 +505,12 @@ class Runner:
             self._log.event("STOP", "recording not stopped (dry-run)")
             return
         self._log.event("STOP", "recording stopped; saving")
-        self.recorded = recorder.stop()
+        before = recorder.speaker_problem
+        try:
+            self.recorded = recorder.stop()
+        finally:
+            if recorder.speaker_problem != before:
+                self._log.event("WARN", recorder.speaker_problem or "")
         self._log.event("SAVED", f"{self.recorded} ({format_size(self.recorded)})")
 
     def _not_recorded(self, exc: CaptureError) -> Outcome:

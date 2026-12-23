@@ -16,6 +16,7 @@ from typing import Protocol
 from recslot.captureerror import CaptureError
 from recslot.crop import CropRect
 from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, CaptureOptions
+from recslot.macmute import Mute
 from recslot.mover import unique_destination
 from recslot.screens import Display, Window
 from recslot.windowchoice import find
@@ -61,6 +62,13 @@ class Stream(Protocol):
     def ended(self) -> bool: ...  # by macOS
     def problem(self) -> str | None: ...  # why, if that is a failure
     def stop(self) -> bool: ...  # whether the file is complete
+
+
+class Muting(Protocol):
+    """The speakers: silent from ``start`` to ``stop``. Both say whether it worked."""
+
+    def start(self) -> bool: ...
+    def stop(self) -> bool: ...
 
 
 class Screen(Protocol):
@@ -121,6 +129,7 @@ class ScreenCaptureKitRecorder:
         *,
         screen: Callable[[], Screen] = mac_screen,
         sleep: Callable[[float], None] = time.sleep,
+        mute: Callable[[], Muting] = Mute,
     ) -> None:
         self.options = options
         self.folder = folder
@@ -128,6 +137,9 @@ class ScreenCaptureKitRecorder:
         self.sound_problem: str | None = None  # macOS records both or nothing
         self.unchecked: str | None = None  # why nobody looked at the picture
         self.chosen = ""
+        # What went wrong with the speakers, for the log.
+        self.speaker_problem: str | None = None
+        self._speakers = mute() if options.mute else None
         self._make_screen = screen
         self._sleep = sleep
         self._opened: Screen | None = None
@@ -215,6 +227,8 @@ class ScreenCaptureKitRecorder:
                 path.unlink(missing_ok=True)
             raise
         self._stream, self._file = stream, path
+        if self._speakers is not None and not self._speakers.start():
+            self.speaker_problem = "the speakers could not be muted; recording anyway"
 
     def ended(self) -> bool:
         """Whether the recording is over although nobody stopped it (the window was closed)."""
@@ -233,7 +247,11 @@ class ScreenCaptureKitRecorder:
         """End the recording; raises CaptureError if the file is not complete."""
         stream, path = self._stream, self._file
         assert stream is not None and path is not None
-        complete = stream.stop()
+        try:
+            complete = stream.stop()
+        finally:
+            if self._speakers is not None and not self._speakers.stop():
+                self.speaker_problem = "the sound of the Mac may still be muted"
         problem = stream.problem()
         if problem is not None:
             raise CaptureError("sck_ended", error=problem, file=path)

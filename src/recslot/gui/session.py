@@ -80,6 +80,7 @@ class FormValues:
     window: WindowTarget | None = None
     display: int = 0
     sound: bool = True
+    mute: bool | None = None  # the speakers of a Mac while it records; None elsewhere
     save_dir: str = ""
 
     def to_argv(self) -> list[str]:
@@ -105,6 +106,8 @@ class FormValues:
                 argv += [flag, value.strip()]
         if records_itself:
             argv.append("--sound" if self.sound else "--no-sound")
+            if self.mute is not None:  # only a Mac has the choice
+                argv.append("--mute" if self.mute else "--no-mute")
             if self.window is None and self.display:
                 argv += ["--display", str(self.display)]
         if self.assume_yes and not records_itself:

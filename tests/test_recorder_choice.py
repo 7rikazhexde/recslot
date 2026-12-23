@@ -201,6 +201,27 @@ class TestPanel:
         panel._select_kind(None)  # type: ignore[arg-type]
         assert panel.sound.tooltip == t("gui.recorder.sound_hint")
 
+    def test_the_choice_to_mute_a_mac(self, mac: None) -> None:
+        """Checks: the choice to mute, as the settings have it, switched off, and new settings.
+        Expected: shown and handed over; a choice made in the form stays.
+        """
+        muted = RecorderConfig("screencapturekit", mute=True)
+        panel = Panel(muted).panel
+        assert panel.mute.visible and panel.fill(FormValues()).mute is True
+        panel.mute.value = False
+        assert panel.fill(FormValues()).mute is False
+        panel.apply_config(muted, muted)
+        assert panel.mute.value is False
+
+    def test_no_choice_to_mute_elsewhere(self) -> None:
+        """Checks: the choice to mute on Windows, in the form and as an option.
+        Expected: not shown, not handed over, and refused with a reason.
+        """
+        panel = Panel().choose_ffmpeg()
+        assert not panel.mute.visible and panel.fill(FormValues()).mute is None
+        with pytest.raises(UsageError, match="Mac"):
+            resolve_recorder(parse("--mute"), Config())
+
     def test_no_window_chosen(self) -> None:
         """Checks: the start button with no window chosen.
         Expected: an error that asks for one.

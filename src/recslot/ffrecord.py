@@ -74,6 +74,7 @@ class CaptureOptions:
     window: WindowTarget | None = None
     display: int = 0
     sound: bool = True
+    mute: bool = False  # the speakers meanwhile, on a Mac
     # The part that is kept later (the crop preset): only this part must not be black.
     region: CropRect | None = None
 
@@ -232,6 +233,7 @@ class FfmpegRecorder:
         self.chosen = ""  # the program and size, without the title, which may be private
         self.sound_problem: str | None = None  # why there is no sound
         self.unchecked: str | None = None  # ffmpeg always gives a picture or an error
+        self.speaker_problem: str | None = None  # only a Mac mutes them
         self._ffmpeg = ffmpeg
         self._windows = windows
         self._displays = displays
