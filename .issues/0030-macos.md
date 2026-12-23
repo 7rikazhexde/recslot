@@ -205,7 +205,8 @@ To check by recording in Terminal:
 - [x] A protected video: the demo of Shaka Player in Safari, inside its page, was recorded, and
       the user says that everything can be seen, 2026-12-23. So macOS does not always make such
       a video black. Which video of the demo it was, and so whether it was protected, is not
-      known. A picture that is all black was not tried on the Mac
+      known. A picture that is all black was not tried on the Mac; the user accepts that it is
+      refused as designed
 
 ### Choosing the window
 
@@ -248,7 +249,8 @@ To check:
 - [x] On the Mac: the list, a number, a recording of the chosen window (2026-12-23)
 - [x] On the Mac: the list in Terminal, with Japanese, emoji and long titles: the columns and
       the frame line up (a picture from the user, 2026-12-23)
-- [ ] On the Mac: a title in the open list changes when another tab is opened
+- [x] On the Mac: a title in the open list changes when another tab is opened (seen by the
+      user, 2026-12-23)
 - [ ] On the Mac: scrolling when the list is longer than the terminal, and the mouse wheel
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows
