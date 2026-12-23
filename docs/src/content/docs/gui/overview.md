@@ -2,16 +2,22 @@
 title: Using the GUI
 ---
 
-Open recslot from the Start menu, or with `recslot-gui` if you installed it from
-[PyPI](https://pypi.org/project/recslot/).
+- **On Windows**: open recslot from the Start menu, or with the `recslot-gui` command if you installed it with
+  uv or pip.
+- **On macOS**: open it with the `recslot-gui` command in Terminal.
+
+The pictures and the video on this page are from Windows.
 
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
 
-- **Recorder** chooses NVIDIA App or ffmpeg. This page is about NVIDIA App; for the fields of ffmpeg see
-  [Choose the recorder](/recslot/getting-started/recorders/#use-ffmpeg-in-the-gui).
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
-  defaults. The recording folder read from NVIDIA App is shown with where it came from; click it to
-  open the folder in Explorer.
+  defaults. Some fields depend on the recorder.
+  - **NVIDIA App on Windows**: there are fields for the hotkeys. The
+    [recording folder](/recslot/settings/recording-folder/) is read from NVIDIA App.
+  - **ffmpeg on Windows, and macOS**: there are fields for what to record, the sound and the folder (see
+    [Choose what to record in the GUI](/recslot/getting-started/recorders/#choose-what-to-record-in-the-gui)).
+    On macOS you can also mute the Mac while recording.
+- Click the recording folder to open it in Explorer on Windows, or in the Finder on macOS.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
 - Text that is no valid time or duration, such as `24:01`, turns the field red with "(invalid)" in its
@@ -21,11 +27,11 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   not be captured accurately. The reservation can still be started.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started
   from the GUI can also be checked and stopped with `recslot status` and `recslot stop`.
-- If a recording seems to be in progress already, a dialog asks whether to continue.
+- With NVIDIA App on Windows, if a recording seems to be in progress already, a dialog asks whether to continue.
 - If a recording stops early, the reservation ends and the time it stopped is shown in red (see
   [When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early)).
 - The × beside a reason shown in red removes it.
-- Closing the window during a recording sends the stop hotkey before the window closes.
+- Closing the window during a recording stops the recording before the window closes.
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
   `recslot --lang en gui`, or `recslot-gui --lang en`, opens it in English.
 
@@ -82,7 +88,7 @@ The "Videos" list shows, from top to bottom:
 From the start, a video to process is listed under the name of the processed file, such as one ending in
 `_crop_resize`.
 
-The file button opens the folder in Explorer with the file selected. It does not play the video.
+The file button opens the folder with the file selected, in Explorer on Windows and in the Finder on macOS. It does not play the video.
 
 Click a file name to copy it. This works for every video in the list, also when its file is gone.
 
@@ -94,9 +100,9 @@ list. No file is deleted.
 
 ## Light and dark mode
 
-The window first opens in light or dark mode, following the Windows setting. The moon button at
+The window first opens in light or dark mode, following the setting of the system. The moon button at
 the top right switches between light and dark mode. The choice is not saved, so the next time the
-window opens it follows the Windows setting again.
+window opens it follows the system again.
 
 ![The recslot window in light mode.](../../../assets/screenshots/gui-light-en.png)
 
@@ -110,7 +116,7 @@ browser.
 
 ![The Update available link, left of the buttons at the top right.](../../../assets/screenshots/update-en.png)
 
-See [Installation](/recslot/getting-started/installation/#update-the-gui) for how to update. Without
+See [Installation](/recslot/getting-started/installation/#update) for how to update. Without
 an internet connection nothing is shown, and recslot works as usual.
 
 ## Version and app information
@@ -122,7 +128,7 @@ GitHub repository.
 ![The About recslot screen with the version and the links.](../../../assets/screenshots/about-en.png)
 
 **Versions** opens a window with the versions of recslot, Python, Flet, the `ffmpeg` on `PATH` and
-Windows. **Copy** copies all of them as text, to paste into a
+the system. **Copy** copies all of them as text, to paste into a
 [bug report](/recslot/reference/bug-report/).
 
 ![The Versions window with the Copy and Close buttons.](../../../assets/screenshots/versions-en.png)

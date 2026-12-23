@@ -401,6 +401,13 @@ and the choice in the window.
   still written for Windows. The site was built and its links were checked.
 - There is no installer for a Mac: it is installed with uv, from the release after 0.8.0.
 
+- **Documentation by feature**: the user did not want the Mac added as a page of its own. That
+  page is gone. Every page says once what is the same, and where a requirement or a feature
+  differs, what holds "On Windows" and "On macOS", in both languages and both READMEs
+  (decided 2026-12-23).
+- **Versions**: the window showed "Windows" and the version of the kernel on a Mac, found by the
+  user on 2026-12-23. It names macOS with its own version now.
+
 Seen by the user on 2026-12-23: the text over the field for the sound. Left for later, as the
 user decided: how processed videos look, and `/status` with recslot closed on Windows.
 

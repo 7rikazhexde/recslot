@@ -1,13 +1,13 @@
 ---
 title: recslot
-description: Schedule recordings with NVIDIA App or ffmpeg on Windows, then crop and resize them on the GPU.
+description: Schedule screen recordings on Windows and macOS, then crop and resize them.
 template: doc
 # Not in the sidebar, so the footer link to the first page is set here.
 next:
   link: /recslot/getting-started/overview/
   label: Overview
 hero:
-  tagline: Start and stop recordings at the times you set, then crop and resize each recording on the GPU.
+  tagline: Start and stop recordings at the times you set, then crop and resize each recording.
   image:
     file: ../../assets/recslot.png
   actions:
@@ -24,16 +24,19 @@ import { CardGrid } from "@astrojs/starlight/components";
 import IconLinkCard from "../../components/IconLinkCard.astro";
 
 recslot starts a recording at the start time and stops it at the stop time (or after a given duration),
-and can crop and resize each recording when it ends. It records with
-[NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) or ffmpeg
-([Choose the recorder](/recslot/getting-started/recorders/)).
+and can crop and resize each recording when it ends.
+
+- **On Windows**: it records with [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) or ffmpeg.
+- **On macOS**: it records with ScreenCaptureKit, a part of macOS.
+
+See [Choose the recorder](/recslot/getting-started/recorders/) for details.
 
 <CardGrid>
   <IconLinkCard title="Scheduled recording" icon="seti:clock" href="/recslot/gui/overview/">
-    Set a start time and a stop time or a duration in the window. Before starting, recslot checks whether a recording is already running.
+    Set a start time and a stop time or a duration in the window.
   </IconLinkCard>
-  <IconLinkCard title="Crop and resize on the GPU" icon="seti:image" href="/recslot/gui/crop-and-resize/">
-    Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and resize. Decoding and encoding run on the GPU.
+  <IconLinkCard title="Crop and resize" icon="seti:image" href="/recslot/gui/crop-and-resize/">
+    Crop with a preset, a rectangle you pick on a frame, or one detected automatically, and resize. It uses the NVIDIA GPU on Windows and VideoToolbox on macOS.
   </IconLinkCard>
   <IconLinkCard title="CLI" icon="laptop" href="/recslot/cli/run/">
     Everything the window does is also a recslot command, with the same settings.

@@ -2,10 +2,35 @@
 title: Important notes
 ---
 
-What is said here about the hotkey and about detecting a recording applies to NVIDIA App. For ffmpeg see
-[Choose the recorder](/recslot/getting-started/recorders/).
+Which of these notes matter depends on the recorder.
+
+| Note | Windows: NVIDIA App | Windows: ffmpeg | macOS |
+| --- | --- | --- | --- |
+| [Sleep during a recording](#sleep-during-a-recording) | Yes | Yes | Yes |
+| [When a recording stops early](#when-a-recording-stops-early) | Yes | Yes | Yes |
+| [Automatic crop detection](#automatic-crop-detection) | Yes | Yes | Yes |
+| [How the hotkey works](#how-the-hotkey-works) | Yes | No | No |
+| [When the hotkey cannot be sent](#when-the-hotkey-cannot-be-sent) | Yes | No | No |
+| [Estimating whether a recording is in progress](#estimating-whether-a-recording-is-in-progress) | Yes | No | No |
+
+For the limits of ffmpeg on Windows and of macOS, see also
+[Choose the recorder](/recslot/getting-started/recorders/#limitations).
+
+## Sleep during a recording
+
+While recslot waits and records, it keeps the computer and its display awake.
+
+- **On Windows**: keep the PC running until the recording has ended.
+- **On macOS**: closing the lid still puts a laptop to sleep. If you lock the screen, it may not be recorded.
+
+:::caution[Keep the terminal running]
+If you close the terminal window running `recslot run` during a recording, the recording is not stopped
+properly.
+:::
 
 ## How the hotkey works
+
+This is about NVIDIA App on Windows.
 
 :::caution[The hotkey is a toggle]
 recslot cannot read NVIDIA App's actual state. If a recording is already running when the start
@@ -22,6 +47,8 @@ something unintended.
 :::
 
 ## When the hotkey cannot be sent
+
+This is about NVIDIA App on Windows.
 
 While an application running as administrator (Task Manager, a terminal run as administrator,
 ...) is in the foreground, Windows does not deliver key input from recslot, unless recslot itself
@@ -70,25 +97,25 @@ Check whether the recorder is recording before running `recslot stop --force`: s
 records, the stop hotkey starts a recording.
 :::
 
-:::caution[Keep the PC and the terminal running]
-Closing the terminal window running `recslot run` during a recording does not send the stop
-hotkey.
-:::
-
 ## When a recording stops early
+
+The reservation ends at once. To go on recording, make a new reservation. What was recorded is moved and
+processed as the reservation says. The log, the GUI and a Discord notification tell you, and `recslot run`
+exits with code 4.
+
+### ffmpeg on Windows, and macOS
+
+The recording stops, for example, when the recorded window is closed. recslot records by itself, so it knows at
+once.
+
+### NVIDIA App on Windows
 
 While recording, recslot looks at the recording's file about every 30 seconds. When the recorder has
 closed the file and it no longer grows, twice in a row, the recording has stopped. The same check is
 made right before the stop hotkey.
 
-When the recording has stopped:
-
-- **Stop hotkey**: not sent. The hotkey is a toggle and would start a new recording.
-- **Reservation**: ends at once. To go on recording, make a new reservation.
-- **Recorded file**: what was recorded is moved and processed as the reservation says.
-- **How you learn of it**: the log, the GUI and a Discord notification. `recslot run` exits with code 4.
-
-Stopping the recording by hand in the recorder has the same effect.
+When the recording has stopped, the stop hotkey is not sent: it is a toggle and would start a new recording.
+Stopping the recording by hand in NVIDIA App has the same effect.
 
 If no new file appears after the start hotkey, recslot tells you that the recording may not have
 started. The reservation goes on and the stop hotkey is sent, because the recording may be running
@@ -105,6 +132,9 @@ early stop goes unnoticed, and the stop hotkey is sent at the planned time.
 :::
 
 ## Estimating whether a recording is in progress
+
+This is about NVIDIA App on Windows. With ffmpeg on Windows and on macOS, recslot records by itself and
+estimates nothing.
 
 Right before the start time, recslot estimates whether a recording is already in progress. If one
 seems to be, you are asked whether to continue; `--yes` skips the question, and without a console
@@ -158,5 +188,5 @@ belong to their owners.
 recslot is released under the [MIT License](https://github.com/7rikazhexde/recslot/blob/main/LICENSE). It comes without any warranty, and the author is not
 liable for damage that results from using it.
 
-The installer also contains other software, such as Python and Flet. For their licenses, see
+The Windows installer also contains other software, such as Python and Flet. For their licenses, see
 `THIRD-PARTY-NOTICES.txt` in the `licenses` folder of the installation.

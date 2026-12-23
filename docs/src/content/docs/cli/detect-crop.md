@@ -18,7 +18,7 @@ fit (see [Crop and resize in the GUI](/recslot/gui/crop-and-resize/)).
 This finds the rectangle in `video.mp4` and shows it. It also writes a preview with the rectangle
 drawn in red to `video_detect.png` next to the video.
 
-```powershell
+```sh
 recslot detect-crop video.mp4
 ```
 
@@ -27,7 +27,7 @@ recslot detect-crop video.mp4
 `--save-preset` saves the rectangle in `[crop.presets]` of the configuration file. This saves it
 as `game`.
 
-```powershell
+```sh
 recslot detect-crop video.mp4 --save-preset game
 ```
 
@@ -38,7 +38,7 @@ The preset then works in `recslot crop video.mp4 -c game` and `recslot run --cro
 When the video moves only in part of the recording, give that part with `--start` and `--end`
 (seconds). This looks at 60 s to 120 s with the `interval` method only.
 
-```powershell
+```sh
 recslot detect-crop video.mp4 --method interval --start 60 --end 120
 ```
 
@@ -66,6 +66,6 @@ video moved). The output lists each method with the reason, and the result as `c
 | `--save-masks` | also write what each method saw as changed (white) as `name_mask_METHOD.png` |
 | `--save-preset NAME` | save the result in `[crop.presets]` of `config.toml` |
 
-The analysis runs in ffmpeg, in the background at below-normal priority. `auto` cannot be used as
+The analysis runs in ffmpeg, in the background, on Windows at below-normal priority. `auto` cannot be used as
 a preset name. The preview images (`name_detect.png`, `name_mask_METHOD.png`) can be deleted once
 you have checked them.

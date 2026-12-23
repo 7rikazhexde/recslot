@@ -2,59 +2,89 @@
 title: Choose the recorder
 ---
 
-Recordings are made with NVIDIA App or with ffmpeg. NVIDIA App is used unless you choose ffmpeg.
-A Mac has a recorder of its own: see [Using a Mac](/recslot/getting-started/macos/).
+- **On Windows**: choose NVIDIA App or ffmpeg. NVIDIA App is used unless you choose ffmpeg.
+- **On macOS**: recslot records with ScreenCaptureKit, a part of macOS. There is nothing to choose.
 
-| | NVIDIA App | ffmpeg |
-| --- | --- | --- |
-| What is recorded | As set in NVIDIA App | A whole display, or one window |
-| Sound | As set in NVIDIA App | The whole PC for a display, that program only for a window |
-| Start and stop | Sends the recording hotkey | recslot runs ffmpeg itself |
-| Saved to | NVIDIA App's gallery location | A folder you set in recslot |
-| Needs | NVIDIA App and an NVIDIA GPU | ffmpeg 8.1 or later with `gfxcapture`, and an NVIDIA GPU |
+| | Windows: NVIDIA App | Windows: ffmpeg | macOS: ScreenCaptureKit |
+| --- | --- | --- | --- |
+| What is recorded | As set in NVIDIA App | A whole display, or one window | A whole display, or one window |
+| Sound | As set in NVIDIA App | The whole PC for a display, that program only for a window | The whole Mac for a display, that app only for a window |
+| Start and stop | Sends the recording hotkey | recslot does it itself | recslot does it itself |
+| Saved to at first | NVIDIA App's gallery location | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` |
+| Needs | NVIDIA App and an NVIDIA GPU | ffmpeg 8.1 or later with `gfxcapture`, and an NVIDIA GPU | [Permission to record the screen](/recslot/getting-started/installation/#permission-to-record-the-screen) |
 
-See [Installation](/recslot/getting-started/installation/#ffmpeg) for how to install ffmpeg. Crop and
-resize work the same on recordings from either one.
+Crop and resize work on recordings from any of them.
 
-## Use ffmpeg in the GUI
+The rest of this page is about ffmpeg on Windows, and about macOS. For NVIDIA App, see
+[Recording folder](/recslot/settings/recording-folder/) and [Important notes](/recslot/reference/notes/).
 
-1. Choose **ffmpeg** in **Recorder**.
+## Choose what to record in the GUI
+
+1. On Windows, choose **ffmpeg** in **Recorder**.
 2. Choose **Screen** or **Window** under **What to record**.
 3. Choose the display or the window from the list.
 4. Set the times and press **Start reservation**.
 
-- **List of windows**: follows windows being opened and closed. A minimized window cannot be chosen.
-- **Sound**: **None** records no sound.
-- **Recording folder**: `%USERPROFILE%\Videos\recslot` at first.
-- **Hotkeys**: not used, so their fields are not shown.
+**None** under **Sound** records no sound.
 
-## Use ffmpeg in the CLI
+The list of windows follows windows being opened and closed. Windows that are not on the screen are treated
+like this:
+
+- **On Windows**: a minimized window cannot be chosen.
+- **On macOS**: a window that is minimized or on another desktop can be chosen. Have it on the screen when
+  the recording starts.
+
+## Choose what to record in the CLI
 
 This lists the windows and displays that can be recorded.
 
-```powershell
+```sh
 recslot windows
 ```
 
 This records a window with "VLC" in its title for 30 minutes, with the sound of that program.
 
-```powershell
+```sh
 recslot run --now --duration 30m --window "VLC"
 ```
 
-This records the whole main display from 21:00 to 22:30.
+Without a title, you choose the window from a list.
 
-```powershell
-recslot run --start 21:00 --end 22:30 --recorder ffmpeg
+```sh
+recslot run --now --duration 30m --window
 ```
 
 This records display 2 for 30 minutes without sound.
 
-```powershell
+```sh
 recslot run --now --duration 30m --display 2 --no-sound
 ```
 
-To use ffmpeg every time, set it in the [configuration file](/recslot/settings/config-file/#recorder).
+To record the whole main display from 21:00 to 22:30:
+
+- **On Windows**: add `--recorder ffmpeg`. Without it, NVIDIA App records.
+
+  ```powershell
+  recslot run --start 21:00 --end 22:30 --recorder ffmpeg
+  ```
+
+- **On macOS**: the whole main display is recorded unless you choose something else.
+
+  ```sh
+  recslot run --start 21:00 --end 22:30
+  ```
+
+To use the same choice every time, set it in the [configuration file](/recslot/settings/config-file/#recorder).
+
+## Silence the speakers while recording
+
+- **On Windows**: not available.
+- **On macOS**: tick **Mute the Mac while recording** in the GUI, or add `--mute`. The speakers are silent,
+  but the recording has the sound. It comes back when the recording ends, also if recslot is ended by force.
+
+  ```sh
+  recslot run --now --duration 30m --mute
+  ```
 
 ## When it cannot record
 
@@ -62,10 +92,13 @@ About 10 seconds before the start (at once with **Now**), recslot looks at the p
 it does not record and leaves no file. The GUI and the log show why, and so does Discord if it is
 set up.
 
-- The chosen window is closed or minimized
-- The picture is all black for 3 seconds
+| | On Windows | On macOS |
+| --- | --- | --- |
+| Window | It is closed or minimized | It is closed, or gives no picture because it is not on the screen |
+| Picture | All black for 3 seconds | All black for 3 seconds |
+| Permission | Not needed | Recording the screen is not allowed |
 
-Videos and programs that forbid recording show up as black.
+Videos and programs that forbid recording can show up as black.
 
 :::caution[A recording starts when only the video inside a browser is black]
 The buttons and text around it are visible, so the picture is not all black. With a crop preset chosen
@@ -78,9 +111,11 @@ does not end the recording either.
 | The window is | The recording |
 | --- | --- |
 | Covered by another window | Goes on |
-| Resized | The video keeps its size, and the window is scaled to fit |
-| Minimized | The picture stands still until the window is restored, and the sound goes on. A warning is shown |
+| Resized | The video keeps the size it had at the start |
+| Minimized | Goes on, but the picture may stand still until the window is restored. A warning is shown |
 | Closed | Ends, and what was recorded is saved |
+
+On macOS, moving the window to another desktop shows the same warning as minimizing it.
 
 ## Limitations
 
@@ -88,9 +123,12 @@ does not end the recording either.
   alone cannot be recorded. The picture is of the chosen window only, but the sound is that of the whole
   program. With a browser, for example, the other windows and tabs of that browser are heard too. Mute the
   other one, or open it in a different browser.
+- **Locked screen (macOS)**: a locked Mac may not be recorded. Do not lock it until the recording has ended.
 
 ## Files during a recording
 
-While recording, the folder holds a `.recslot-video` file (the picture) and a `.recslot-sound` file (the
-sound). When the recording stops, recslot joins them into one MP4 and deletes them. If recslot is ended
-by force during a recording, both stay in the folder.
+- **ffmpeg on Windows**: while recording, the folder holds a `.recslot-video` file (the picture) and a
+  `.recslot-sound` file (the sound). When the recording stops, recslot joins them into one MP4 and deletes
+  them. If recslot is ended by force during a recording, both stay in the folder.
+- **macOS**: the recording is written straight into one MP4. If recslot is ended by force during a
+  recording, that MP4 may not play.

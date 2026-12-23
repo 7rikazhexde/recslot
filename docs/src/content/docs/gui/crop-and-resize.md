@@ -51,8 +51,8 @@ five minutes, so that the progress can be seen.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-en.jpg" width="984" height="922" src="/recslot/videos/process-videos-en.mp4"></video>
 
-On the GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
-corner to an even position (see [Crop and resize videos](/recslot/cli/crop-and-resize/)), so the
+This example is from Windows. On its GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
+corner to an even position (see [Processing methods](/recslot/cli/crop-and-resize/#processing-methods)), so the
 output here is 640×358 rather than 640×360. The same frame before and after:
 
 **Before** (1280×794):

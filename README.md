@@ -25,27 +25,27 @@
 
 [日本語版 README](https://github.com/7rikazhexde/recslot/blob/main/README.ja.md)
 
-A Python tool for Windows that schedules recordings with NVIDIA App or ffmpeg, then crops and resizes them with ffmpeg.
+A Python tool for Windows and macOS that schedules screen recordings, then crops and resizes them with ffmpeg.
 
 <a href="https://7rikazhexde.github.io/recslot/gui/overview/">
 <img alt="recslot counts down to a reserved recording, records, then crops and resizes the video" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-en.webp" width="960">
 </a>
 
 - **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI), `/status` on Discord (GUI)
-- **Workflow**: record with NVIDIA App or ffmpeg → crop and resize with ffmpeg (GPU)
-- **Requirements**: Windows 10 / 11, an NVIDIA GPU, ffmpeg, NVIDIA App (not needed to record with ffmpeg 8.1 or later; see [Choose the recorder](https://7rikazhexde.github.io/recslot/getting-started/recorders/))
-- **Mac**: Apple silicon and macOS 15 or later, from the version after 0.8.0; see [Using a Mac](https://7rikazhexde.github.io/recslot/getting-started/macos/)
+- **Workflow**: record with NVIDIA App or ffmpeg (Windows), or ScreenCaptureKit (macOS) → crop and resize with ffmpeg
+- **Requirements (Windows)**: Windows 10 / 11, an NVIDIA GPU, ffmpeg, NVIDIA App (not needed to record with ffmpeg 8.1 or later; see [Choose the recorder](https://7rikazhexde.github.io/recslot/getting-started/recorders/))
+- **Requirements (macOS)**: Apple silicon, macOS 15 or later, ffmpeg to crop and resize; from the version after 0.8.0 (see [Overview](https://7rikazhexde.github.io/recslot/getting-started/overview/#on-macos))
 
 ## 📦 Installation
 
 ### GUI
 
-Run `recslot-Setup-X.Y.Z.exe` from the
+On Windows, run `recslot-Setup-X.Y.Z.exe` from the
 [latest release](https://github.com/7rikazhexde/recslot/releases/latest) (recommended).
 
-Or use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
+On macOS, or instead of the installer, use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
 
-```powershell
+```sh
 uv tool install "recslot[gui]"
 ```
 
@@ -53,13 +53,13 @@ uv tool install "recslot[gui]"
 
 This installs the CLI from its [PyPI package](https://pypi.org/project/recslot/) with uv (recommended).
 
-```powershell
+```sh
 uv tool install recslot
 ```
 
 This installs the same package with pip instead.
 
-```powershell
+```sh
 pip install recslot
 ```
 
@@ -73,49 +73,52 @@ See [Installation](https://7rikazhexde.github.io/recslot/getting-started/install
 ## 🚀 Quick start
 
 > [!CAUTION]
-> NVIDIA App uses the same hotkey to start and stop. If it is already recording, the start hotkey
+> NVIDIA App on Windows uses the same hotkey to start and stop. If it is already recording, the start hotkey
 > stops that recording. Check that nothing is being recorded first.
 
 ### With the GUI
 
-1. Open recslot from the Start menu (`recslot-gui` if you installed it with uv).
+1. Open recslot.
+   - **On Windows**: from the Start menu (`recslot-gui` if you installed it with uv).
+   - **On macOS**: run `recslot-gui` in Terminal. The first time,
+     [allow the recording](https://7rikazhexde.github.io/recslot/getting-started/installation/#permission-to-record-the-screen).
 2. Set the start, and the end time or the duration.
 3. Press **Start reservation**. The recording starts and stops at the times you set.
 
-To try it without recording, check **Try without sending keys** before step 3.
+To try it without recording, tick the box that says `--dry-run` before step 3.
 See [Using the GUI](https://7rikazhexde.github.io/recslot/gui/overview/) for details.
 
 ### With the CLI
 
-Try it first. This starts a 10-second reservation now, but only logs when the keys would be sent and records
-nothing.
+Try it first. This starts a 10-second reservation now, but only logs when the recording would start and
+stop, and records nothing.
 
-```powershell
+```sh
 recslot run --now --duration 10s --dry-run
 ```
 
 This records from 21:00 to 22:30. Keep the terminal open until the recording ends.
 
-```powershell
+```sh
 recslot run --start 21:00 --end 22:30
 ```
 
 This stops a reservation or a recording early. Run it in another terminal.
 
-```powershell
+```sh
 recslot stop
 ```
 
-This records a window with "VLC" in its title for 30 minutes with ffmpeg. If several windows have
-it, or with `--window` alone, choose the window from a list.
+This records a window with "VLC" in its title for 30 minutes (on Windows with ffmpeg). If several
+windows have it, or with `--window` alone, choose the window from a list.
 
-```powershell
+```sh
 recslot run --now --duration 30m --window "VLC"
 ```
 
-This makes a copy of `video.mp4` with a width of 640 pixels, `resized\video_resize.mp4`.
+This makes a copy of `video.mp4` with a width of 640 pixels, `resized/video_resize.mp4`.
 
-```powershell
+```sh
 recslot resize video.mp4 -w 640
 ```
 

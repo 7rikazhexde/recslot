@@ -2,26 +2,58 @@
 title: Overview
 ---
 
-recslot is a Python tool for Windows that schedules recordings with NVIDIA App or ffmpeg, then crops and
-resizes them with ffmpeg.
+recslot is a Python tool that schedules screen recordings, then crops and resizes them with ffmpeg.
+It runs on Windows and macOS (macOS from the version after 0.8.0).
 
 ## Features
 
-- **Scheduled recording**: records the screen with NVIDIA App or ffmpeg at the times you set ([Choose the recorder](/recslot/getting-started/recorders/))
+- **Scheduled recording**: records the screen at the times you set
 - **Crop and resize**: cuts the part you need out of a video and makes it smaller
 - **Discord notifications**: tells you when a recording starts and ends (optional)
 - **`/status` on Discord**: shows the state of a recording while you are away (optional, GUI only)
 
+These are the main differences between the systems.
+
+| | On Windows | On macOS |
+| --- | --- | --- |
+| Recorder ([how to choose](/recslot/getting-started/recorders/)) | NVIDIA App or ffmpeg | ScreenCaptureKit, a part of macOS |
+| [Silent speakers while recording](/recslot/getting-started/recorders/#silence-the-speakers-while-recording) | No | Yes |
+| Crop and resize use | An NVIDIA GPU | The media engine of the Mac (VideoToolbox) |
+
+## Requirements
+
+### On Windows
+
+| What you need | What for |
+| --- | --- |
+| Windows 10 or 11 | Running recslot |
+| An NVIDIA GPU | Recording, crop and resize |
+| [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) | Recording with NVIDIA App |
+| `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Crop and resize (5.1 or later), recording with ffmpeg (8.1 or later with `gfxcapture`) |
+| Python 3.12 or later | Installing with uv or pip (the installer includes it) |
+
+### On macOS
+
+| What you need | What for |
+| --- | --- |
+| A Mac with Apple silicon and macOS 15 or later | Running recslot, recording |
+| `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Crop and resize |
+| Python 3.12 or later | Running recslot |
+
 ## Distribution
 
-| | GUI | CLI |
+| | On Windows | On macOS |
 | --- | --- | --- |
-| Package | [Windows installer](https://github.com/7rikazhexde/recslot/releases/latest) (exe) | [PyPI](https://pypi.org/project/recslot/) package |
-| Launch | Start menu | `recslot` command |
+| GUI package | [Installer](https://github.com/7rikazhexde/recslot/releases/latest) (exe), or [PyPI](https://pypi.org/project/recslot/) package | [PyPI](https://pypi.org/project/recslot/) package |
+| Open the GUI | Start menu, or the `recslot-gui` command | `recslot-gui` command |
+| CLI package | [PyPI](https://pypi.org/project/recslot/) package | [PyPI](https://pypi.org/project/recslot/) package |
+| Run the CLI | `recslot` command | `recslot` command |
 
-Both have the same features and share their settings.
+The GUI and the CLI share their settings.
 
 ## Examples
+
+The pictures are from Windows.
 
 ### GUI
 
@@ -32,32 +64,19 @@ See [Using the GUI](/recslot/gui/overview/) for details.
 
 ### CLI
 
-`recslot run` schedules a recording. This example uses `--dry-run` to go through it without sending keys.
+`recslot run` schedules a recording. This example uses `--dry-run` to go through it without recording.
 See [Schedule a recording](/recslot/cli/run/) for details.
 
 ![A terminal running recslot run, with the log of the start and the stop.](../../../assets/screenshots/cli-run.png)
 
 ## Workflow
 
-This is how a recording with NVIDIA App goes. With ffmpeg there is no hotkey: recslot runs ffmpeg itself.
-
-| | What recslot does | Details |
+| | NVIDIA App on Windows | ffmpeg on Windows, and macOS |
 | --- | --- | --- |
-| 1. Check | Checks whether a recording is already running | [Important notes](/recslot/reference/notes/) |
-| 2. Start | Sends NVIDIA App's recording hotkey at the start time | [Schedule a recording](/recslot/cli/run/) |
-| 3. Stop | Sends the hotkey again at the stop time | [Schedule a recording](/recslot/cli/run/) |
-| 4. Find the video | Finds the new file in NVIDIA App's gallery folder | [Recording folder](/recslot/settings/recording-folder/) |
-| 5. Crop and resize | Runs ffmpeg on the GPU and saves a new file. The recording is kept | [GUI](/recslot/gui/crop-and-resize/), [CLI](/recslot/cli/crop-and-resize/) |
+| 1. Check | Checks whether [a recording is already running](/recslot/reference/notes/#estimating-whether-a-recording-is-in-progress) | Checks whether [the screen can be recorded](/recslot/getting-started/recorders/#when-it-cannot-record) |
+| 2. Start | Sends the recording hotkey at the start time | recslot starts recording at the start time |
+| 3. Stop | Sends the hotkey again at the stop time | recslot stops recording at the stop time |
+| 4. Find the video | Finds the new file in NVIDIA App's gallery folder | Uses the file it saved |
+| 5. Crop and resize | Runs ffmpeg and saves a new file. The recording is kept | The same |
 
-The hotkey is a toggle: the same key starts and stops a recording. That is why step 1 comes first.
-
-## Requirements
-
-This is for Windows. For a Mac, see [Using a Mac](/recslot/getting-started/macos/).
-
-| | What for |
-| --- | --- |
-| Windows 10 or 11 | Running recslot |
-| [NVIDIA App](https://www.nvidia.com/en-us/software/nvidia-app/) and an NVIDIA GPU | Recording with NVIDIA App |
-| `ffmpeg` and `ffprobe` on `PATH` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) and an NVIDIA GPU | Crop and resize (ffmpeg 5.1 or later), recording with ffmpeg (8.1 or later with `gfxcapture`) |
-| Python 3.12 or later | CLI only (the exe includes it) |
+NVIDIA App's hotkey is a toggle: the same key starts and stops a recording. That is why step 1 comes first.
