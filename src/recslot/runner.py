@@ -73,6 +73,8 @@ class DirectRecorder(Protocol):
     @property
     def name(self) -> str: ...  # for the log
     @property
+    def chosen(self) -> str: ...  # the program and size it found, for the log; may be empty
+    @property
     def source(self) -> str: ...  # "window" or "display"
     @property
     def sound(self) -> bool: ...
@@ -85,6 +87,10 @@ class DirectRecorder(Protocol):
     def ended(self) -> bool: ...
     def paused(self) -> bool: ...
     def stop(self) -> Path: ...
+
+
+def _found(recorder: DirectRecorder) -> str:
+    return f": {recorder.chosen}" if recorder.chosen else ""
 
 
 class Outcome(Enum):
@@ -394,7 +400,7 @@ class Runner:
                 return self._cancel_waiting()
             if not opts.dry_run:
                 recorder.check()
-                self._log.event("CHECK", "the picture can be recorded")
+                self._log.event("CHECK", "the picture can be recorded" + _found(recorder))
         except CaptureError as exc:
             return self._not_recorded(exc)
         if opts.watch_dir is not None:
@@ -414,7 +420,7 @@ class Runner:
                 return self._not_recorded(exc)
             # The first picture is there only now: a duration counts from here.
             started_at = self._clock.now()
-            self._log.event("START", f"recording started ({recorder.name})")
+            self._log.event("START", f"recording started ({recorder.name})" + _found(recorder))
             if recorder.sound_problem:
                 self._warn(
                     f"recording without sound: {recorder.sound_problem}",
