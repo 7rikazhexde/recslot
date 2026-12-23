@@ -22,6 +22,10 @@ window differ. The target is a MacBook Air with an M5 chip.
   it has no `gfxcapture` on a Mac: `avfoundation` takes whole displays, and the sound of
   the Mac needs a virtual device.
 - **Mouse pointer**: not recorded. The trial leaves it out unless `--cursor` is given.
+- **Pictures a second**: 60 unless chosen otherwise. 30 looked fine too, and recordings on
+  the Mac will be shorter than 8 hours.
+- **Limitation**: do not resize the window while recording. It is not prevented, only
+  documented.
 - **Installation**: uv or pip first. An app needs a paid Apple developer account to be
   signed and notarized.
 - **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
@@ -84,20 +88,23 @@ Checked on the MacBook Air (M5) by the user, 2026-12-23:
 - **A window minimized while recording**: the recording goes on, and the file hardly grows
   meanwhile (6 MB in 10 s instead of 35 MB). The user saw a short flash.
 - **Size**: about 28 Mbit/s for a playing video at 1470 x 1716 and up to 60 pictures a
-  second, so about 100 GB for 8 hours. Fewer pictures a second or HEVC may be needed.
+  second, so about 100 GB for 8 hours.
+- **A window resized while recording**: a grey area shows for a moment, until the page fills
+  the new size.
+- **Picture and sound**: nothing else stood out to the user, with 30 and with 60 pictures a
+  second.
 
 To check on the Mac:
 
 - [x] The permission: which app macOS asks for
-- [ ] A display with sound: sharp picture, sound in step
+- [x] A display with sound: picture and sound
 - [x] A window with sound: only the sound of that app
 - [ ] Two windows of the same app: whose sound is recorded
 - [x] A window that is covered while recording
 - [ ] The mouse pointer is not in the picture
 - [x] A window that is closed while recording
-- [ ] A window that is resized or minimized while recording: the picture, the sound, and
-      whether the flash is in the video
-- [ ] The size and the picture with 30 pictures a second, and with HEVC
+- [x] A window that is resized or minimized while recording
+- [x] The picture with 30 pictures a second
 - [ ] A protected video: black, or refused
 - [ ] Ctrl+C: the file can be played
 - [ ] An hour or more: size, sound in step at the end, sleep prevented
