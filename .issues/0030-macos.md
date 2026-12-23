@@ -133,7 +133,7 @@ Each step is checked on the Mac before the next one starts.
       chosen there; nothing about NVIDIA App or hotkeys is shown on a Mac.
       The user went on to step 5 on 2026-12-23; what was not tried is listed in
       [Check in the GUI](#check-in-the-gui)
-- [ ] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
+- [x] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
 - [x] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
       after an error); see [Step 6](#step-6)
 - [ ] 7. CI on a macOS runner, and documentation (en/ja)
@@ -365,7 +365,14 @@ progress and cancelling. Then in the GUI, started by a script instead of the mou
 a video, and a reservation of 12 s with a crop preset and a width, processed after the
 recording. Two real recordings kept the time of every frame, after `-enc_time_base demux` was
 added: without it ffmpeg moved the frames by up to 9 ms. The commands on Windows do not have
-it. Not checked: how the results look, and choosing an area on the picture.
+it.
+
+Checked in the GUI on 2026-12-23, as the user asked, with a copy of a real recording of a browser
+window (10 s, 1148×1716): "Auto detect" found the video exactly, the area was saved as a preset and
+the recording was cropped to 1148×646. Nothing else is in the picture and no corner is black. All
+348 frames have the same times as before, the sound is copied bit for bit and starts at the same
+time, and the picture is hardly different from the original side by side (SSIM 0.971, VMAF 87 at
+the default quality). Not done: listening to it, and resizing this recording.
 
 `/status` on Discord, reported by the user on 2026-12-23: with recslot open on a Mac and on
 Windows, only Windows answers. Discord lets one bot connect twice. With made-up ids the Mac
