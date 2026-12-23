@@ -49,7 +49,7 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [27](0027-retry-failed-notifications.md) | Send a Discord notification again after a network failure | done |
 | [28](0028-output-folder-is-recording-folder.md) | Warn when the output folder is where the recorder saves | done |
 | [29](0029-choose-the-recorder.md) | Choose the recorder (NVIDIA App, ffmpeg, ...) on Windows | open |
-| [30](0030-macos.md) | Support macOS (QuickTime) | open |
+| [30](0030-macos.md) | Support macOS | open |
 | [31](0031-state-file-busy.md) | A run can fail while the state file is being read | done |
 | [32](0032-test-docstrings.md) | Describe every test file and test | done |
 | [33](0033-video-black-in-a-window.md) | Notice a protected video that is black in only a part of the picture | open |
