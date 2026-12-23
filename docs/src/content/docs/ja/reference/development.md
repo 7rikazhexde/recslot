@@ -100,7 +100,7 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    gh workflow run semantic-release.yml -f dry_run=true
    ```
 
-2. リリースします。版はコミットの gitmoji で決まり、インストーラーも添付されます。
+2. リリースします。版はコミットの gitmoji で決まり、インストーラーと Python のパッケージを添付してから公開されます。
 
    ```powershell
    gh workflow run semantic-release.yml
@@ -112,20 +112,30 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    git pull --ff-only
    ```
 
-4. PyPI に公開します。
+4. 前の版のパッケージが残っている `dist` を消します。
 
    ```powershell
-   uv run python scripts/publish_to_pypi.py
+   Remove-Item dist -Recurse
    ```
 
-5. 公開したファイルをリリースに添付します。
+5. リリースのパッケージを `dist` にダウンロードします。
 
    ```powershell
-   gh release upload vX.Y.Z dist/recslot-X.Y.Z-py3-none-any.whl dist/recslot-X.Y.Z.tar.gz
+   gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
    ```
 
-インストーラーだけが失敗した場合は、作り直して添付します。
+6. ダウンロードしたファイルを、作り直さずにそのまま PyPI に公開します。
+
+   ```powershell
+   uv run python scripts/publish_to_pypi.py --skip-build
+   ```
+
+ファイルの作成に失敗した場合、リリースは下書きのままです。
+次のコマンドで、作り直して添付し、リリースを公開します。
 
 ```powershell
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
+
+公開したリリースのファイルは差し替えられません。
+問題があれば、新しい版を出します。

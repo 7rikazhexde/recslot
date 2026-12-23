@@ -8,11 +8,12 @@ name: semantic-release
 #   - sets the version in pyproject.toml and src/recslot/__init__.py, and re-locks uv.lock,
 #   - adds the release notes to CHANGELOG.md,
 #   - commits those to main, and
-#   - creates the vX.Y.Z tag and the GitHub release.
-# After a release, installer.yml builds the Windows installer and attaches it.
+#   - creates the vX.Y.Z tag and the GitHub release as a draft.
+# installer.yml then builds the Windows installer and the Python packages, attests
+# and attaches them, and publishes the release.
 #
 # Publishing to PyPI stays a local step (scripts/publish_to_pypi.py), run after
-# this workflow on the tagged commit.
+# this workflow with the packages of the release.
 #
 # Run it by hand (Actions > semantic-release > Run workflow, or
 # `gh workflow run semantic-release.yml`).
@@ -113,6 +114,9 @@ jobs:
     if: needs.release.outputs.tag
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     uses: ./.github/workflows/installer.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

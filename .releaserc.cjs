@@ -93,6 +93,13 @@ module.exports = {
           ":bookmark: chore(release): v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}",
       },
     ],
-    "@semantic-release/github",
+    [
+      "@semantic-release/github",
+      {
+        // installer.yml attaches the files and then publishes it: a published release
+        // is immutable, so nothing can be added later.
+        draftRelease: true,
+      },
+    ],
   ],
 };

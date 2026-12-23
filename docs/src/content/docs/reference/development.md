@@ -100,7 +100,8 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    gh workflow run semantic-release.yml -f dry_run=true
    ```
 
-2. Release. The version comes from the gitmoji of the commits, and the installer is attached.
+2. Release. The version comes from the gitmoji of the commits, and the installer and the Python
+   packages are attached before the release is published.
 
    ```powershell
    gh workflow run semantic-release.yml
@@ -112,20 +113,28 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    git pull --ff-only
    ```
 
-4. Publish to PyPI.
+4. Remove the packages of the last release from `dist`.
 
    ```powershell
-   uv run python scripts/publish_to_pypi.py
+   Remove-Item dist -Recurse
    ```
 
-5. Attach the published files to the release.
+5. Download the packages of the release to `dist`.
 
    ```powershell
-   gh release upload vX.Y.Z dist/recslot-X.Y.Z-py3-none-any.whl dist/recslot-X.Y.Z.tar.gz
+   gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
    ```
 
-If only the installer failed, build and attach it again.
+6. Publish those files to PyPI, without building them again.
+
+   ```powershell
+   uv run python scripts/publish_to_pypi.py --skip-build
+   ```
+
+If a build failed, the release is still a draft. Build and attach the files again, and publish the release.
 
 ```powershell
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
+
+The files of a published release cannot be replaced. Release a new version instead.

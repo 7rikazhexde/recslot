@@ -12,6 +12,13 @@ title: インストール
 Windows の警告が出たら、ファイルの SHA-256 をリリースの `.sha256` ファイルと比べてから、「詳細情報」>「実行」を選んでください。
 :::
 
+0.8.0 より後の版では、[GitHub CLI](https://cli.github.com/) でも確かめられます。
+次のコマンドは、インストーラーが GitHub 上の recslot のワークフローで作られたことを確かめます。
+
+```powershell
+gh attestation verify recslot-Setup-X.Y.Z.exe --repo 7rikazhexde/recslot
+```
+
 [uv](https://docs.astral.sh/uv/) でもインストールできます。
 次のコマンドは、GUI と CLI の両方をインストールします。
 GUI は `recslot-gui` で開きます。
