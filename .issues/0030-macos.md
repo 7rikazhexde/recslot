@@ -194,7 +194,7 @@ To check by recording in Terminal:
       whether another window was laid over it, or whether the pointer is missing
 - [x] `recslot stop`: a recording planned for 5 minutes was stopped after 12 s and saved; the
       user takes it as a success, 2026-12-23
-- [ ] `Ctrl+C`: the file can be played
+- [x] `Ctrl+C`: stopped after 11 s and saved; ffmpeg reads the file to its end, 2026-12-23
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?
 - [ ] A protected video: the check before the start refuses a black picture
