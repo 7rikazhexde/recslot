@@ -784,10 +784,10 @@ class RecslotApp:
 
     def _refresh_recorder(self) -> None:
         """Show what the chosen recorder needs: ffmpeg has no hotkey and nothing to confirm."""
-        with_ffmpeg = self.recorder_panel.with_ffmpeg
-        self.hotkey.visible = self.stop_hotkey.visible = not with_ffmpeg
-        self.nvidia_folder.visible = self.assume_yes.visible = not with_ffmpeg
-        self.dry_run.label = t("gui.form.dry_run_ffmpeg" if with_ffmpeg else "gui.form.dry_run")
+        records_itself = self.recorder_panel.records_itself
+        self.hotkey.visible = self.stop_hotkey.visible = not records_itself
+        self.nvidia_folder.visible = self.assume_yes.visible = not records_itself
+        self.dry_run.label = t("gui.form.dry_run_ffmpeg" if records_itself else "gui.form.dry_run")
         self.page.update()
 
     def _refresh_crop(self) -> None:

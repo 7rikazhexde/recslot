@@ -2,6 +2,7 @@
 
 import os
 import re
+import sys
 import tomllib
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -10,6 +11,7 @@ from pathlib import Path
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
 from recslot.detect import NVIDIA_NAME_PATTERN, NVIDIA_PROCESSES, Recorder
 from recslot.discord_bot import BotConfig, check_bot_token, check_user_id
+from recslot.home import expand
 from recslot.i18n import LanguageError, check_language, t
 from recslot.notify import DEFAULT_USERNAME, EVENT_KINDS, DiscordConfig, validate_webhook_url
 from recslot.schedule import ScheduleError, parse_margin
@@ -18,7 +20,20 @@ DEFAULT_HOTKEY = "alt+f9"
 DEFAULT_LEAD = 10
 NVIDIA = "nvidia"
 FFMPEG = "ffmpeg"
-RECORDERS = (NVIDIA, FFMPEG)
+SCREENCAPTUREKIT = "screencapturekit"
+
+
+def on_mac() -> bool:
+    return sys.platform == "darwin"
+
+
+def recorders() -> tuple[str, ...]:
+    """The recorders that work on this system; the first one is the default."""
+    return (SCREENCAPTUREKIT,) if on_mac() else (NVIDIA, FFMPEG)
+
+
+def default_recorder() -> str:
+    return recorders()[0]
 
 
 class ConfigError(ValueError):
@@ -41,15 +56,15 @@ class ResizeConfig:
 
 @dataclass(frozen=True)
 class RecorderConfig:
-    """The ``[recorder]`` table: which recorder to use, and what recording with ffmpeg does."""
+    """The ``[recorder]`` table: which recorder, and what recording without NVIDIA App does."""
 
-    name: str = NVIDIA
-    folder: Path | None = None  # where ffmpeg saves
+    name: str = field(default_factory=default_recorder)
+    folder: Path | None = None  # where recslot saves what it records itself
     sound: bool = True
 
     @property
     def save_folder(self) -> Path:
-        return self.folder or Path.home() / "Videos" / "recslot"
+        return self.folder or Path.home() / ("Movies" if on_mac() else "Videos") / "recslot"
 
 
 @dataclass(frozen=True)
@@ -152,7 +167,7 @@ def parse_config(data: dict[str, object], source: str = "config") -> Config:
         hotkey=string_value("hotkey"),
         stop_hotkey=string_value("stop_hotkey"),
         # %USERPROFILE%\Videos keeps the user name out of a shared config file.
-        watch_dir=Path(os.path.expandvars(watch_dir)) if watch_dir else None,
+        watch_dir=Path(expand(watch_dir)) if watch_dir else None,
         lead=lead,
         margin=_parse_margin(data.get("margin"), source),
         discord=_parse_notify(data.get("notify"), source),
@@ -247,9 +262,9 @@ def _parse_recorder(value: object, source: str) -> RecorderConfig:
         raise ConfigError(
             t("error.config.unknown_keys_in", source=source, table=table, keys=", ".join(unknown))
         )
-    name = value.get("name", NVIDIA)
-    if name not in RECORDERS:
-        choices = ", ".join(RECORDERS)
+    name = value.get("name", default_recorder())
+    if name not in recorders():
+        choices = ", ".join(recorders())
         raise ConfigError(t("error.config.recorder_name", source=source, choices=choices))
     folder = value.get("folder")
     if folder is not None and not isinstance(folder, str):
@@ -257,7 +272,7 @@ def _parse_recorder(value: object, source: str) -> RecorderConfig:
     sound = value.get("sound", True)
     if not isinstance(sound, bool):
         raise ConfigError(t("error.config.recorder_sound", source=source))
-    return RecorderConfig(name, Path(os.path.expandvars(folder)) if folder else None, sound)
+    return RecorderConfig(name, Path(expand(folder)) if folder else None, sound)
 
 
 def _parse_resize(value: object, crop: object, source: str) -> ResizeConfig:

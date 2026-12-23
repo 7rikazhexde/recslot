@@ -73,6 +73,7 @@ class TestStateFile:
             "updated_at": "2026-12-11T20:59:00+09:00",
             "source": "",
             "sound": True,
+            "recorder": "",
         }
 
     @pytest.mark.parametrize(("hotkey", "expected"), [("alt+f9", "NVIDIA App"), ("", "ffmpeg")])
@@ -86,6 +87,17 @@ class TestStateFile:
         store.state_path.write_text(json.dumps(data), encoding="utf-8")
         state = store.read()
         assert state is not None and state.describe_recorder() == expected
+
+    @pytest.mark.lang("en")
+    def test_a_recording_on_a_mac(self, store: StateStore) -> None:
+        """Checks: the state of a recording with ScreenCaptureKit, written and read back.
+        Expected: it is described with that name, not as ffmpeg.
+        """
+        changes = {"hotkey": "", "source": "window", "recorder": "screencapturekit"}
+        store.write(make_state().with_changes(**changes))
+        state = store.read()
+        assert state is not None
+        assert state.describe_recorder() == "ScreenCaptureKit (a window, sound of the program)"
 
     def test_write_leaves_no_temp_files(self, store: StateStore) -> None:
         """Checks: two writes in a row.

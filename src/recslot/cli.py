@@ -17,11 +17,12 @@ from recslot.config import (
     DEFAULT_LEAD,
     FFMPEG,
     NVIDIA,
-    RECORDERS,
+    SCREENCAPTUREKIT,
     Config,
     ConfigError,
     default_config_path,
     load_config,
+    recorders,
 )
 from recslot.crop import (
     AUTO_CROP,
@@ -72,7 +73,7 @@ from recslot.notify import (
 )
 from recslot.power import prevent_sleep
 from recslot.prompt import ConsolePrompter, Prompter
-from recslot.runner import Runner, RunOptions
+from recslot.runner import DirectRecorder, Runner, RunOptions
 from recslot.schedule import (
     ScheduleError,
     format_timedelta,
@@ -81,6 +82,7 @@ from recslot.schedule import (
     parse_time_of_day,
     resolve_schedule,
 )
+from recslot.sckrecord import ScreenCaptureKitRecorder
 from recslot.screens import WindowTarget, list_displays, list_windows
 from recslot.sender import (
     HotkeyBlockedError,
@@ -126,7 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
     stop.add_argument("--duration", metavar="DURATION", help=t("cli.help.duration"))
     run.add_argument("--hotkey", help=t("cli.help.hotkey", default=DEFAULT_HOTKEY))
     run.add_argument("--stop-hotkey", help=t("cli.help.stop_hotkey"))
-    run.add_argument("--recorder", choices=RECORDERS, help=t("cli.help.recorder"))
+    run.add_argument("--recorder", choices=recorders(), help=t("cli.help.recorder"))
     what = run.add_mutually_exclusive_group()
     what.add_argument("--window", metavar="TITLE", help=t("cli.help.window"))
     what.add_argument("--display", type=int, metavar="NUMBER", help=t("cli.help.display"))
@@ -263,17 +265,22 @@ def resolve_watch_dir(
 
 
 def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
-    """Pick the recorder: --recorder, what only ffmpeg can do, then config.toml."""
+    """Pick the recorder: --recorder, what only ffmpeg can do, then config.toml.
+
+    A Mac has one recorder, which can record windows and displays.
+    """
     only_ffmpeg = args.window or args.window_target or args.display is not None
     if only_ffmpeg and args.recorder == NVIDIA:
         raise UsageError(t("cli.error.needs_ffmpeg"))
     if args.display is not None and args.display < 1:
         raise UsageError(t("cli.error.display"))
+    if recorders() == (SCREENCAPTUREKIT,):
+        return SCREENCAPTUREKIT
     return args.recorder or (FFMPEG if only_ffmpeg else config.recorder.name)
 
 
 def resolve_save_folder(cli_watch_dir: Path | None, config: Config) -> tuple[Path, str]:
-    """Where ffmpeg saves: --watch-dir, then config.toml, then Videos\\recslot."""
+    """Where recslot saves what it records itself: --watch-dir, config.toml, then the default."""
     if cli_watch_dir is not None:
         return cli_watch_dir, "--watch-dir"
     return config.recorder.save_folder, "config.toml" if config.recorder.folder else "default"
@@ -349,8 +356,9 @@ def build_runner(
     if lead < 0:
         raise UsageError(t("cli.error.lead"))
     read_gallery = gallery_reader or capture.read_gallery_dir
-    with_ffmpeg = resolve_recorder(args, config) == FFMPEG
-    if with_ffmpeg:
+    recorder = resolve_recorder(args, config)
+    records_itself = recorder != NVIDIA
+    if records_itself:
         watch_dir, watch_dir_source = resolve_save_folder(args.watch_dir, config)
         read_gallery = _no_gallery
     else:
@@ -393,11 +401,11 @@ def build_runner(
             ),
         )
 
-    # recslot starts ffmpeg itself: no hotkey is ever sent then.
-    sender = create_sender(args.dry_run or with_ffmpeg)
-    direct = None
+    # Without NVIDIA App recslot starts the recording itself: no hotkey is ever sent then.
+    sender = create_sender(args.dry_run or records_itself)
+    direct: DirectRecorder | None = None
     capture_text = ""
-    if with_ffmpeg:
+    if records_itself:
         assert watch_dir is not None
         wanted = CaptureOptions(
             window=args.window_target or (WindowTarget(args.window) if args.window else None),
@@ -405,7 +413,10 @@ def build_runner(
             sound=config.recorder.sound if args.sound is None else args.sound,
             region=crop_plan.rect if crop_plan is not None else None,
         )
-        direct = FfmpegRecorder(wanted, watch_dir)
+        if recorder == SCREENCAPTUREKIT:
+            direct = ScreenCaptureKitRecorder(wanted, watch_dir)
+        else:
+            direct = FfmpegRecorder(wanted, watch_dir)
         capture_text = wanted.describe()
     options = RunOptions(
         schedule=schedule,
@@ -611,9 +622,9 @@ def cmd_status(
     watch_dir, source = resolve_watch_dir(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
-    # A run without a hotkey records with ffmpeg: the check looks for NVIDIA App.
-    with_ffmpeg = state is not None and state.with_ffmpeg
-    if watch_dir is not None and not with_ffmpeg:
+    # A run without a hotkey records by itself: the check looks for NVIDIA App.
+    records_itself = state is not None and state.records_itself
+    if watch_dir is not None and not records_itself:
         detection = detector(watch_dir)
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))
         recording = state is not None and state.status is Status.RECORDING

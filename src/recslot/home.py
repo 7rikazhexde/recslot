@@ -7,6 +7,7 @@ Linux, ``%USERPROFILE%`` keeps the path readable without the name.
 
 import os
 import re
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -43,6 +44,21 @@ def hide_home(text: str, home: str | None = None) -> str:
     variants = {forward.replace("/", "\\"), forward, forward.replace("/", "\\\\")}
     alternatives = "|".join(re.escape(v) for v in sorted(variants, key=len, reverse=True))
     return re.sub(f"(?:{alternatives})(?![^\\\\/\\s'\",;)\\]])", HOME_VARIABLE, text, flags=re.I)
+
+
+def expand(path: str) -> str:
+    """The real path for one that a person typed or that ``hide_home`` made.
+
+    Only Windows knows %USERPROFILE%. Elsewhere it would become a folder of that name, so it
+    is replaced here, and ``~`` is understood too.
+    """
+    path = os.path.expandvars(path)
+    if sys.platform == "win32":
+        return path
+    home = home_dir()
+    if home and path.startswith(HOME_VARIABLE):
+        return home + path[len(HOME_VARIABLE) :]
+    return os.path.expanduser(path)
 
 
 def show(text: str) -> None:

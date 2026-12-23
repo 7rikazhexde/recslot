@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from recslot.config import parse_config
-from recslot.home import HOME_VARIABLE, hide_home, home_dir
+from recslot.home import HOME_VARIABLE, expand, hide_home, home_dir
 from recslot.log import EventLogger
 from recslot.notify import DiscordSettings, Notification, build_payload
 from tests.conftest import TEST_HOME, FakeClock
@@ -98,3 +98,20 @@ def test_notification_hides_home() -> None:
     text = str(payload)
     assert TEST_HOME.split("\\")[-1] not in text
     assert "%USERPROFILE%" in text
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows expands %USERPROFILE% itself")
+@pytest.mark.parametrize("typed", ["%USERPROFILE%/Movies/recslot", "~/Movies/recslot"])
+def test_a_shown_folder_is_found_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, typed: str
+) -> None:
+    """Checks: a folder as the GUI shows it, and with ~, where %USERPROFILE% is no variable; and
+        the same folder in config.toml.
+    Expected: the folder in the home folder, not one that is called %USERPROFILE%.
+    Notes: skipped on Windows.
+    """
+    monkeypatch.delenv("USERPROFILE")
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+    folder = tmp_path / "me" / "Movies" / "recslot"
+    assert expand(typed) == str(folder)
+    assert parse_config({"recorder": {"folder": typed}}).recorder.save_folder == folder

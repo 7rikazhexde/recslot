@@ -10,7 +10,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -24,7 +24,7 @@ from recslot.cli import (
     resolve_watch_dir,
 )
 from recslot.clock import Clock, SystemClock
-from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, FFMPEG, NVIDIA, Config
+from recslot.config import DEFAULT_HOTKEY, DEFAULT_LEAD, NVIDIA, Config, default_recorder
 from recslot.crop import (
     BATCH_FOLDER,
     RESIZE_FOLDER,
@@ -36,7 +36,7 @@ from recslot.crop import (
     preset_label,
 )
 from recslot.detect import NVIDIA_RECORDER, VIDEO_EXTENSIONS, Recorder, is_recslot_output
-from recslot.home import hide_home
+from recslot.home import expand, hide_home
 from recslot.i18n import t
 from recslot.notify import Notification, Notifier
 from recslot.prompt import Answer
@@ -74,8 +74,8 @@ class FormValues:
     crop_preset: str = ""
     # Width to resize recordings to after recording; "" means do not resize.
     resize_width: str = ""
-    recorder: str = NVIDIA
-    # Only for ffmpeg: a window, or else a display (0 is the main one).
+    recorder: str = field(default_factory=default_recorder)
+    # Not for NVIDIA App: a window, or else a display (0 is the main one).
     window: WindowTarget | None = None
     display: int = 0
     sound: bool = True
@@ -92,21 +92,21 @@ class FormValues:
             argv += ["--duration", _required(self.duration, t("gui.form.duration"))]
         else:
             argv += ["--end", _required(self.end_time, t("gui.form.end_time"))]
-        with_ffmpeg = self.recorder == FFMPEG
+        records_itself = self.recorder != NVIDIA
         for flag, value in (
             ("--margin", self.margin),
-            ("--hotkey", "" if with_ffmpeg else self.hotkey),
-            ("--stop-hotkey", "" if with_ffmpeg else self.stop_hotkey),
-            ("--watch-dir", os.path.expandvars(self.save_dir) if with_ffmpeg else ""),
+            ("--hotkey", "" if records_itself else self.hotkey),
+            ("--stop-hotkey", "" if records_itself else self.stop_hotkey),
+            ("--watch-dir", expand(self.save_dir) if records_itself else ""),
             ("--output", self.output_dir),
         ):
             if value.strip():
                 argv += [flag, value.strip()]
-        if with_ffmpeg:
+        if records_itself:
             argv.append("--sound" if self.sound else "--no-sound")
             if self.window is None and self.display:
                 argv += ["--display", str(self.display)]
-        if self.assume_yes and not with_ffmpeg:
+        if self.assume_yes and not records_itself:
             argv.append("--yes")
         if self.dry_run:
             argv.append("--dry-run")
@@ -121,7 +121,7 @@ class FormValues:
     def to_args(self) -> argparse.Namespace:
         args = build_parser().parse_args(self.to_argv())
         args.recorder = self.recorder  # also over the one in config.toml
-        args.window_target = self.window if self.recorder == FFMPEG else None
+        args.window_target = self.window if self.recorder != NVIDIA else None
         return args
 
 
@@ -284,7 +284,7 @@ def reveal_command(shown_path: str) -> str | None:
     never opened or run; otherwise its folder is opened if that still exists.
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
-    path = Path(os.path.expandvars(shown_path))
+    path = Path(expand(shown_path))
     if path.is_file():
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer /select,"{path}"'
@@ -298,7 +298,7 @@ def open_folder_command(shown_path: str) -> str | None:
 
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
-    path = Path(os.path.expandvars(shown_path))
+    path = Path(expand(shown_path))
     if path.is_dir():
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer "{path}"'
@@ -332,7 +332,9 @@ def describe_config(config: Config, path: Path, notify: str) -> list[str]:
         f"stop hotkey {config.stop_hotkey or 'same as hotkey'}",
         f"margin {margin}, lead {lead}",
         f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}",
-        f"recorder {config.recorder.name}, ffmpeg saves to {config.recorder.save_folder}",
+        f"recorder {config.recorder.name}, "
+        f"{'ffmpeg' if config.recorder.name == NVIDIA else config.recorder.name} saves to "
+        f"{config.recorder.save_folder}",
         f"crop presets {presets or 'none'}",
         f"resize width {config.resize.width or 'not set'}",
         f"notify {notify}",
@@ -521,7 +523,7 @@ class RunSession:
         self.recording_file = None
         self._finder = None
         self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir
-        self._runner = runner if form.recorder == FFMPEG else None
+        self._runner = runner if form.recorder != NVIDIA else None
 
         def work() -> None:
             try:

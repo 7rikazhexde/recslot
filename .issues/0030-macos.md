@@ -26,6 +26,9 @@ window differ. The target is a MacBook Air with an M5 chip.
   the Mac will be shorter than 8 hours.
 - **Limitation**: do not resize the window while recording. It is not prevented, only
   documented.
+- **The only recorder on a Mac**: `screencapturekit`, shown as ScreenCaptureKit. NVIDIA App and
+  ffmpeg are not offered there, and naming one in `config.toml` or with `--recorder` is an
+  error. The default folder is `~/Movies/recslot`.
 - **Installation**: uv or pip first. An app needs a paid Apple developer account to be
   signed and notarized.
 - **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
@@ -116,11 +119,12 @@ Each step is checked on the Mac before the next one starts.
 
 - [x] Find out what can be automated, and with which permissions
 - [x] Write the trial, and check the basics with it on the Mac
-- [ ] 1. **recslot starts on a Mac**: `recslot --help`, `recslot status` and the tests that do
+- [x] 1. **recslot starts on a Mac**: `recslot --help`, `recslot status` and the tests that do
       not need Windows run. Tests that do are skipped there with a reason.
-      Done in the code on 2026-12-23, not yet confirmed by the user; see
-      [Results of step 1](#results-of-step-1).
-- [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial
+      Confirmed by the user on 2026-12-23; see [Results of step 1](#results-of-step-1).
+- [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial.
+      Written on 2026-12-23, but nothing was recorded with it yet; see
+      [Step 2](#step-2).
 - [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
       and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
 - [ ] 4. **GUI**: opens with `recslot-gui`; the recorder, display, window and sound are
@@ -152,9 +156,32 @@ Left for later steps:
       `recslot --lang ja gui`
 - [ ] Step 4: texts that name Windows: "Windows display language" and `%USERPROFILE%` in the
       settings
+- [ ] Step 4: paths are shown with `%USERPROFILE%` everywhere; `~` is usual on a Mac. Such a
+      path is understood since step 2, so the GUI does not make a folder of that name
 - [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the
       user). recslot only sets its own for the taskbar of Windows; how to do it on a Mac is
       not looked into yet
+
+### Step 2
+
+- `sck.py` holds the calls to macOS, `sckrecord.py` the decisions, which are tested on every
+  system with a fake screen.
+- The state file has a new field `recorder`, so that `recslot status` names the recorder.
+- macOS writes straight into the final MP4. If recslot is killed, the file is probably lost,
+  as its index is written last. ffmpeg on Windows does not have this problem.
+- macOS does not tell a minimized window from one on another desktop (Space). Such a window
+  is recorded if it gives a picture. The warning while recording says "minimized" for both.
+- The GUI offers only ScreenCaptureKit on a Mac and hides the fields for hotkeys. Its lists of
+  displays and windows are still empty, so it can only choose the main display.
+
+To check by recording in Terminal:
+
+- [ ] The main display, with sound
+- [ ] A window, by a part of its title
+- [ ] `recslot stop` and `Ctrl+C`: the file can be played
+- [ ] The window is closed: saved, and reported as an early end
+- [ ] A window on another desktop: is it recorded, and is the warning wrong there?
+- [ ] A protected video: the check before the start refuses a black picture
 
 ## Handover to a session on the Mac
 

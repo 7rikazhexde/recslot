@@ -468,6 +468,10 @@ def _wait_for_status(tmp_path: Path, status: str, timeout: float = 15) -> None:
     raise AssertionError(f"run did not reach status {status!r}")
 
 
+# The subprocesses use the default recorder of this system: only NVIDIA App has a hotkey.
+WITH_HOTKEY = sys.platform != "darwin"
+
+
 @pytest.mark.e2e
 class TestEndToEnd:
     def test_stop_while_waiting_cancels(self, tmp_path: Path) -> None:
@@ -493,7 +497,8 @@ class TestEndToEnd:
         assert stop.returncode == 0, stop.stdout + stop.stderr
         assert "no hotkey was sent" in stop.stdout
         assert process.returncode == 3
-        assert "CANCEL reservation cancelled; no hotkey sent" in output
+        nothing = "no hotkey sent" if WITH_HOTKEY else "nothing recorded"
+        assert f"CANCEL reservation cancelled; {nothing}" in output
         assert "START" not in output
         assert (
             "No recslot run is active."
@@ -502,9 +507,9 @@ class TestEndToEnd:
 
     def test_stop_while_recording_sends_stop(self, tmp_path: Path) -> None:
         """Checks: a dry run started now in a subprocess, then status and stop.
-        Expected: status shows recording; stop says the reservation has ended; the run ends with
-            exit code 0 and logs the start, the stop request and the stop.
-        Notes: e2e.
+        Expected: status shows recording; the run ends with exit code 0 and logs the start, the
+            stop request and the stop.
+        Notes: e2e. The words differ on a Mac, where no hotkey is involved.
         """
         env = _env(tmp_path)
         process = _start_run(env, "--now", "--duration", "1m")
@@ -517,11 +522,15 @@ class TestEndToEnd:
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
-        assert "the reservation has ended" in stop.stdout
         assert process.returncode == 0
-        assert "START hotkey not sent (dry-run: alt+f9)" in output
+        if WITH_HOTKEY:
+            assert "the reservation has ended" in stop.stdout
+            assert "START hotkey not sent (dry-run: alt+f9)" in output
+            assert "STOP hotkey not sent (dry-run: alt+f9)" in output
+        else:
+            assert "START recording not started (dry-run)" in output
+            assert "STOP recording not stopped (dry-run)" in output
         assert "STOP_REQUEST stop requested while recording" in output
-        assert "STOP hotkey not sent (dry-run: alt+f9)" in output
 
     def test_second_run_is_rejected(self, tmp_path: Path) -> None:
         """Checks: a second run started while the first is recording.
