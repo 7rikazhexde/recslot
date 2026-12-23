@@ -1723,9 +1723,9 @@ class RecslotApp:
             self.page.update()
             return
         try:
-            subprocess.Popen(command)  # a string: explorer parses /select, itself
+            subprocess.Popen(command)  # on Windows a string: explorer parses /select, itself
         except OSError as exc:
-            self._log(t("gui.log.explorer_failed", error=exc), "warn")
+            self._log(t(f"gui.log.{_file_manager()}_failed", error=exc), "warn")
             self.page.update()
 
     def _open_folder(self, shown_path: str) -> None:
@@ -1737,9 +1737,9 @@ class RecslotApp:
             self.page.update()
             return
         try:
-            subprocess.Popen(command)  # a string, quoted like the one of _reveal
+            subprocess.Popen(command)  # on Windows a string, quoted like the one of _reveal
         except OSError as exc:
-            self._log(t("gui.log.explorer_failed", error=exc), "warn")
+            self._log(t(f"gui.log.{_file_manager()}_failed", error=exc), "warn")
             self.page.update()
 
     def _show_log(self) -> None:
@@ -2101,6 +2101,10 @@ class RecslotApp:
                 ],
             )
         )
+
+
+def _file_manager() -> str:
+    return "finder" if config_module.on_mac() else "explorer"
 
 
 def main(config_path: Path | None = None, language: str | None = None) -> None:

@@ -120,6 +120,18 @@ class TestLogLinks:
         assert open_folder_command(shown) == f'explorer "{tmp_path / "Videos"}"'
         assert open_folder_command(str(tmp_path / "gone")) is None
 
+    def test_the_finder_on_a_mac(self, mac: None, tmp_path: Path) -> None:
+        """Checks: on a Mac, a file that exists, a missing one, and a folder.
+        Expected: the file is selected in the Finder; the folders are opened by the Finder, which
+            starts nothing. The parts are separate, so a quote in a name does no harm.
+        """
+        video = tmp_path / ("a b.mp4" if os.name == "nt" else 'a "b".mp4')
+        video.touch()
+        finder = ["/usr/bin/open", "-a", "Finder", str(tmp_path)]
+        assert reveal_command(str(video)) == ["/usr/bin/open", "-R", str(video)]
+        assert reveal_command(str(tmp_path / "gone.mp4")) == finder
+        assert open_folder_command(str(tmp_path)) == finder
+
     def test_reveal_expands_userprofile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

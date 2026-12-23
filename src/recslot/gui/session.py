@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from recslot import capture
+from recslot import config as config_module
 from recslot.cli import (
     USER_ERRORS,
     GalleryReader,
@@ -277,29 +278,41 @@ def split_link(line: str) -> tuple[str, str, str] | None:
     return None
 
 
-def reveal_command(shown_path: str) -> str | None:
-    """The Explorer command for a path from the log, or None if there is nothing to show.
+# macOS: Finder is named, so that a folder like "x.app" is shown and not started.
+_FINDER = ("/usr/bin/open", "-a", "Finder")
 
-    A file that exists is selected in its folder (``explorer /select,``), so it is
+
+def reveal_command(shown_path: str) -> str | list[str] | None:
+    """The command that shows a path from the log in Explorer, or in the Finder on a Mac.
+
+    None if there is nothing to show.
+
+    A file that exists is selected in its folder (``explorer /select,``, ``open -R``), so it is
     never opened or run; otherwise its folder is opened if that still exists.
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
     path = Path(expand(shown_path))
     if path.is_file():
+        if config_module.on_mac():
+            return ["/usr/bin/open", "-R", str(path)]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer /select,"{path}"'
     if path.parent.is_dir():
+        if config_module.on_mac():
+            return [*_FINDER, str(path.parent)]
         return f'explorer "{path.parent}"'
     return None
 
 
-def open_folder_command(shown_path: str) -> str | None:
-    """The Explorer command that opens a folder, or None if it does not exist.
+def open_folder_command(shown_path: str) -> str | list[str] | None:
+    """The command of Explorer or the Finder that opens a folder, or None if it does not exist.
 
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
     path = Path(expand(shown_path))
     if path.is_dir():
+        if config_module.on_mac():
+            return [*_FINDER, str(path)]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer "{path}"'
     return None

@@ -167,11 +167,12 @@ Left for later steps:
       back. Choosing a video is not yet tried
 - [x] Step 4: paths are shown with `$HOME` instead of `%USERPROFILE%` on a Mac, as the user
       wants. Both, and `~`, are understood when typed
-- [ ] Step 4: a click on a path in the GUI starts Explorer, which a Mac does not have; `open -R`
-      shows a file in the Finder
+- [x] Step 4: a click on a path in the GUI started Explorer, which a Mac does not have. It shows
+      the file in the Finder now (`open -R`). Done by Claude with the button of a recording and
+      the link in the log, 2026-12-23: the file was selected
 - [x] Step 3: the help named `%APPDATA%` for the settings file; see [Step 3](#step-3)
 - [x] Step 4: the window belonged to an app called Flet and showed the icon of Flet (seen by the
-      user). See [Step 4](#step-4); the new icon is to be confirmed by the user
+      user). See [Step 4](#step-4); the user went on after being asked to look at it, 2026-12-23
 
 ### Step 2
 
@@ -304,9 +305,9 @@ To check by the user in the GUI:
 - [x] A window in full screen: chosen with the note, then shown before the recording started.
       Done by Claude with TextEdit, 2026-12-23: 10 s, read to the end. The desktop was changed
       meanwhile and the recording went on, with a warning
-- [ ] Record a display from the GUI
+- [x] Record a display from the GUI. Done by Claude, 2 s, 2026-12-23
 
-Both files were silent, as nothing was playing, and nobody looked at the pictures.
+The first two files were silent, as nothing was playing, and nobody looked at the pictures.
 
 Found by this, and changed:
 
