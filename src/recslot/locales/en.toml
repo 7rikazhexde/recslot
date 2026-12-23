@@ -539,6 +539,7 @@ ffprobe_missing = "ffprobe not found; add it to PATH"
 video_unreadable = "cannot read {path}: {reason}"
 
 [error.config]
+env_windows_only = "saving {name} from here is only supported on Windows; set the environment variable yourself before starting recslot"
 recorder_name = "{source}: name in [recorder] must be one of {choices}"
 recorder_sound = "{source}: sound in [recorder] must be true or false"
 not_found = "config file not found: {path}"

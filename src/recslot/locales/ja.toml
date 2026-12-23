@@ -538,6 +538,7 @@ ffprobe_missing = "ffprobe が見つかりません。PATH に追加してくだ
 video_unreadable = "{path} を読めません: {reason}"
 
 [error.config]
+env_windows_only = "ここから {name} を保存できるのは Windows だけです。recslot を起動する前に、環境変数を自分で設定してください"
 recorder_name = "{source}: [recorder] の name は {choices} のどれかにしてください"
 recorder_sound = "{source}: [recorder] の sound は true か false にしてください"
 not_found = "設定ファイルが見つかりません: {path}"
