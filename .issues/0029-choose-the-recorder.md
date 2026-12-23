@@ -96,6 +96,8 @@ how it starts, stops and where it saves.
 | recslot is ended by force | ffmpeg ends too. The parts stay in the folder |
 
 - CLI: `--recorder`, `--window`, `--display`, `--sound` / `--no-sound` and `recslot windows`.
+- `--window` alone, or a title that several windows have, asks for a number from a list since
+  2026-12-23 (on the branch of issue 30, not released). Before, the window in front was taken.
 - `config.toml`: `[recorder]` with `name`, `folder` and `sound`.
 - The first version needs an NVIDIA GPU.
 
