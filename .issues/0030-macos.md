@@ -78,6 +78,13 @@ Checked on the MacBook Air (M5) by the user, 2026-12-23:
 - **A window with sound** (Safari with YouTube, 20 s, muted): only the picture and the sound
   of Safari. Music, playing at the same time, was not recorded, and neither was its window
   when it covered Safari. The mouse pointer was, over the covered window too.
+- **A window closed while recording**: macOS stops the stream with
+  `SCStreamErrorNoCaptureSource` (-3815) and the file is saved up to there (46.00 s).
+  recslot should report this as an early end, not as a failure.
+- **A window minimized while recording**: the recording goes on, and the file hardly grows
+  meanwhile (6 MB in 10 s instead of 35 MB). The user saw a short flash.
+- **Size**: about 28 Mbit/s for a playing video at 1470 x 1716 and up to 60 pictures a
+  second, so about 100 GB for 8 hours. Fewer pictures a second or HEVC may be needed.
 
 To check on the Mac:
 
@@ -87,7 +94,10 @@ To check on the Mac:
 - [ ] Two windows of the same app: whose sound is recorded
 - [x] A window that is covered while recording
 - [ ] The mouse pointer is not in the picture
-- [ ] A window that is resized, minimized or closed while recording
+- [x] A window that is closed while recording
+- [ ] A window that is resized or minimized while recording: the picture, the sound, and
+      whether the flash is in the video
+- [ ] The size and the picture with 30 pictures a second, and with HEVC
 - [ ] A protected video: black, or refused
 - [ ] Ctrl+C: the file can be played
 - [ ] An hour or more: size, sound in step at the end, sleep prevented
