@@ -21,6 +21,7 @@ window differ. The target is a MacBook Air with an M5 chip.
 - **ffmpeg**: only for crop and resize, with VideoToolbox instead of NVENC. For recording
   it has no `gfxcapture` on a Mac: `avfoundation` takes whole displays, and the sound of
   the Mac needs a virtual device.
+- **Mouse pointer**: not recorded. The trial leaves it out unless `--cursor` is given.
 - **Installation**: uv or pip first. An app needs a paid Apple developer account to be
   signed and notarized.
 - **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
@@ -76,8 +77,7 @@ Checked on the MacBook Air (M5) by the user, 2026-12-23:
   Python.
 - **A window with sound** (Safari with YouTube, 20 s, muted): only the picture and the sound
   of Safari. Music, playing at the same time, was not recorded, and neither was its window
-  when it covered Safari. The mouse pointer was, over the covered window too;
-  `--no-cursor` leaves it out (not tried yet).
+  when it covered Safari. The mouse pointer was, over the covered window too.
 
 To check on the Mac:
 
@@ -86,6 +86,7 @@ To check on the Mac:
 - [x] A window with sound: only the sound of that app
 - [ ] Two windows of the same app: whose sound is recorded
 - [x] A window that is covered while recording
+- [ ] The mouse pointer is not in the picture
 - [ ] A window that is resized, minimized or closed while recording
 - [ ] A protected video: black, or refused
 - [ ] Ctrl+C: the file can be played
@@ -100,7 +101,6 @@ To check on the Mac:
 - [ ] Let recslot start on a Mac: keep the parts that need Windows apart (key sending,
       window list, sound, sleep, files in use, taskbar, folders for settings and state)
 - [ ] CLI: record a display or a window
-- [ ] Choice: leave the mouse pointer out
 - [ ] Choice: mute the Mac while recording, and put the sound back afterwards (also after
       an error)
 - [ ] Crop and resize with VideoToolbox
