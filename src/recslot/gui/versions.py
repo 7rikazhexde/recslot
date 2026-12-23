@@ -3,6 +3,7 @@
 import platform
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from importlib import metadata
 
@@ -45,8 +46,19 @@ def tool_versions(ffmpeg: str | None) -> list[tuple[str, str | None]]:
         ("Python", platform.python_version()),
         ("Flet", metadata.version("flet")),
         ("ffmpeg", ffmpeg),
-        ("Windows", f"{platform.release()} ({platform.version()})"),
+        system_version(),
     ]
+
+
+def system_version() -> tuple[str, str]:
+    """The name and version of the system recslot runs on.
+
+    ``platform.release()`` is the version of Windows, but that of the kernel elsewhere: on a
+    Mac it is asked for the version of macOS, with the processor.
+    """
+    if sys.platform == "darwin":
+        return "macOS", f"{platform.mac_ver()[0]} ({platform.machine()})"
+    return platform.system(), f"{platform.release()} ({platform.version()})"
 
 
 def as_text(versions: list[tuple[str, str | None]], missing: str) -> str:
