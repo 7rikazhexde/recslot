@@ -1,4 +1,4 @@
-"""Where recslot can connect to: the promise of the Privacy page of the documentation."""
+"""Where recslot can connect to: the promise of the Privacy Policy of the documentation."""
 
 import ast
 import re
@@ -18,7 +18,7 @@ NETWORK = {
     "xmlrpc",
 }  # fmt: skip
 
-# The Privacy page (docs/src/content/docs/**/privacy.md) has a row for each of these.
+# The Privacy Policy (docs/src/content/docs/**/privacy.md) has a row for each of these.
 CONNECTING = {"discord_bot.py", "gui/update.py", "notify.py"}
 
 
@@ -42,7 +42,7 @@ def connects(modules: set[str]) -> bool:
 def test_only_known_files_connect() -> None:
     """Checks: the imports of every file of recslot.
     Expected: only the update check, the notifications and the bot can use the network.
-    Notes: a new connection must be added to the Privacy page first, then here.
+    Notes: a new connection must be added to the Privacy Policy first, then here.
     """
     files = {path.relative_to(SOURCE).as_posix(): path for path in SOURCE.rglob("*.py")}
     assert {name for name, path in files.items() if connects(imported(path))} == CONNECTING

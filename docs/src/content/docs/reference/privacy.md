@@ -1,6 +1,8 @@
 ---
-title: Privacy
+title: Privacy Policy
 ---
+
+Last updated: December 24, 2026
 
 ## The recslot application
 
@@ -46,3 +48,8 @@ This site counts which pages are read with Google Analytics 4, only if you press
 
 If you press **Reject**, nothing is sent to Google. To change your choice, use **Cookie settings** at the bottom
 of every page. Rejecting removes the cookies of Google Analytics.
+
+## Contact
+
+Ask questions about this policy in the [GitHub issues](https://github.com/7rikazhexde/recslot/issues).
+Issues are public, so do not write personal information, webhook URLs or bot tokens there.

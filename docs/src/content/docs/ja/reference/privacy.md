@@ -1,6 +1,8 @@
 ---
-title: プライバシー
+title: プライバシーポリシー
 ---
+
+最終更新日：2026 年 12 月 24 日
 
 ## recslot 本体
 
@@ -46,3 +48,8 @@ recslot は、録画した動画を PC の外に送りません。
 「拒否する」を押した場合は、Google に何も送りません。
 選択を変えるには、各ページの一番下の「Cookie の設定」を押します。
 拒否に変えると、Google アナリティクスの Cookie を削除します。
+
+## 問い合わせ先
+
+このポリシーについての質問は、[GitHub の Issues](https://github.com/7rikazhexde/recslot/issues) で受け付けています。
+Issues は誰でも読めるので、個人情報、Webhook URL、bot のトークンは書かないでください。
