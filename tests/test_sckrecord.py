@@ -15,7 +15,7 @@ from recslot.config import Config, ConfigError, parse_config
 from recslot.crop import CropRect
 from recslot.ffrecord import CaptureOptions
 from recslot.gui.session import FormValues
-from recslot.sckrecord import Picture, ScreenCaptureKitRecorder
+from recslot.sckrecord import ASK_AGAIN, Picture, ScreenCaptureKitRecorder, ask_again
 from recslot.screens import Display, Window, WindowTarget
 from recslot.state import StateStore
 from tests.conftest import T0, FakeClock
@@ -76,6 +76,7 @@ class FakeScreen:
         self.started_by: frozenset[int] = frozenset()
         self.opened: list[tuple[Window | Display, bool]] = []
         self.refuse: str | None = None
+        self.silent = False
         self.stream: FakeStream | None = None
 
     def version(self) -> int:
@@ -101,6 +102,8 @@ class FakeScreen:
 
     def picture(self, source: Window | Display) -> Picture:
         self.looked.append(source)
+        if self.silent:
+            raise CaptureError("no_answer")
         return self.pictures.pop(0) if len(self.pictures) > 1 else self.pictures[0]
 
     def open(self, source: Window | Display, path: Path, sound: bool) -> FakeStream:
@@ -204,6 +207,18 @@ class TestBefore:
             recorder.check()
         assert info.value.key == "black" and len(screen.looked) > 3
 
+    def test_macos_does_not_answer(self, tmp_path: Path) -> None:
+        """Checks: no picture because macOS stays silent, then one because it answers again.
+        Expected: no error, but the recorder tells that nobody looked; then it looked.
+        """
+        recorder, screen = make(tmp_path)
+        screen.silent = True
+        recorder.check()
+        assert recorder.unchecked
+        screen.silent = False
+        recorder.check()
+        assert recorder.unchecked is None
+
     def test_a_window_that_is_not_on_the_screen(self, tmp_path: Path) -> None:
         """Checks: a window that is minimized or on another desktop, with and without a picture.
         Expected: it is recorded if it has a picture; if not, the error says why.
@@ -214,6 +229,21 @@ class TestBefore:
         with pytest.raises(CaptureError) as info:
             recorder.check()
         assert info.value.key == "window_hidden"
+
+
+class TestAskAgain:
+    @pytest.mark.parametrize(
+        ("answers", "asked", "came"), [(1, 1, True), (3, 3, True), (99, 4, False)]
+    )
+    def test_lost_answers(self, answers: int, asked: int, came: bool) -> None:
+        """Checks: macOS answers the first question, only the third one, and none at all.
+        Expected: asked until it answers, and no longer than the time allows.
+        """
+        requests: list[int] = []
+        result = ask_again(
+            lambda: requests.append(1), lambda seconds: len(requests) >= answers, 4 * ASK_AGAIN
+        )
+        assert (len(requests), result) == (asked, came)
 
 
 class TestWhichWindow:
@@ -407,6 +437,21 @@ class TestFramework:
             SCK.SCRecordingOutput: ["initWithConfiguration:delegate:"],
         }.items():
             assert all(owner.instancesRespondToSelector_(name) for name in names)
+
+    def test_the_lists_do_not_need_the_framework(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: the displays and windows of this Mac while ScreenCaptureKit never answers.
+        Expected: both are listed at once, with one main display. The titles need a permission,
+            so there may be no window.
+        """
+        from recslot import sck
+
+        def lost() -> None:
+            raise AssertionError("ScreenCaptureKit was asked")
+
+        monkeypatch.setattr(sck, "_shareable", lost)
+        screen = sck.MacScreen()
+        assert [display.primary for display in screen.displays()].count(True) <= 1
+        assert all(window.title and window.pid for window in screen.windows())
 
     def test_a_closed_window_is_no_failure(self) -> None:
         """Checks: the watcher told that the window is gone, and that the disk is full.

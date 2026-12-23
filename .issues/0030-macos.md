@@ -182,7 +182,7 @@ Left for later steps:
 - macOS writes straight into the final MP4. If recslot is killed, the file is probably lost,
   as its index is written last. ffmpeg on Windows does not have this problem.
 - macOS does not tell a minimized window from one on another desktop (Space). Such a window
-  is recorded if it gives a picture. The warning while recording says "minimized" for both.
+  is recorded if it gives a picture. The warning while recording names both.
 - The GUI offers only ScreenCaptureKit on a Mac and hides the fields for hotkeys. Its lists of
   displays and windows came with [step 4](#step-4).
 
@@ -284,7 +284,7 @@ To check by recording in Terminal:
 ### Step 4
 
 - **What to record**: the form lists the displays and windows of the Mac, with the same calls
-  as `recslot windows` (about 0.03 s, once a second). recslot leaves out its own window.
+  as `recslot windows`, once a second. recslot leaves out its own window.
 - A window that is minimized or on another desktop can be chosen, unlike on Windows: a window
   in full screen has a desktop of its own, so it is never on the screen together with the form.
   A note asks to have it on the screen when the recording starts.
@@ -295,8 +295,35 @@ To check by recording in Terminal:
 
 To check by the user in the GUI:
 
-- [ ] Record a window chosen from the list, and a display
-- [ ] A window in full screen: chosen, then shown before the recording starts
+- [x] Record a window chosen from the list. Done by Claude at the user's request, 2026-12-23:
+      Safari for 10 s; the file is 10.06 s long and ffmpeg reads it to its end
+- [x] A window in full screen: chosen with the note, then shown before the recording started.
+      Done by Claude with TextEdit, 2026-12-23: 10 s, read to the end. The desktop was changed
+      meanwhile and the recording went on, with a warning
+- [ ] Record a display from the GUI
+
+Both files were silent, as nothing was playing, and nobody looked at the pictures.
+
+Found by this, and changed:
+
+- **Lost answers**: `recslot windows` failed with "no answer within 60 s" while the GUI was
+  open. While a Python program that has used ScreenCaptureKit is still open, even an idle one,
+  others often get no answer, and a recording may never begin (macOS 27.2; alone, none of 289
+  calls was lost). Probably macOS takes programs with the same executable for one; that is a
+  guess. Changed:
+  - The lists come from `CGWindowListCopyWindowInfo` and `CGGetActiveDisplayList`, which gave
+    the same windows and lost nothing.
+  - ScreenCaptureKit is used only in a helper process (`sckhelper.py`) that ends with the
+    recording, so the GUI never keeps it busy. A helper that hangs is replaced once. If recslot
+    is killed, the helper should end the recording and complete the file; tested with a made up
+    screen only.
+  - If macOS does not answer the check before the start, recslot records without it and logs a
+    warning.
+  - Checked: three recordings of 2 s beside a program that had recorded and stayed open.
+- **The warning while recording** said "minimized" for a window on another desktop. It names
+  both on a Mac now.
+- To decide: with a Japanese input method on, digits typed in the form are wide ("１０") and
+  are refused as an error, on Windows too.
 
 ## Handover to a session on the Mac
 
