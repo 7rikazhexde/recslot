@@ -106,7 +106,7 @@ recslot stop
 ```
 
 This records a window with "VLC" in its title for 30 minutes with ffmpeg. If several windows have
-it, or with `--window` alone, choose the window from a numbered list.
+it, or with `--window` alone, choose the window from a list.
 
 ```powershell
 recslot run --now --duration 30m --window "VLC"

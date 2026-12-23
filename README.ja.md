@@ -107,7 +107,7 @@ recslot stop
 ```
 
 題名に「VLC」を含むウインドウを、ffmpeg で 30 分録画します。複数が一致したときや、`--window` だけを
-指定したときは、一覧から番号で選びます。
+指定したときは、一覧から選びます。
 
 ```powershell
 recslot run --now --duration 30m --window "VLC"

@@ -695,13 +695,15 @@ title = "録画中のウインドウが最小化されています"
 body = "元に戻すまで、映像は止まったままになります。音は録っています。"
 
 [cli.choose]
-title = "録画するウインドウを番号で選んでください（何も入力せず Enter で取り消し）:"
+title = "録画するウインドウを選択"
+by_number = "録画するウインドウを番号で選んでください（何も入力せず Enter で取り消し）:"
+keys = "↑↓ 移動   Enter 決定   Esc 取り消し"
 number = "番号: "
 wrong = "1 から {count} までの番号を入力してください"
 cancelled = "ウインドウを選ばなかったので、録画しません"
 
 [cli.windows]
-hidden = "（最小化中、または別のデスクトップ）"
+hidden = "最小化中、または別のデスクトップ"
 displays = "ディスプレイ:"
 display = "{number}: {width}x{height}"
 main_display = "{number}: {width}x{height}（メイン）"

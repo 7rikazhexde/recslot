@@ -3,6 +3,7 @@
 import argparse
 import functools
 import os
+import shutil
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -10,7 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TextIO
 
-from recslot import __version__, capture
+from recslot import __version__, capture, picker
 from recslot.captureerror import CaptureError
 from recslot.clock import Clock, SystemClock
 from recslot.config import (
@@ -534,6 +535,7 @@ def choose_window(
         interactive=sys.stdin.isatty() if interactive is None else interactive,
         ask=ask,
         echo=functools.partial(_echo, file=stdout or sys.stdout),
+        pick=picker.pick if interactive is None and picker.available() else None,
     )
     if chosen is None:
         return False
@@ -638,7 +640,8 @@ def cmd_windows() -> int:
         key = "cli.windows.main_display" if display.primary else "cli.windows.display"
         _echo("  " + t(key, number=display.number, width=display.width, height=display.height))
     _echo(t("cli.windows.windows"))
-    for line in table(matching(windows, "")):
+    columns = shutil.get_terminal_size().columns if picker.positions_work() else 0
+    for line in table(matching(windows, ""), columns):
         _echo(line)
     return 0
 

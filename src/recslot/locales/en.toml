@@ -696,13 +696,15 @@ title = "The window being recorded is minimized"
 body = "Its picture stands still until the window is restored. The sound is recorded."
 
 [cli.choose]
-title = "Choose the window to record by its number (Enter alone cancels):"
+title = "Choose the window to record"
+by_number = "Choose the window to record by its number (Enter alone cancels):"
+keys = "↑↓ move   Enter choose   Esc cancel"
 number = "Number: "
 wrong = "Type a number from 1 to {count}"
 cancelled = "No window was chosen. Nothing is recorded"
 
 [cli.windows]
-hidden = "(minimized or on another desktop)"
+hidden = "minimized or on another desktop"
 displays = "Displays:"
 display = "{number}: {width}x{height}"
 main_display = "{number}: {width}x{height} (main)"

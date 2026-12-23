@@ -10,6 +10,8 @@ from recslot.screens import Window, WindowTarget
 
 PROGRAM_WIDTH = 20
 TITLE_WIDTH = 48
+TITLE_COLUMN = 29  # in the numbered list, counted from 1
+SIZE_WIDTH = 13  # "10000x10000 *"
 
 
 def matching(
@@ -69,16 +71,20 @@ def choose(
     interactive: bool,
     ask: Callable[[str], str],
     echo: Callable[[str], None],
+    pick: Callable[[Sequence[Window]], Window | None] | None = None,
 ) -> Window | None:
     """One of ``windows``, which match ``words``; None if the user chose none.
 
-    Asks only when there is a choice, or when no title was given at all.
+    Asks only when there is a choice, or when no title was given at all: with ``pick``, a list
+    that fills the terminal, or else with ``ask`` for a number.
     """
     if words and len(windows) == 1:
         return windows[0]
     if not windows or not interactive:
         return only_one(windows)
-    echo(t("cli.choose.title"))
+    if pick is not None:
+        return pick(windows)
+    echo(t("cli.choose.by_number"))
     for line in table(windows):
         echo(line)
     while True:
@@ -93,40 +99,69 @@ def choose(
         echo(t("cli.choose.wrong", count=len(windows)))
 
 
-def table(windows: Sequence[Window]) -> list[str]:
-    """A numbered line for each window: the program, the title and the size."""
-    width = max((_width(_cut(w.program, PROGRAM_WIDTH)) for w in windows), default=0)
-    title_width = max((_width(_cut(w.title, TITLE_WIDTH)) for w in windows), default=0)
+def table(windows: Sequence[Window], columns: int = 0) -> list[str]:
+    """A numbered line for each window: the program, the title and the size on the right.
+
+    ``columns`` is the width of the terminal if text can be put at a place there. Without it,
+    as in a file, the lines are filled with spaces.
+    """
+    title_width = TITLE_WIDTH
+    if columns:
+        others = TITLE_COLUMN + SIZE_WIDTH + 1
+        title_width = max(10, min(TITLE_WIDTH, columns - others))
     lines = []
     for number, window in enumerate(windows, 1):
-        size = t("cli.windows.size", width=window.width, height=window.height)
-        if window.minimized and config.on_mac():
-            size += "  " + t("cli.windows.hidden")
-        elif window.minimized:  # Windows gives no useful size then
-            size = t("cli.windows.minimized")
-        program = _pad(_cut(window.program, PROGRAM_WIDTH), width)
-        title = _pad(_cut(window.title, TITLE_WIDTH), title_width)
-        lines.append(f"{number:>4}  {program}  {title}  {size}")
-    return lines
+        program, title = cut(window.program, PROGRAM_WIDTH), cut(window.title, title_width)
+        size = f"{size_of(window):>{SIZE_WIDTH}}"
+        if columns:  # right even where the terminal counts the width of a character differently
+            line = f"\x1b[{TITLE_COLUMN}G{title}\x1b[{TITLE_COLUMN + title_width + 1}G{size}"
+            lines.append(f"{number:>4}  {program}{line}")
+        else:
+            lines.append(
+                f"{number:>4}  {_pad(program, PROGRAM_WIDTH)}  {_pad(title, title_width)} {size}"
+            )
+    note = hidden_note(windows)
+    return [*lines, f"      {note}"] if note else lines
 
 
-def _width(text: str) -> int:
-    """How many columns a terminal needs: Japanese characters take two."""
+def size_of(window: Window) -> str:
+    """The size, with a mark if the window is not on the screen."""
+    if window.minimized and not config.on_mac():
+        return "- *"  # Windows gives no useful size then
+    size = t("cli.windows.size", width=window.width, height=window.height)
+    return f"{size} *" if window.minimized else f"{size}  "
+
+
+def hidden_note(windows: Sequence[Window]) -> str:
+    """What the mark means, if a window has it."""
+    if not any(window.minimized for window in windows):
+        return ""
+    return "* " + t("cli.windows.hidden" if config.on_mac() else "cli.windows.minimized")
+
+
+def width_of(text: str) -> int:
+    """About how many columns a terminal needs: Japanese characters take two."""
     return sum(
-        0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        0
+        if unicodedata.category(c) in ("Mn", "Me", "Cf")
+        else 2
+        if unicodedata.east_asian_width(c) in "WF"
+        else 1
         for c in text
     )
 
 
-def _cut(text: str, width: int) -> str:
-    # A title comes from any program: a control character could change the terminal.
-    text = "".join(c if c.isprintable() else " " for c in text)
-    if _width(text) <= width:
+def cut(text: str, width: int) -> str:
+    """``text``, or its beginning and "..." if it is too long."""
+    # A title comes from any program: a control character could change the terminal. Characters
+    # without a shape of their own, which join emoji, are not needed.
+    text = "".join(c if c.isprintable() else " " for c in text if unicodedata.category(c) != "Cf")
+    if width_of(text) <= width:
         return text
-    while _width(text) > width - 1:
+    while text and width_of(text) > width - 3:
         text = text[:-1]
-    return text + "…"
+    return text.rstrip() + "..."
 
 
 def _pad(text: str, width: int) -> str:
-    return text + " " * (width - _width(text))
+    return text + " " * (width - width_of(text))
