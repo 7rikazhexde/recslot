@@ -100,7 +100,7 @@ class FormValues:
             ("--hotkey", "" if records_itself else self.hotkey),
             ("--stop-hotkey", "" if records_itself else self.stop_hotkey),
             ("--watch-dir", expand(self.save_dir) if records_itself else ""),
-            ("--output", self.output_dir),
+            ("--output", typed_path(self.output_dir)),
         ):
             if value.strip():
                 argv += [flag, value.strip()]
@@ -305,6 +305,11 @@ def reveal_command(shown_path: str) -> str | list[str] | None:
             return [*_FINDER, str(path.parent)]
         return f'explorer "{path.parent}"'
     return None
+
+
+def typed_path(text: str) -> str:
+    """The path typed into a field. On a Mac it may begin with $HOME, as the window shows it."""
+    return expand(text.strip()) if config_module.on_mac() and text.strip() else text
 
 
 def open_folder_command(shown_path: str) -> str | list[str] | None:

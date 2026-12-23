@@ -4,6 +4,7 @@ import asyncio
 import ctypes
 import sys
 from ctypes import wintypes
+from typing import Any
 
 import flet as ft
 
@@ -20,8 +21,35 @@ class _MonitorInfo(ctypes.Structure):
     )
 
 
+def _mac_work_area(x: float, y: float) -> tuple[float, float, float, float] | None:
+    """The screen at (x, y) without the menu bar and the Dock.
+
+    macOS counts upwards from the lower left corner of the main screen, Flet downwards from
+    its upper left corner.
+    """
+    import AppKit
+
+    screens = AppKit.NSScreen.screens()
+    if not screens:
+        return None
+    main_height = screens[0].frame().size.height
+
+    def area(rect: Any) -> tuple[float, float, float, float]:
+        top = main_height - rect.origin.y - rect.size.height
+        return rect.origin.x, top, rect.origin.x + rect.size.width, top + rect.size.height
+
+    chosen = screens[0]
+    for screen in screens:
+        left, top, right, bottom = area(screen.frame())
+        if left <= x < right and top <= y < bottom:
+            chosen = screen
+    return area(chosen.visibleFrame())
+
+
 def work_area(x: float, y: float) -> tuple[float, float, float, float] | None:
-    """(left, top, right, bottom) of the screen at (x, y) without the taskbar, or None."""
+    """(left, top, right, bottom) of the screen at (x, y) without taskbar or Dock, or None."""
+    if sys.platform == "darwin":
+        return _mac_work_area(x, y)
     if sys.platform != "win32":
         return None
     user32 = ctypes.WinDLL("user32")

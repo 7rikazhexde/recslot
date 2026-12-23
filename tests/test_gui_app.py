@@ -448,6 +448,20 @@ class TestReservation:
         assert app.app.error.visible and app.app.error.value == "bad time"
         assert not app.app.start_button.disabled
 
+    def test_messages_do_not_show_the_home_folder(
+        self, app: App, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """Checks: an error and a notice with a path in the home folder, which holds the user name.
+        Expected: both show the variable instead.
+        """
+        monkeypatch.setenv("USERPROFILE", str(tmp_path / "user"))
+        path = tmp_path / "user" / "config.toml"
+        app.app._show_error(f"missing: {path}")
+        app.app._announce(f"saved: {path}")
+
+        for text in (app.app.error.value, app.app.notice_text.value):
+            assert str(tmp_path) not in text and "config.toml" in text
+
     @pytest.mark.parametrize(
         ("status", "label"),
         [(Status.WAITING, "gui.status.waiting"), (Status.RECORDING, "gui.status.recording")],

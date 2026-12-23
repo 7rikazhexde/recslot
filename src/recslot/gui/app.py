@@ -61,6 +61,7 @@ from recslot.gui.session import (
     shows,
     shows_source,
     split_link,
+    typed_path,
 )
 from recslot.gui.timecheck import Check, Mark, check_duration, check_end, check_start
 from recslot.gui.update import newer_version, release_url
@@ -1439,7 +1440,7 @@ class RecslotApp:
 
     async def _open_crop_select(self, e: ft.Event[ft.TextButton] | None) -> None:
         self._event("button: select crop")
-        target = Path((self.video_target.value or "").strip())
+        target = Path(typed_path(self.video_target.value or "").strip())
         if not (target.is_file() and target.suffix.lower() in (".mp4", ".mov")):
             files = await self.picker.pick_files(
                 dialog_title=t("gui.dialog.select_video"),
@@ -1523,7 +1524,10 @@ class RecslotApp:
                     ),
                 )
             count = self.session.process_videos(
-                self.video_target.value or "", values.crop_preset, values.resize_width, notifier
+                typed_path(self.video_target.value or ""),
+                values.crop_preset,
+                values.resize_width,
+                notifier,
             )
         except FormError as exc:
             self._show_error(str(exc))
@@ -1563,7 +1567,7 @@ class RecslotApp:
         # A "(past)" reason from the start button is also shown under the start row.
         self.error_from = from_field
         self._show_start_time_error(message if from_field is self.start_time else None)
-        self.error.value = message or ""
+        self.error.value = hide_home(message or "")
         self.error.visible = self.error_row.visible = bool(message)
         self.page.update()
 
@@ -1608,6 +1612,7 @@ class RecslotApp:
 
     def _announce(self, message: str) -> None:
         """Log the answer to something the user did, and show it if the log is closed."""
+        message = hide_home(message)
         self._log(message)
         if self.log_open or self.notice_count:  # a warning is not replaced
             return

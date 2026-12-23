@@ -160,21 +160,27 @@ class MacStream:
             raise CaptureError("no_picture")
 
     def ended(self) -> bool:
-        return self._watcher.ended.is_set()
+        """Whether it ended without ``stop``.
+
+        macOS (seen on 27.2) also completes the file when another program of the same
+        executable, such as Python, ends its own recording. The stream goes on then and no
+        error is reported, only the file is finished.
+        """
+        return self._watcher.ended.is_set() or self._watcher.finished.is_set()
 
     def problem(self) -> str | None:
         return self._watcher.problem
 
     def stop(self) -> bool:
         """End it; whether the file is complete."""
-        if not self.ended():
+        if not self._watcher.ended.is_set():
             answer = _Answer()
             self._stream.stopCaptureWithCompletionHandler_(answer.done)
             try:
                 answer.wait(or_when=self._watcher.finished)
             except CaptureError:
                 # The window may have been closed at this very moment.
-                if not self.ended() and not self._watcher.finished.is_set():
+                if not self.ended():
                     raise
         if not self._watcher.started.is_set():
             return False  # there is no file to wait for
