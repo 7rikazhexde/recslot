@@ -2,6 +2,37 @@
 title: Privacy
 ---
 
+## The recslot application
+
+recslot never sends your recorded videos off your PC. It has no analytics.
+It connects to the internet only in the cases below.
+
+<div class="dark:sl-hidden">
+
+![On your PC: the recorded videos, which are never sent, recording, crop and resize, and the settings and logs. Outside: GitHub for the update check and a part of the GUI, and Discord for notifications and /status only if you set them up.](../../../assets/diagrams/connections-en-light.svg)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![On your PC: the recorded videos, which are never sent, recording, crop and resize, and the settings and logs. Outside: GitHub for the update check and a part of the GUI, and Discord for notifications and /status only if you set them up.](../../../assets/diagrams/connections-en-dark.svg)
+
+</div>
+
+| | When | What is sent |
+| --- | --- | --- |
+| GitHub | The GUI opens ([update check](/recslot/gui/overview/#updates)) | A request for the latest release page. No data about you or your recordings |
+| GitHub | The first start of a GUI installed with uv or pip. Not with the Windows installer, which has this part | A request for the client of [Flet](https://flet.dev), which shows the window |
+| Discord | Only if you set up [notifications](/recslot/settings/notifications/) | The messages, to your own webhook. They include the file names of the videos |
+| Discord | Only if you set up [/status](/recslot/settings/discord-status/), while the GUI is open | The connection as your own bot, and the answers to `/status`. They include no file names |
+
+- **CLI**: connects to nothing unless you set up notifications.
+- **Webhook URL and bot token**: used only to connect to Discord.
+- **IP address**: GitHub and Discord see it, as with any connection.
+- **Other software**: what NVIDIA App and other programs send is up to them, not to recslot.
+- **How this is checked**: a [test](https://github.com/7rikazhexde/recslot/blob/main/tests/test_connections.py)
+  fails if another part of recslot's code starts to use the network. The source code is public.
+
 ## This site
 
 This site counts which pages are read with Google Analytics 4, only if you press **Accept** in the banner.
@@ -15,13 +46,3 @@ This site counts which pages are read with Google Analytics 4, only if you press
 
 If you press **Reject**, nothing is sent to Google. To change your choice, use **Cookie settings** at the bottom
 of every page. Rejecting removes the cookies of Google Analytics.
-
-## The recslot application
-
-recslot has no analytics, and your recordings stay on your PC. It connects to the internet in three cases.
-
-| | When | What is sent |
-| --- | --- | --- |
-| GitHub | The GUI opens ([update check](/recslot/gui/overview/#updates)) | A request for the latest release page. No data about you or your recordings |
-| Discord | Only if you set up [notifications](/recslot/settings/notifications/) | The messages, to your own webhook. They include the file names of the videos |
-| Discord | Only if you set up [/status](/recslot/settings/discord-status/), while the GUI is open | The connection as your own bot, and the answers to `/status`. They include no file names |
