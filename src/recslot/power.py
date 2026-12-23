@@ -1,5 +1,8 @@
-"""Keeping Windows awake while a reservation is active."""
+"""Keeping the computer awake while a reservation is active."""
 
+import contextlib
+import os
+import subprocess
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -8,13 +11,19 @@ ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 ES_DISPLAY_REQUIRED = 0x00000002
 
+CAFFEINATE = "/usr/bin/caffeinate"  # part of macOS
+
 
 @contextmanager
 def prevent_sleep() -> Generator[None, None, None]:
     """Prevent system sleep and display power-off until the block exits.
 
-    Does nothing on platforms other than Windows.
+    For Windows and macOS; does nothing elsewhere. A closed lid still puts a laptop to sleep.
     """
+    if sys.platform == "darwin":
+        with _caffeinate():
+            yield
+        return
     if sys.platform != "win32":
         yield
         return
@@ -31,3 +40,24 @@ def prevent_sleep() -> Generator[None, None, None]:
         yield
     finally:
         set_state(ES_CONTINUOUS)
+
+
+@contextmanager
+def _caffeinate() -> Generator[None, None, None]:
+    process = None
+    with contextlib.suppress(OSError):  # a recording that may be cut short is better than none
+        process = subprocess.Popen(
+            # -d: the display, -i: the Mac; -w: ends with recslot, even if that is killed.
+            [CAFFEINATE, "-d", "-i", "-w", str(os.getpid())],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            # Ctrl+C in the terminal must not end it before the recording is saved.
+            start_new_session=True,
+        )
+    try:
+        yield
+    finally:
+        if process is not None:
+            process.terminate()
+            process.wait()

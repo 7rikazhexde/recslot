@@ -123,8 +123,8 @@ Each step is checked on the Mac before the next one starts.
 - [x] 1. **recslot starts on a Mac**: `recslot --help`, `recslot status` and the tests that do
       not need Windows run. Tests that do are skipped there with a reason.
       Confirmed by the user on 2026-12-23; see [Results of step 1](#results-of-step-1).
-- [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial.
-      Written on 2026-12-23; a display was recorded, the rest is to be checked. See
+- [x] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial.
+      The user went on to step 3 on 2026-12-23; what was not tried is listed in
       [Step 2](#step-2).
 - [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
       and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
@@ -151,6 +151,7 @@ On the MacBook Air (macOS 27.2.1), 2026-12-23. Nothing was recorded.
 Left for later steps:
 
 - [ ] Step 3: `recslot windows` printed two empty lists. Written; to be seen by the user
+- [ ] Step 4: `recslot status` and the GUI say "sound of the PC", also on a Mac
 - [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
 - [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
       English on a Mac set to Japanese. `recslot-gui` ignores `--lang`; use
@@ -167,7 +168,7 @@ Left for later steps:
       wants. Both, and `~`, are understood when typed
 - [ ] Step 4: a click on a path in the GUI starts Explorer, which a Mac does not have; `open -R`
       shows a file in the Finder
-- [ ] Step 3: the help names `%APPDATA%` for the settings file
+- [x] Step 3: the help named `%APPDATA%` for the settings file; see [Step 3](#step-3)
 - [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the
       user). recslot only sets its own for the taskbar of Windows; how to do it on a Mac is
       not looked into yet
@@ -254,6 +255,24 @@ To check:
 - [ ] On the Mac: scrolling when the list is longer than the terminal, and the mouse wheel
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows
+
+### Step 3
+
+- **No sleep**: `power.py` runs `caffeinate -d -i` of macOS from the reservation until the
+  recording is saved. It ends with recslot, even if that is killed, and `Ctrl+C` does not reach
+  it. Seen in `pmset -g assertions` while a dry run waited, and gone after it. A closed lid
+  still puts a MacBook to sleep; to be written in the documentation (step 7).
+- **Help**: a Mac has its own texts (`cli.help_mac`) and does not show `--hotkey`,
+  `--stop-hotkey`, `--yes` and `stop --force`, which only NVIDIA App needs. They are still
+  accepted, as with ffmpeg on Windows. The texts on crop and resize follow in step 5.
+- The settings are in `~/.config/recslot/config.toml`, the state in `~/.local/state`.
+- `--start` and `--end`: a dry run began and ended at the given seconds.
+
+To check by recording in Terminal:
+
+- [ ] A reservation with `--start` and `--end` a few minutes ahead: begins and ends in time
+- [ ] The Mac and its display stay awake while recslot waits longer than the time set for sleep
+- [ ] `recslot windows` and `recslot run --help`
 
 ## Handover to a session on the Mac
 

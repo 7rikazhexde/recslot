@@ -533,6 +533,20 @@ nvenc_preset = "NVENC preset (default: {default})"
 encode_method = "auto: GPU, falling back to legacy (default); gpu: GPU only; legacy: crop and resize on the CPU, encode with NVENC"
 overwrite = "overwrite existing output files"
 
+[cli.help_mac]
+description = "Schedule screen recordings. recslot records with ScreenCaptureKit, a part of macOS, from the given time on."
+run = "schedule a recording and wait for it"
+recorder = "recorder (a Mac has only this one)"
+window = "window to record: a part of its title. Without a title, or if several windows have it, choose it from a list"
+display = "number of the display to record (default: the main one)"
+sound = "whether the sound is recorded (default: yes)"
+config = "config file (default: {path})"
+lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then LANG)"
+watch_dir = "folder to save to (default: folder in [recorder] of config.toml, then {path})"
+output = "move the finished recording to DIR"
+dry_run = "write the log only and record nothing"
+margin = "start this much earlier and stop this much later (seconds such as 2 or 1.5, or a duration such as 2s; default 0)"
+
 [error]
 ffmpeg_missing = "ffmpeg not found; add it to PATH"
 ffprobe_missing = "ffprobe not found; add it to PATH"
