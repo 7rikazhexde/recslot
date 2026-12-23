@@ -161,7 +161,9 @@ Left for later steps:
       can read them with `security` too. Tried by Claude with a made up URL: saved, found by a
       new window, removed. The user saved a real URL and
       `recslot notify test` sent with it, 2026-12-23: it arrived. The bot
-      connected with the saved token; an answer to `/status` was not reported
+      connected with the saved token; an answer to `/status` was not reported. Neither value is
+      in the repository, its history, the pull request or the logs of CI, 2026-12-23. An
+      unexpected error while sending could show the URL in the log, on Windows too: masked now
 - [x] Step 4: the language. It came from `LANG`, which may be missing, so the texts could be
       English on a Mac set to Japanese. It is the first of the preferred languages of macOS that
       recslot has now, whatever `LANG` says. `recslot-gui` takes `--lang`, on Windows too. Seen

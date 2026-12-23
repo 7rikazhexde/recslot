@@ -295,6 +295,33 @@ class TestDiscordNotifier:
         assert TOKEN not in str(info.value)
         assert "****/****" in str(info.value)
 
+    @pytest.mark.parametrize("query", ["", "?thread_id=1"])
+    @pytest.mark.parametrize("kind", [OSError, ValueError, RuntimeError, KeyError])
+    def test_no_error_shows_the_url_or_a_part_of_it(
+        self, kind: type[Exception], query: str
+    ) -> None:
+        """Checks: errors of several kinds whose text holds the path of the URL, or all of it, sent
+            now and on the thread of a recording.
+        Expected: neither the id nor the token is in the error or in the log.
+        Notes: an error that was no network error was logged as it was.
+        """
+        url = URL + query
+
+        def broken(target: str, body: bytes, timeout: float):  # type: ignore[no-untyped-def]
+            raise kind(f"{target} {target.removeprefix('https://discord.com')}")
+
+        logged: list[str] = []
+        notifier = DiscordNotifier(
+            DiscordSettings(url), on_error=logged.append, post=broken, sleep=lambda s: None
+        )
+        with pytest.raises(NotifyError) as info:
+            notifier.deliver(Notification("start", "hi"))
+        notifier.send(Notification("start", "hi"))
+        notifier.close(5)
+        assert len(logged) == 1
+        for text in (str(info.value), logged[0]):
+            assert TOKEN not in text and "123456789012345678" not in text
+
     def test_network_error_is_sent_again_twice_at_most(self) -> None:
         """Checks: a timeout, then a network error, then success.
         Expected: three posts, after waits of 2 and 5 seconds.
