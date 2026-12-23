@@ -12,13 +12,13 @@ const COOKIE_PATH = import.meta.env.BASE_URL.replace(/\/*$/, "/");
 const texts = {
   en: {
     title: "Help improve these docs?",
-    description: `With your consent, Google Analytics counts which pages are read, using cookies. See <a href="${COOKIE_PATH}reference/privacy/">Privacy Policy</a>.`,
+    description: `With your consent, Google Analytics counts which pages are read, using cookies. See <a href="${COOKIE_PATH}reference/privacy-policy/">Privacy Policy</a>.`,
     accept: "Accept",
     reject: "Reject",
   },
   ja: {
     title: "アクセス解析へのご協力のお願い",
-    description: `同意いただいた場合だけ、Google アナリティクスが Cookie を使い、どのページが読まれたかを集計します。詳細は<a href="${COOKIE_PATH}ja/reference/privacy/">プライバシーポリシー</a>を参照してください。`,
+    description: `同意いただいた場合だけ、Google アナリティクスが Cookie を使い、どのページが読まれたかを集計します。詳細は<a href="${COOKIE_PATH}ja/reference/privacy-policy/">プライバシーポリシー</a>を参照してください。`,
     accept: "同意する",
     reject: "拒否する",
   },

@@ -51,5 +51,9 @@ of every page. Rejecting removes the cookies of Google Analytics.
 
 ## Contact
 
-Ask questions about this policy in the [GitHub issues](https://github.com/7rikazhexde/recslot/issues).
-Issues are public, so do not write personal information, webhook URLs or bot tokens there.
+Ask questions about this policy in one of these places.
+
+- **GitHub**: [Issues](https://github.com/7rikazhexde/recslot/issues)
+- **X**: [7z(7rikaz) / @tw_7rikazhexde](https://x.com/tw_7rikazhexde)
+
+Issues and posts are public, so do not write personal information, webhook URLs or bot tokens there.

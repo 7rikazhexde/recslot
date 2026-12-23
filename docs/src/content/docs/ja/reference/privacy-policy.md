@@ -51,5 +51,9 @@ recslot は、録画した動画を PC の外に送りません。
 
 ## 問い合わせ先
 
-このポリシーについての質問は、[GitHub の Issues](https://github.com/7rikazhexde/recslot/issues) で受け付けています。
-Issues は誰でも読めるので、個人情報、Webhook URL、bot のトークンは書かないでください。
+このポリシーについての質問は、次のどちらかで受け付けています。
+
+- **GitHub**：[Issues](https://github.com/7rikazhexde/recslot/issues)
+- **X**：[7z(7rikaz) / @tw_7rikazhexde](https://x.com/tw_7rikazhexde)
+
+Issues と X の投稿は誰でも読めるので、個人情報、Webhook URL、bot のトークンは書かないでください。

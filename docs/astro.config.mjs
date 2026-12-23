@@ -10,6 +10,8 @@ export default defineConfig({
   redirects: {
     "/getting-started/requirements": "/recslot/getting-started/overview/",
     "/ja/getting-started/requirements": "/recslot/ja/getting-started/overview/",
+    "/reference/privacy": "/recslot/reference/privacy-policy/",
+    "/ja/reference/privacy": "/recslot/ja/reference/privacy-policy/",
   },
   integrations: [
     starlight({
@@ -74,7 +76,7 @@ export default defineConfig({
             { slug: "reference/notes" },
             { slug: "reference/bug-report" },
             { slug: "reference/development" },
-            { slug: "reference/privacy" },
+            { slug: "reference/privacy-policy" },
           ],
         },
       ],
