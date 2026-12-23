@@ -154,9 +154,10 @@ Left for later steps:
 - [x] Step 3: `recslot windows` printed two empty lists. Seen by the user, 2026-12-23
 - [x] Step 4: `recslot status` and the GUI said "sound of the PC", also on a Mac
 - [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
-- [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
-      English on a Mac set to Japanese. `recslot-gui` ignores `--lang`; use
-      `recslot --lang ja gui`
+- [x] Step 4: the language. It came from `LANG`, which may be missing, so the texts could be
+      English on a Mac set to Japanese. It is the first of the preferred languages of macOS that
+      recslot has now, whatever `LANG` says. `recslot-gui` takes `--lang`, on Windows too. Seen
+      by Claude, 2026-12-23: Japanese without `LANG`, English with `--lang en`
 - [x] Step 4: texts that name Windows. A message can have other words for a Mac, under `mac.` in
       the locale files. The settings hide the hotkeys and the folder of NVIDIA App, which a Mac
       does not use, and the log does not name them
@@ -330,7 +331,8 @@ Found by this, and changed:
   both on a Mac now.
 - With a Japanese input method on, digits typed in the form are wide ("１０"), and were refused.
   They are read like plain ones now, in the command too and on Windows, as the user decided on
-  2026-12-23. A recording started from the GUI with "５ｓ" worked.
+  2026-12-23. A recording started from the GUI with "５ｓ" worked, and
+  "１０ｓ" typed with the Japanese input method was no error.
 
 ## Handover to a session on the Mac
 

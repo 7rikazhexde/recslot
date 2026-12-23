@@ -12,6 +12,7 @@ from recslot import i18n
 from recslot.cli import main
 from recslot.config import ConfigError, parse_config
 from recslot.crop import CropPlan, CropRect, preset_label
+from recslot.gui import main as gui_main
 from recslot.i18n import (
     LANGUAGES,
     LanguageError,
@@ -20,6 +21,7 @@ from recslot.i18n import (
     choose_language,
     peek_language,
     set_language,
+    system_language,
     t,
 )
 from recslot.settings import SettingsForm, apply_form, form_from_raw
@@ -144,6 +146,46 @@ def test_peek_language() -> None:
     assert peek_language(["--lang", "en", "status"]) == "en"
     assert peek_language(["--lang=ja", "status"]) == "ja"
     assert peek_language(["status"]) is None
+
+
+@pytest.mark.parametrize(
+    ("languages", "expected"),
+    [
+        (["ja-JP", "en-JP"], "ja"),
+        (["en-JP", "ja-JP"], "en"),
+        (["fr-FR", "ja-JP", "en-GB"], "ja"),
+        (["fr-FR"], "en"),
+        ([], "ja"),
+    ],
+)
+def test_language_of_a_mac(
+    languages: list[str], expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks: preferred languages of macOS, with a Japanese locale.
+    Expected: the first one that recslot has, or English; the locale only if macOS names none.
+    """
+    monkeypatch.setattr("recslot.i18n.sys.platform", "darwin")
+    monkeypatch.setattr("recslot.i18n._mac_languages", lambda: languages)
+    monkeypatch.setattr("recslot.i18n.locale.getlocale", lambda: ("ja_JP", "UTF-8"))
+    assert system_language() == expected
+
+
+@pytest.mark.parametrize(
+    ("argv", "given", "expected"),
+    [(["--lang", "en"], None, "en"), ([], None, None), (["--lang", "en"], "ja", "ja")],
+)
+def test_the_gui_command_takes_a_language(
+    argv: list[str], given: str | None, expected: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks: recslot-gui with --lang, without it, and called with a language by recslot gui.
+    Expected: the window gets the language of the command line; the one given wins.
+    """
+    pytest.importorskip("flet")
+    opened: list[str | None] = []
+    monkeypatch.setattr("recslot.gui.app.main", lambda path, language: opened.append(language))
+    monkeypatch.setattr("sys.argv", ["recslot-gui", *argv])
+    assert gui_main(None, given) == 0
+    assert opened == [expected]
 
 
 def test_config_language() -> None:
