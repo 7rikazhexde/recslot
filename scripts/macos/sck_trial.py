@@ -171,7 +171,7 @@ def configuration(chosen: Any, args: argparse.Namespace) -> Any:
     config.setWidth_(int(size.width * scale) // 2 * 2)
     config.setHeight_(int(size.height * scale) // 2 * 2)
     config.setMinimumFrameInterval_(CoreMedia.CMTimeMake(1, args.fps))
-    config.setShowsCursor_(True)
+    config.setShowsCursor_(args.cursor)
     config.setCapturesAudio_(args.sound)
     if args.sound:
         config.setSampleRate_(48000)
@@ -275,6 +275,7 @@ def main() -> int:
     recording.add_argument("--seconds", type=float, default=10.0)
     recording.add_argument("--fps", type=int, default=60)
     recording.add_argument("--no-sound", dest="sound", action="store_false")
+    recording.add_argument("--no-cursor", dest="cursor", action="store_false")
     recording.add_argument("--format", choices=("mp4", "mov"), default="mp4")
     recording.add_argument("--folder", type=Path, default=Path("~/Movies/recslot-trial"))
     recording.set_defaults(run=record)
