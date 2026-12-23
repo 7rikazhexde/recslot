@@ -17,9 +17,9 @@ STOP_REQUEST_FILE_NAME = "stop.request"
 
 ProcessChecker = Callable[[int], bool]
 
-# On Windows, os.replace fails with PermissionError while another process (``recslot status``,
-# the GUI) has the state file open for reading. The reader closes it within milliseconds,
-# so the writer tries again for this long before it gives up.
+# On Windows a file cannot be replaced or deleted while another process (``recslot status``,
+# ``recslot stop``, the GUI) has it open: PermissionError. The other one closes it within
+# milliseconds, so recslot tries again for this long before it gives up.
 REPLACE_RETRY_SECONDS = 2.0
 REPLACE_RETRY_WAIT = 0.01
 
@@ -161,24 +161,24 @@ class StateStore:
         replace_file(temp_path, self.state_path)
 
     def remove(self) -> None:
-        self.state_path.unlink(missing_ok=True)
+        while_busy(lambda: self.state_path.unlink(missing_ok=True))
 
     def request_stop(self) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.stop_request_path.touch()
+        while_busy(self.stop_request_path.touch)
 
     def stop_requested(self) -> bool:
         return self.stop_request_path.exists()
 
     def consume_stop_request(self) -> bool:
         try:
-            self.stop_request_path.unlink()
+            while_busy(self.stop_request_path.unlink)
         except FileNotFoundError:
             return False
         return True
 
     def clear_stop_request(self) -> None:
-        self.stop_request_path.unlink(missing_ok=True)
+        while_busy(lambda: self.stop_request_path.unlink(missing_ok=True))
 
     def active_state(self, is_alive: ProcessChecker) -> RunState | None:
         """Return the state only if its owning process is still running."""
@@ -222,10 +222,20 @@ def replace_file(
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
     """Move ``source`` over ``destination``, waiting while a reader holds ``destination`` open."""
+    while_busy(lambda: replace_func(source, destination), sleep=sleep, clock=clock)
+
+
+def while_busy(
+    action: Callable[[], None],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Do ``action`` with a file, again and again while another process has the file open."""
     deadline = clock() + REPLACE_RETRY_SECONDS
     while True:
         try:
-            replace_func(source, destination)
+            action()
             return
         except PermissionError:
             if clock() >= deadline:

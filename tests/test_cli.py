@@ -496,7 +496,7 @@ class TestEndToEnd:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
         assert "no hotkey was sent" in stop.stdout
-        assert process.returncode == 3
+        assert process.returncode == 3, output
         nothing = "no hotkey sent" if WITH_HOTKEY else "nothing recorded"
         assert f"CANCEL reservation cancelled; {nothing}" in output
         assert "START" not in output
@@ -522,7 +522,7 @@ class TestEndToEnd:
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
-        assert process.returncode == 0
+        assert process.returncode == 0, output
         if WITH_HOTKEY:
             assert "the reservation has ended" in stop.stdout
             assert "START hotkey not sent (dry-run: alt+f9)" in output

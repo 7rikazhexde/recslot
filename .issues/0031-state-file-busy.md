@@ -27,3 +27,11 @@ another process reads it failed about half of the time.
 The state file is replaced through `replace_file`, which tries again every
 10 ms for up to 2 seconds after a PermissionError, and raises it after that.
 Readers keep the file open for only a few milliseconds.
+
+### Deleting (2026-12-23)
+
+`test_stop_while_waiting_cancels` failed once more on CI (Windows, Python 3.14): the run ended
+with exit code 1 instead of 3. The output of the run was not kept, so the cause is inferred:
+deleting `stop.request` or `state.json` had no second try, and fails in the same way while
+`recslot stop` has the file open. All of them use `while_busy` now, and the test shows the
+output of the run when it fails. Fixed on the branch of issue 30; `main` still has the problem.
