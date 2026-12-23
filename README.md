@@ -132,6 +132,7 @@ See [Schedule a recording](https://7rikazhexde.github.io/recslot/cli/run/) and [
 - [GUI](https://7rikazhexde.github.io/recslot/gui/overview/) / [CLI](https://7rikazhexde.github.io/recslot/cli/run/)
 - [Important notes](https://7rikazhexde.github.io/recslot/reference/notes/): read them before the first recording
 - [Reporting a bug](https://7rikazhexde.github.io/recslot/reference/bug-report/) / [Development](https://7rikazhexde.github.io/recslot/reference/development/)
+- [Privacy Policy](https://7rikazhexde.github.io/recslot/reference/privacy-policy/): what recslot connects to, and what stays on your PC
 
 ## 💬 Disclaimer
 
