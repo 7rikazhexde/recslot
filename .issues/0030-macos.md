@@ -26,6 +26,13 @@ window differ. The target is a MacBook Air with an M5 chip.
 - **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
   must pass after every step.
 
+## Branches
+
+- Work on macOS stays on `feature-issue-30-macos-trial` (a draft pull request). `main`
+  holds the Windows version, which is released from there.
+- Nothing is merged into `main` before it was checked on the Mac and the user agreed.
+- Changes of `main` are merged into this branch from time to time, not the other way.
+
 ## Trial
 
 `scripts/macos/sck_trial.py` is not part of recslot. It needs [uv](https://docs.astral.sh/uv/)
