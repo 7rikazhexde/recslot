@@ -478,6 +478,7 @@ preview_failed = "warning: could not write the preview {path}"
 saved = "Saved preset {name} to {path}"
 
 [cli.help]
+help = "show this help message and exit"
 recorder = "recorder (default: name in [recorder] of config.toml, else nvidia)"
 window = "window to record: a part of its title. Without a title, or if several windows have it, choose it from a list (on Windows with ffmpeg)"
 display = "number of the display to record with ffmpeg (default: the main one)"

@@ -477,6 +477,7 @@ preview_failed = "警告: プレビューを書き込めませんでした: {pat
 saved = "プリセット {name} を保存しました: {path}"
 
 [cli.help]
+help = "この説明を表示します"
 recorder = "録画ソフト（既定: config.toml の [recorder] name、なければ nvidia）"
 window = "録画するウインドウ。題名の一部を書く。題名なし、または複数が一致したときは一覧から選ぶ（Windows では ffmpeg で録画）"
 display = "ffmpeg で録画するディスプレイの番号（既定: メイン）"

@@ -52,6 +52,7 @@ from recslot.cropdetect import METHODS as DETECT_METHODS
 from recslot.cropdetect import CropDetector, DetectError
 from recslot.detect import Detection, IgnoreReporter, detect_recording
 from recslot.ffrecord import CaptureOptions, FfmpegRecorder
+from recslot.helptext import Parser
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey, HotkeyError, parse_hotkey
 from recslot.i18n import (
@@ -140,7 +141,7 @@ def _help_windows(name: str, **values: object) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     description = _help("description") if _on_a_mac() else t("cli.description")
-    parser = argparse.ArgumentParser(prog="recslot", description=description)
+    parser = Parser(prog="recslot", description=description)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--config", type=Path, help=_help("config"))
     parser.add_argument("--lang", choices=LANGUAGES, help=_help("lang"))
