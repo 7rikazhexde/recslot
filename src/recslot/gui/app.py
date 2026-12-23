@@ -32,9 +32,9 @@ from recslot.discord_bot import (
     DiscordBot,
     resolve_bot_settings,
 )
-from recslot.gui import taskbar
+from recslot.gui import macapp, taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
-from recslot.gui.macpicker import MacPicker
+from recslot.gui.macpicker import MacPicker, cache_dir
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
 from recslot.gui.recorder_view import RecorderPanel
 from recslot.gui.session import (
@@ -2130,6 +2130,8 @@ def main(config_path: Path | None = None, language: str | None = None) -> None:
         name="recslot-taskbar",
         daemon=True,
     ).start()
+    if config_module.on_mac():
+        macapp.use_named_app(ICON.with_suffix(".icns"), cache_dir())
     ft.run(start)
 
 
