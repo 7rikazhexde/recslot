@@ -61,6 +61,7 @@ class RecorderConfig:
     name: str = field(default_factory=default_recorder)
     folder: Path | None = None  # where recslot saves what it records itself
     sound: bool = True
+    mute: bool = False  # the speakers of a Mac while it records
 
     @property
     def save_folder(self) -> Path:
@@ -257,7 +258,7 @@ def _parse_recorder(value: object, source: str) -> RecorderConfig:
     table = "[recorder]"
     if not isinstance(value, dict):
         raise ConfigError(t("error.config.not_table", source=source, table=table))
-    unknown = sorted(set(value) - {"name", "folder", "sound"})
+    unknown = sorted(set(value) - {"name", "folder", "sound", "mute"})
     if unknown:
         raise ConfigError(
             t("error.config.unknown_keys_in", source=source, table=table, keys=", ".join(unknown))
@@ -272,7 +273,10 @@ def _parse_recorder(value: object, source: str) -> RecorderConfig:
     sound = value.get("sound", True)
     if not isinstance(sound, bool):
         raise ConfigError(t("error.config.recorder_sound", source=source))
-    return RecorderConfig(name, Path(expand(folder)) if folder else None, sound)
+    mute = value.get("mute", False)
+    if not isinstance(mute, bool):
+        raise ConfigError(t("error.config.recorder_mute", source=source))
+    return RecorderConfig(name, Path(expand(folder)) if folder else None, sound, mute)
 
 
 def _parse_resize(value: object, crop: object, source: str) -> ResizeConfig:

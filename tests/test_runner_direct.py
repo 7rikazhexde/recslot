@@ -30,6 +30,7 @@ class FakeRecorder:
         self.folder = folder
         self.sound_problem: str | None = None
         self.unchecked: str | None = None
+        self.speaker_problem: str | None = None
         self.calls: list[tuple[str, datetime]] = []
         self.fail: dict[str, str] = {}
         self.over = False
@@ -179,6 +180,24 @@ def test_a_picture_nobody_looked_at(direct: Direct) -> None:
     assert direct.runner().run() is Outcome.COMPLETED
     assert "the picture was not checked: no answer; recording anyway" in direct.harness.log
     assert "the picture can be recorded" not in direct.harness.log
+
+
+def test_speakers_that_stay_as_they_are(direct: Direct) -> None:
+    """Checks: the speakers cannot be muted at the start, and may stay muted at the end.
+    Expected: recorded all the same, with a warning for each.
+    """
+    direct.recorder.speaker_problem = "not muted"
+    direct.at(5, lambda: setattr(direct.recorder, "speaker_problem", "still muted"))
+    stop = direct.recorder.stop
+
+    def stop_late() -> Path:
+        direct.recorder.speaker_problem = "muted for good"
+        return stop()
+
+    direct.recorder.stop = stop_late  # type: ignore[method-assign]
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert direct.harness.log.count("not muted") == 1
+    assert direct.harness.log.count("muted for good") == 1
 
 
 def test_a_window_on_another_desktop(direct: Direct) -> None:

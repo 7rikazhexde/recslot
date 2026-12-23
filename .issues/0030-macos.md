@@ -135,7 +135,7 @@ Each step is checked on the Mac before the next one starts.
       [Check in the GUI](#check-in-the-gui)
 - [ ] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
 - [ ] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
-      after an error)
+      after an error); see [Step 6](#step-6)
 - [ ] 7. CI on a macOS runner, and documentation (en/ja)
 
 ### Results of step 1
@@ -373,6 +373,23 @@ builds its answer; if another recslot was first, Discord refuses the second one 
 That this is the cause is not confirmed yet. During the reservation above, the report that
 `/status` sends said in turn: waiting, recording (with the size of the file), saving,
 processing, and nothing reserved with the last result. Nothing was sent to Discord.
+
+### Step 6
+
+- **The choice**: "Mute the Mac while recording" in the GUI, `--mute` / `--no-mute`, and
+  `mute = true` in `[recorder]`. Off by default, and refused as an option on Windows.
+- **How**: a process of its own (`macmute.py`) mutes the output device through CoreAudio once
+  the recording has begun, and waits. When its pipe closes it puts the sound back, so that
+  also happens if recslot is killed. A device without a mute switch gets the volume 0.
+- **What it leaves alone**: a Mac that was muted before stays muted; sound turned on by hand
+  while recording stays on. A device that is plugged in meanwhile is muted too.
+- **If it cannot mute**, or the sound may not be back, the log has a warning and the recording
+  goes on.
+
+Checked by Claude on 2026-12-23 on the Mac, without recording: a normal end, a killed recslot,
+SIGTERM, a Mac that was silent already, and the sound turned on by hand. Not checked: a
+recording made with this choice (the Mac was locked; the trial had the sound of a Mac muted by
+hand), headphones, a display with speakers, and the choice in the window.
 
 ## Handover to a session on the Mac
 

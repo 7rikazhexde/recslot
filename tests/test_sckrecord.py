@@ -302,6 +302,41 @@ class TestRecording:
         assert recorder.stop() == tmp_path / NAME
         assert recorder.writing is None
 
+    def test_silent_speakers(self, tmp_path: Path) -> None:
+        """Checks: a recording that mutes the Mac, one that macOS refuses, and one without it.
+        Expected: muted once it records and back after the stop; never touched otherwise.
+        """
+        calls: list[str] = []
+
+        class Speakers:
+            def start(self) -> bool:
+                calls.append("mute")
+                return True
+
+            def stop(self) -> bool:
+                calls.append("back")
+                return False
+
+        def recorder(refuse: str | None = None, mute: bool = True) -> ScreenCaptureKitRecorder:
+            screen = FakeScreen()
+            screen.refuse = refuse
+            return ScreenCaptureKitRecorder(
+                CaptureOptions(mute=mute), tmp_path, screen=lambda: screen, mute=Speakers
+            )
+
+        muted = recorder()
+        muted.start(T0)
+        assert calls == ["mute"] and muted.speaker_problem is None
+        muted.stop()
+        assert calls == ["mute", "back"]
+        assert "may still be muted" in (muted.speaker_problem or "")
+        with pytest.raises(CaptureError):
+            recorder(refuse="black").start(T0)
+        plain = recorder(mute=False)
+        plain.start(T0)
+        plain.stop()
+        assert calls == ["mute", "back"]
+
     def test_an_old_file_is_kept(self, tmp_path: Path) -> None:
         """Checks: a file that already has the name of the recording.
         Expected: the recording gets another name and the old file is unchanged.
@@ -377,6 +412,28 @@ class TestChoice:
             parse_config({"recorder": {"name": name}})
         with pytest.raises(SystemExit):
             parse("--recorder", name)
+
+    def test_muting(self, tmp_path: Path) -> None:
+        """Checks: no choice, [recorder] mute, --no-mute over it, a wrong value, and the form.
+        Expected: off, on, off, an error, and the option that the form was given.
+        """
+
+        def mutes(config: Config, *argv: str) -> bool:
+            args = parse("--watch-dir", str(tmp_path), *argv)
+            store = StateStore(tmp_path / "state.json")
+            runner = build_runner(args, config, store=store, clock=FakeClock(T0))
+            recorder = runner._direct
+            assert isinstance(recorder, ScreenCaptureKitRecorder)
+            return recorder.options.mute
+
+        on = parse_config({"recorder": {"mute": True}})
+        assert not mutes(Config()) and mutes(on) and not mutes(on, "--no-mute")
+        assert mutes(Config(), "--mute")
+        with pytest.raises(ConfigError, match="mute"):
+            parse_config({"recorder": {"mute": "yes"}})
+        assert "--mute" in FormValues(duration="10s", mute=True).to_argv()
+        assert "--no-mute" in FormValues(duration="10s", mute=False).to_argv()
+        assert not any("mute" in part for part in FormValues(duration="10s").to_argv())
 
     def test_the_runner(self, tmp_path: Path) -> None:
         """Checks: build_runner for a window on a Mac, without --dry-run.
