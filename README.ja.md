@@ -133,7 +133,7 @@ recslot resize video.mp4 -w 640
 - [GUI](https://7rikazhexde.github.io/recslot/ja/gui/overview/) / [CLI](https://7rikazhexde.github.io/recslot/ja/cli/run/)
 - [注意事項](https://7rikazhexde.github.io/recslot/ja/reference/notes/)：最初の録画の前に読んでください
 - [不具合の報告](https://7rikazhexde.github.io/recslot/ja/reference/bug-report/) / [開発](https://7rikazhexde.github.io/recslot/ja/reference/development/)
-- [プライバシーポリシー](https://7rikazhexde.github.io/recslot/ja/reference/privacy-policy/)：recslot の接続先と、PC の外に送らないもの
+- [プライバシーポリシー](https://7rikazhexde.github.io/recslot/ja/reference/privacy-policy/)：recslotの接続先（外部）とPC内で閉じた処理（内部）について
 
 ## 💬 免責事項
 
