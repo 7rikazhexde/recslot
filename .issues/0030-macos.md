@@ -67,6 +67,12 @@ allowed already: a display with sound (12 s, MP4), a display without sound (4 s,
 a window with sound (5 s, MP4) were saved with the right length. Nobody looked at the
 pictures or listened to the sound.
 
+Checked on the MacBook Air (M5) by the user, 2026-12-23:
+
+- A display with sound: 10.00 s saved, 2940 x 1912, 3.2 MB, started within 0.2 s.
+- **Sound while the Mac is muted**: recorded, with Apple Music playing and the speakers
+  as the output. A virtual device such as BlackHole is not needed.
+
 To check on the Mac:
 
 - [ ] The permission: which app macOS asks for (the terminal or Python), and whether a
@@ -87,6 +93,8 @@ To check on the Mac:
 - [ ] Let recslot start on a Mac: keep the parts that need Windows apart (key sending,
       window list, sound, sleep, files in use, taskbar, folders for settings and state)
 - [ ] CLI: record a display or a window
+- [ ] Choice: mute the Mac while recording, and put the sound back afterwards (also after
+      an error)
 - [ ] Crop and resize with VideoToolbox
 - [ ] GUI
 - [ ] CI on a macOS runner
