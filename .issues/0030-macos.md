@@ -197,7 +197,11 @@ To check by recording in Terminal:
 - [x] `Ctrl+C`: stopped after 11 s and saved; ffmpeg reads the file to its end, 2026-12-23
 - [x] The window is closed: the recording ended after 16 s, was reported as an early end and
       saved; ffmpeg reads the file to its end, 2026-12-23
-- [ ] A window on another desktop: is it recorded, and is the warning wrong there?
+- [x] A window on another desktop: refused before the start with the reason, and no file is
+      left, 2026-12-23. macOS gave no picture for the check; whether a recording itself would
+      work there is not known
+- [ ] A window that is moved to another desktop while it is recorded: does the picture go on,
+      and is the warning ("minimized") wrong there?
 - [ ] A protected video: the check before the start refuses a black picture
 
 ### Choosing the window
