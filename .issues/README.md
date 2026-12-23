@@ -54,3 +54,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [32](0032-test-docstrings.md) | Describe every test file and test | done |
 | [33](0033-video-black-in-a-window.md) | Notice a protected video that is black in only a part of the picture | open |
 | [34](0034-immutable-releases-and-attestations.md) | Make releases immutable and prove where the files come from | open |
+| [35](0035-adjust-the-crop-frame.md) | Adjust the crop frame after drawing it | open |
