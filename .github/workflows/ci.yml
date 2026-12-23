@@ -75,10 +75,6 @@ jobs:
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
         python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
-        # One version only: runners with macOS can be long in coming.
-        include:
-          - os: macos-latest
-            python-version: "3.14"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +86,29 @@ jobs:
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        # The gui extra: without Flet the tests of the window would be skipped.
+        run: uv sync --frozen --extra gui
+
+      - name: Run tests
+        run: uv run pytest -q
+
+  # Not part of ci-ok: runners with macOS can be long in coming, and a job that gets none is
+  # cancelled. One version only for the same reason. Look at the result before a release.
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
 
       - name: Install dependencies
         # The gui extra: without Flet the tests of the window would be skipped.
