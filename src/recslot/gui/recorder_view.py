@@ -155,6 +155,7 @@ class RecorderPanel:
         self.sound = ft.Dropdown(
             label=t("gui.recorder.sound"),
             value=SOUND_ON if config.sound else SOUND_OFF,
+            on_select=self._select_sound,
             dense=True,
             expand=True,
             text_size=13,
@@ -316,13 +317,23 @@ class RecorderPanel:
         self.display.visible = not self._with_window
         self.window.visible = self._with_window
         self._show_note()
-        # Windows gives the sound per program, which nobody would guess from "This program".
-        self.sound.tooltip = t("gui.recorder.sound_hint") if self._with_window else None
+        self._show_sound_hint()
         what = "sound_program" if self._with_window else "sound_pc"
         self.sound.options = [
             ft.DropdownOption(key=SOUND_ON, text=t(f"gui.recorder.{what}")),
             ft.DropdownOption(key=SOUND_OFF, text=t("gui.recorder.no_sound")),
         ]
+
+    def _show_sound_hint(self) -> None:
+        # Windows gives the sound per program, which nobody would guess from "This program".
+        hint = t("gui.recorder.sound_hint") if self._with_window else None
+        if hint is None and config_module.on_mac() and self.sound.value == SOUND_ON:
+            hint = t("gui.recorder.sound_all_hint")
+        self.sound.tooltip = hint
+
+    def _select_sound(self, e: ft.Event[ft.Dropdown]) -> None:
+        self._show_sound_hint()
+        self._on_change()
 
     def _changed(self) -> None:
         self._refresh_displays()
