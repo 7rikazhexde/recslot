@@ -244,7 +244,6 @@ title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"
 
 [gui.dialog]
-choose = "Choose"
 save_folder = "Folder to save recordings in"
 output = "Move to"
 video = "Video to process"

@@ -259,7 +259,8 @@ class RecslotApp:
             on_finish=lambda outcome, error: self.finished.put((outcome, error)),
             prompter=GuiPrompter(ask=self.ask_queue.put, dismiss=self.dismiss_queue.put),
         )
-        self.picker = MacPicker() if config_module.on_mac() else ft.FilePicker()
+        picker = ft.FilePicker()
+        self.picker = MacPicker(picker) if config_module.on_mac() else picker
         self._build(defaults_from_config(config))
         if config_error:
             self._log(t("gui.log.config_unreadable", error=config_error), "warn")

@@ -156,10 +156,12 @@ Left for later steps:
       `recslot --lang ja gui`
 - [ ] Step 4: texts that name Windows: "Windows display language" and `%USERPROFILE%` in the
       settings
-- [ ] Step 4: the dialogs to choose a folder or a video were English and could not make a
-      folder, as they belong to the Flet app. Those of `osascript` could, but were mostly
-      English too (seen by the user). recslot shows its own now, from a program that macOS
-      takes for an app that knows Japanese (`CFProcessPath`). Not yet seen by the user
+- [x] Step 4: the dialogs to choose a folder or a video were English and could not make a
+      folder, as they belong to the Flet app. macOS draws them in a language that the app
+      asking for them knows, and only a real app counts: `osascript` and Python were English
+      (seen by the user). recslot makes a small app once (`osacompile`, `codesign`) and keeps
+      it in `~/Library/Caches/recslot`. Seen in Japanese and English; a chosen folder comes
+      back. Choosing a video is not yet tried
 - [ ] Step 4: paths are shown with `%USERPROFILE%` everywhere; `~` is usual on a Mac. Such a
       path is understood since step 2, so the GUI does not make a folder of that name
 - [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the

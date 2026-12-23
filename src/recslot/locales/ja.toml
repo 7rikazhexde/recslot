@@ -243,7 +243,6 @@ title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"
 
 [gui.dialog]
-choose = "選択"
 save_folder = "録画の保存先フォルダ"
 output = "移動先"
 video = "処理する動画"
