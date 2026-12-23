@@ -67,6 +67,7 @@ from recslot.i18n import (
 )
 from recslot.log import EventLogger
 from recslot.notify import (
+    ENV_WEBHOOK_URL,
     DiscordNotifier,
     DryRunNotifier,
     Notification,
@@ -96,7 +97,7 @@ from recslot.sender import (
     UnsupportedPlatformError,
     create_sender,
 )
-from recslot.settings import save_crop_preset
+from recslot.settings import save_crop_preset, with_saved
 from recslot.state import (
     AlreadyRunningError,
     ProcessChecker,
@@ -410,7 +411,7 @@ def build_runner(
     settings = (
         None
         if args.no_notify
-        else resolve_settings(config.discord, os.environ if environ is None else environ)
+        else resolve_settings(config.discord, _notify_environ() if environ is None else environ)
     )
     notifier: Notifier | None = None
     if settings is not None and args.dry_run:
@@ -706,9 +707,16 @@ def cmd_status(
     return 0
 
 
+def _notify_environ() -> Mapping[str, str]:
+    """The environment; on a Mac with the webhook URL from the keychain, if it has none."""
+    return with_saved([ENV_WEBHOOK_URL]) if _on_a_mac() else os.environ
+
+
 def describe_notifications(config: Config, environ: Mapping[str, str] | None = None) -> str:
     try:
-        settings = resolve_settings(config.discord, os.environ if environ is None else environ)
+        settings = resolve_settings(
+            config.discord, _notify_environ() if environ is None else environ
+        )
     except NotifyError as exc:
         return t("cli.error.prefix", error=exc)
     if settings is None:
@@ -723,7 +731,7 @@ def cmd_notify(
     environ: Mapping[str, str] | None = None,
     post: Poster | None = None,
 ) -> int:
-    settings = resolve_settings(config.discord, os.environ if environ is None else environ)
+    settings = resolve_settings(config.discord, _notify_environ() if environ is None else environ)
     if settings is None:
         _print_err(t("cli.error.no_webhook"))
         return EXIT_ERROR

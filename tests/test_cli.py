@@ -432,7 +432,8 @@ def _env(tmp_path: Path) -> dict[str, str]:
     env["APPDATA"] = str(tmp_path / "roaming")
     env["PYTHONUNBUFFERED"] = "1"
     # Subprocesses must not pick up a real webhook URL or config file.
-    env.pop("RECSLOT_DISCORD_WEBHOOK_URL", None)
+    # Empty, not missing: a Mac looks in the keychain for a missing one.
+    env["RECSLOT_DISCORD_WEBHOOK_URL"] = ""
     env["APPDATA"] = str(tmp_path / "appdata")
     # An explicit folder keeps the subprocesses away from the real NVIDIA App folder.
     # It does not exist, so detection returns "unknown" at once instead of sampling.

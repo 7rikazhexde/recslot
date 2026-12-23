@@ -98,6 +98,7 @@ from recslot.settings import (
     read_raw,
     update_bot_token_env,
     update_webhook_env,
+    with_saved,
 )
 from recslot.settings import save as save_settings
 from recslot.state import Status
@@ -1851,13 +1852,7 @@ class RecslotApp:
         A window started from a shell opened before they were saved has an environment
         without them, while the settings screen reads them where they are saved.
         """
-        environ = dict(os.environ)
-        for name in (ENV_WEBHOOK_URL, ENV_BOT_TOKEN):
-            if not environ.get(name, "").strip():
-                saved = self.environment.read(name)
-                if saved:
-                    environ[name] = saved
-        return environ
+        return with_saved((ENV_WEBHOOK_URL, ENV_BOT_TOKEN), self.environment)
 
     def _log_bot(self, message: str, level: str) -> None:
         before = self.notice_count
