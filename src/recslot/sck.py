@@ -4,7 +4,9 @@ Everything here needs macOS and pyobjc, so this module is imported only where a 
 What to do with it is decided in ``sckrecord``.
 """
 
+import os
 import platform
+import subprocess
 import threading
 from pathlib import Path
 from typing import Any
@@ -216,6 +218,20 @@ class MacScreen:
                 )
             )
         return found
+
+    def launchers(self) -> frozenset[int]:
+        """The programs that started recslot: the shell, the terminal and so on."""
+        command = ["/bin/ps", "-axo", "pid=,ppid="]
+        try:
+            listed = subprocess.run(command, capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            listed = ""
+        parents = dict(map(int, line.split()) for line in listed.splitlines())
+        found, pid = {os.getpid()}, os.getppid()
+        while pid > 1 and pid not in found:
+            found.add(pid)
+            pid = parents.get(pid, 0)
+        return frozenset(found)
 
     def hidden(self, handle: int) -> bool:
         """Whether a window is open but not on the screen. Asked often, so it must be quick."""

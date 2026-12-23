@@ -3,6 +3,8 @@ the end of a recording. No Mac is needed and nothing is recorded: a fake screen 
 the last tests use the framework itself, on a Mac, and they capture nothing either.
 """
 
+import os
+import subprocess
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -71,6 +73,8 @@ class FakeScreen:
         self.pictures = [picture(dots={(50, 40): 200})]
         self.looked: list[Window | Display] = []
         self.offscreen: set[int] = set()
+        self.open_windows = [BROWSER, HIDDEN]
+        self.started_by: frozenset[int] = frozenset()
         self.opened: list[tuple[Window | Display, bool]] = []
         self.refuse: str | None = None
         self.stream: FakeStream | None = None
@@ -88,7 +92,10 @@ class FakeScreen:
         return [SIDE, MAIN]
 
     def windows(self) -> list[Window]:
-        return [BROWSER, HIDDEN]
+        return self.open_windows
+
+    def launchers(self) -> frozenset[int]:
+        return self.started_by
 
     def hidden(self, handle: int) -> bool:
         return handle in self.offscreen
@@ -210,6 +217,45 @@ class TestBefore:
         assert info.value.key == "window_hidden"
 
 
+class TestWhichWindow:
+    TERMINAL = Window(30, "recslot run --window demo", "Terminal", 300, 860, 500)
+
+    def look(self, folder: Path, target: WindowTarget, *windows: Window) -> Window | Display:
+        recorder, screen = make(folder, CaptureOptions(target))
+        screen.open_windows = list(windows)
+        screen.started_by = frozenset({self.TERMINAL.pid})
+        recorder.check()
+        return screen.looked[0]
+
+    def test_not_the_terminal_with_the_command(self, tmp_path: Path) -> None:
+        """Checks: a terminal in front whose title shows the command, and so the wanted title;
+            with and without the wanted window.
+        Expected: the wanted window; without it an error, not a recording of the terminal.
+        Notes: a real recording on a Mac showed the terminal.
+        """
+        target = WindowTarget("demo")
+        assert self.look(tmp_path, target, self.TERMINAL, BROWSER) == BROWSER
+        with pytest.raises(CaptureError) as info:
+            self.look(tmp_path, target, self.TERMINAL)
+        assert info.value.key == "window_missing"
+
+    def test_the_terminal_when_it_is_meant(self, tmp_path: Path) -> None:
+        """Checks: the whole title of the terminal, and the terminal chosen from a list.
+        Expected: the terminal.
+        """
+        whole = WindowTarget(self.TERMINAL.title)
+        listed = WindowTarget("old title", "Terminal", self.TERMINAL.handle)
+        for target in (whole, listed):
+            assert self.look(tmp_path, target, BROWSER, self.TERMINAL) == self.TERMINAL
+
+    def test_a_window_on_the_screen_comes_first(self, tmp_path: Path) -> None:
+        """Checks: a minimized window and one on the screen that both have the title.
+        Expected: the one on the screen.
+        """
+        away = Window(40, "demo - old", "Browser", 100, 800, 600, True)
+        assert self.look(tmp_path, WindowTarget("demo"), away, BROWSER) == BROWSER
+
+
 class TestRecording:
     def test_a_window(self, tmp_path: Path) -> None:
         """Checks: a window without sound, recorded and stopped.
@@ -219,6 +265,7 @@ class TestRecording:
         recorder.start(T0)
         assert screen.opened == [(BROWSER, False)]
         assert (recorder.source, recorder.sound) == ("window", False)
+        assert recorder.chosen == "Browser, 1280 x 720 points"  # not the title
         assert recorder.writing == tmp_path / NAME
         assert not recorder.ended() and not recorder.paused()
         screen.offscreen = {BROWSER.handle}
@@ -361,6 +408,18 @@ class TestFramework:
             SCK.SCRecordingOutput: ["initWithConfiguration:delegate:"],
         }.items():
             assert all(owner.instancesRespondToSelector_(name) for name in names)
+
+    def test_the_programs_that_started_it(self) -> None:
+        """Checks: the launchers seen from a program that a shell started from this test.
+        Expected: this test and the program itself, but not the first process of the system.
+        """
+        code = "from recslot.sck import MacScreen; print(*MacScreen().launchers())"
+        command = f"'{sys.executable}' -c '{code}'; true"
+        result = subprocess.run(
+            ["/bin/sh", "-c", command], capture_output=True, text=True, timeout=30
+        )
+        found = set(map(int, result.stdout.split()))
+        assert os.getpid() in found and len(found) > 2 and 1 not in found
 
     def test_a_closed_window_is_no_failure(self) -> None:
         """Checks: the watcher told that the window is gone, and that the disk is full.

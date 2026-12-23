@@ -229,6 +229,7 @@ class FfmpegRecorder:
     """One recording. ``check`` first, then ``start``, then ``stop``."""
 
     name = "ffmpeg"
+    chosen = ""
 
     def __init__(
         self,

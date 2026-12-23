@@ -187,7 +187,9 @@ To check by recording in Terminal:
 
 - [x] The main display (10 s): the user says that it was recorded well, 2026-12-23. The mouse
       pointer was not mentioned
-- [ ] A window, by a part of its title
+- [ ] A window, by a part of its title. The first try recorded Terminal: its title shows the
+      command, and so the title that was looked for. The program that started recslot is left
+      out now, unless its whole title is given; to be tried again
 - [ ] `recslot stop` and `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?

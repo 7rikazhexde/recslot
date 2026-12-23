@@ -16,7 +16,7 @@ from typing import Protocol
 from recslot.crop import CropRect
 from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, CaptureError, CaptureOptions
 from recslot.mover import unique_destination
-from recslot.screens import Display, Window
+from recslot.screens import Display, Window, WindowTarget
 
 FPS = 60
 OLDEST_MACOS = 15  # the first with SCRecordingOutput
@@ -66,6 +66,7 @@ class Screen(Protocol):
     def ask(self) -> None: ...
     def displays(self) -> list[Display]: ...
     def windows(self) -> list[Window]: ...
+    def launchers(self) -> frozenset[int]: ...  # the programs that started recslot
     def hidden(self, handle: int) -> bool: ...
     def picture(self, source: Window | Display) -> Picture: ...
     def open(self, source: Window | Display, path: Path, sound: bool) -> Stream: ...
@@ -94,6 +95,7 @@ class ScreenCaptureKitRecorder:
         self.folder = folder
         self.path: Path | None = None  # the finished recording
         self.sound_problem: str | None = None  # macOS records both or nothing
+        self.chosen = ""
         self._make_screen = screen
         self._sleep = sleep
         self._opened: Screen | None = None
@@ -148,15 +150,31 @@ class ScreenCaptureKitRecorder:
     def _source(self) -> Window | Display:
         target = self.options.window
         if target is not None:
-            window = target.find(self._screen.windows())
+            window = target.find(self._candidates(target))
             if window is None:
                 raise CaptureError("window_missing")
+            # Without the title, which may be private.
+            self.chosen = f"{window.program}, {window.width} x {window.height} points"
             return window
         number = self.options.display
         for display in self._screen.displays():
             if display.number == number or (not number and display.primary):
+                size = f"{display.width} x {display.height} points"
+                self.chosen = f"display {display.number}, {size}"
                 return display
         raise CaptureError("display_missing", number=number or 1)
+
+    def _candidates(self, target: WindowTarget) -> list[Window]:
+        """The windows that ``target`` may mean, those on the screen first.
+
+        A terminal shows the command it runs in its title, so ``--window demo`` would find the
+        terminal itself. It counts only when its whole title was given.
+        """
+        windows = sorted(self._screen.windows(), key=lambda window: window.minimized)
+        if target.handle:  # chosen from a list
+            return windows
+        launchers, wanted = self._screen.launchers(), target.title.lower()
+        return [w for w in windows if w.pid not in launchers or w.title.lower() == wanted]
 
     # ------------------------------------------------------------- recording
 

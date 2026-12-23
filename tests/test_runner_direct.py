@@ -21,6 +21,7 @@ STOP = START + timedelta(minutes=30)
 
 class FakeRecorder:
     name = "ffmpeg"
+    chosen = ""
     source = "window"
     sound = True
 
@@ -234,6 +235,16 @@ def test_dry_run_records_nothing(direct: Direct) -> None:
     """
     assert direct.runner(dry_run=True).run() is Outcome.COMPLETED
     assert direct.recorder.calls == []
+
+
+def test_the_log_names_what_was_found(direct: Direct) -> None:
+    """Checks: a recorder that tells which program it found.
+    Expected: the check and the start name it, so that a wrong window is noticed.
+    """
+    direct.recorder.chosen = "Browser, 1280 x 720 points"
+    direct.runner().run()
+    for text in ("the picture can be recorded", "recording started (ffmpeg)"):
+        assert f"{text}: Browser, 1280 x 720 points" in direct.harness.log
 
 
 class TestConfig:
