@@ -8,6 +8,7 @@ from pathlib import Path
 
 import flet as ft
 
+from recslot import config
 from recslot.crop import JobState, JobStatus, format_duration
 from recslot.home import hide_home
 from recslot.i18n import t
@@ -140,7 +141,10 @@ class _Row:
         self.file_button = ft.IconButton(
             ft.Icons.VIDEO_FILE_OUTLINED,
             icon_size=16,
-            tooltip=t("gui.queue.show_file", name=output.name),
+            tooltip=t(
+                "gui.queue.show_in_finder" if config.on_mac() else "gui.queue.show_file",
+                name=output.name,
+            ),
             visible=False,
             on_click=lambda e: on_open(output),
             style=ft.ButtonStyle(padding=4),
