@@ -1,37 +1,35 @@
-"""The dialogs of macOS to choose a folder or a video. No dialog opens: a fake stands in for the
-one of macOS, and on a Mac the scripts are only compiled.
+"""The dialogs of macOS to choose a folder or a video. No dialog opens: a fake stands in for it,
+and on a Mac it is only made, not shown.
 """
 
 import asyncio
-import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
-from recslot.gui import macpicker
-from recslot.gui.macpicker import MacPicker, PickedFile
+from recslot.gui.macpicker import MacPicker, PickedFile, run_as_app
+from recslot.i18n import LANGUAGES
+
+ON_A_MAC = pytest.mark.skipif(sys.platform != "darwin", reason="the dialogs are macOS only")
 
 
 def picker(answer: str | None) -> tuple[MacPicker, list[tuple[str, ...]]]:
     asked: list[tuple[str, ...]] = []
 
-    async def run(script: str, *arguments: str) -> str | None:
-        asked.append(arguments)
+    async def show(title: str, *extensions: str) -> str | None:
+        asked.append((title, *extensions))
         return answer
 
-    return MacPicker(run), asked
+    return MacPicker(show), asked
 
 
-@pytest.mark.parametrize(
-    ("answer", "expected"), [("/Users/a/Movies/", "/Users/a/Movies"), ("/", "/"), (None, None)]
-)
-def test_a_folder(answer: str | None, expected: str | None) -> None:
-    """Checks: a chosen folder, which macOS ends with a slash, the whole disk, and cancel.
-    Expected: the folder without that slash, "/", and None.
+@pytest.mark.parametrize("answer", ["/Users/a/Movies", None])
+def test_a_folder(answer: str | None) -> None:
+    """Checks: a chosen folder, and cancel.
+    Expected: the folder, and None; no extensions are asked for.
     """
     chosen, asked = picker(answer)
-    assert asyncio.run(chosen.get_directory_path(dialog_title="Folder")) == expected
+    assert asyncio.run(chosen.get_directory_path(dialog_title="Folder")) == answer
     assert asked == [("Folder",)]
 
 
@@ -47,15 +45,35 @@ def test_a_video() -> None:
     assert asyncio.run(chosen.pick_files(dialog_title="Video", allowed_extensions=["mp4"])) == []
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="osascript is macOS only")
-def test_the_scripts(tmp_path: Path) -> None:
-    """Checks: both scripts compiled, and small scripts run in place of the dialogs.
-    Expected: macOS accepts them; the answer comes back whole, and an error counts as cancelled.
-    Notes: opens no dialog.
+@ON_A_MAC
+@pytest.mark.parametrize(
+    "language", [pytest.param(code, marks=pytest.mark.lang(code)) for code in LANGUAGES]
+)
+def test_the_language(language: str) -> None:
+    """Checks: which language macOS chooses for the dialog, for each language of recslot.
+    Expected: the same one, both for the program and for the parts of macOS in the dialog.
+    Notes: Python alone gets English, whatever the Mac is set to.
     """
-    for script in (macpicker._FOLDER, macpicker._FILE):
-        command = ["/usr/bin/osacompile", "-o", str(tmp_path / "a.scpt"), "-e", script]
-        assert subprocess.run(command, capture_output=True, timeout=30).returncode == 0
-    echo = "on run argv\nreturn item 1 of argv\nend run"
-    assert asyncio.run(macpicker._osascript(echo, '録画 "a" ')) == '録画 "a" '
-    assert asyncio.run(macpicker._osascript("error number -128")) is None
+    ask = (
+        "import AppKit, Foundation as F; b = F.NSBundle; "
+        "parts = b.mainBundle(), b.bundleForClass_(AppKit.NSOpenPanel); "
+        "print(*(p.preferredLocalizations()[0] for p in parts))"
+    )
+    assert asyncio.run(run_as_app("-c", ask)) == f"{language} {language}"
+
+
+@ON_A_MAC
+@pytest.mark.parametrize("extensions", [[], ["mp4", "mov"]])
+def test_what_can_be_chosen(extensions: list[str]) -> None:
+    """Checks: the dialog made for a folder and for a video, without showing it.
+    Expected: folders only, with a button for a new one; or files only.
+    """
+    make = (
+        "import AppKit; from recslot.gui.macpanel import make_panel; "
+        "AppKit.NSApplication.sharedApplication(); "
+        f"p = make_panel('Title', 'Choose', {extensions}); "
+        "print(p.canChooseDirectories(), p.canCreateDirectories(), p.canChooseFiles(), p.prompt())"
+    )
+    folder = not extensions
+    expected = f"{folder} {folder} {not folder} Choose"
+    assert asyncio.run(run_as_app("-c", make)) == expected
