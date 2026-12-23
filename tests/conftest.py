@@ -31,6 +31,7 @@ def _test_home(monkeypatch: pytest.MonkeyPatch) -> None:
     """Output hides the home folder; give tests a fixed one instead of the real one."""
     monkeypatch.setenv("USERPROFILE", TEST_HOME)
     monkeypatch.setenv("HOME", TEST_HOME)
+    monkeypatch.setattr("recslot.home.HOME_VARIABLE", "%USERPROFILE%")  # as on Windows
 
 
 def pytest_configure(config: pytest.Config) -> None:
