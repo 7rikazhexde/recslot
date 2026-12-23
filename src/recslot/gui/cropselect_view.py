@@ -10,6 +10,7 @@ from pathlib import Path
 
 import flet as ft
 
+from recslot import config as config_file
 from recslot.config import Config
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
 from recslot.cropdetect import CropDetector, DetectError
@@ -36,6 +37,8 @@ SIDE_HEIGHT = 370
 # The dialog's content besides the frame, and the window besides that content.
 CONTENT_WIDTH = 226
 CONTENT_HEIGHT = 210
+# The note about the corners (two lines), which is shown on a Mac only.
+NOTE_HEIGHT = 46
 OUTER_WIDTH = 104
 OUTER_HEIGHT = 230
 # Narrower, the slider would be too short. It is what the smallest window has room for.
@@ -61,11 +64,26 @@ def frame_size(
     return video_width * factor, video_height * factor
 
 
-def content_size(frame_width: float, frame_height: float) -> tuple[float, float]:
+def corner_note() -> ft.Row | None:
+    """On a Mac: why a recorded window has black corners, and how to leave them out."""
+    if not config_file.on_mac():
+        return None
+    return ft.Row(
+        [
+            ft.Icon(ft.Icons.INFO_OUTLINE, size=18),
+            ft.Text(t("select.corners"), size=12, expand=True),
+        ],
+        spacing=8,
+    )
+
+
+def content_size(
+    frame_width: float, frame_height: float, note_height: float = 0
+) -> tuple[float, float]:
     """The size of the dialog's content around a frame of this size."""
     return (
         max(frame_width + CONTENT_WIDTH, MIN_CONTENT_WIDTH),
-        max(frame_height, SIDE_HEIGHT) + CONTENT_HEIGHT,
+        max(frame_height, SIDE_HEIGHT) + CONTENT_HEIGHT + note_height,
     )
 
 
@@ -99,6 +117,8 @@ class CropSelectDialog:
         self.loading = False
         self.window = WindowRoom(page)
         self.closed = False
+        self.note = corner_note()
+        self.note_height = NOTE_HEIGHT if self.note is not None else 0
 
     # ------------------------------------------------------------------ build
 
@@ -234,6 +254,7 @@ class CropSelectDialog:
                             selectable=True,
                         ),
                         ft.Text(t("select.help"), size=12),
+                        *([self.note] if self.note is not None else []),
                         ft.Row(
                             [self.surface, side],
                             spacing=16,
@@ -286,17 +307,18 @@ class CropSelectDialog:
 
     def _fit(self, facts: VideoFacts) -> tuple[float, float]:
         """Fit the dialog to the video and the window to the dialog; return the frame's size."""
-        content = content_size(*frame_size(facts.width, facts.height))
+        content = content_size(*frame_size(facts.width, facts.height), self.note_height)
         window = self.window.enlarge(content[0] + OUTER_WIDTH, content[1] + OUTER_HEIGHT)
         # Less than asked for on a small screen.
         frame = frame_size(
             facts.width,
             facts.height,
             window[0] - OUTER_WIDTH - CONTENT_WIDTH,
-            max(window[1] - OUTER_HEIGHT - CONTENT_HEIGHT, SIDE_HEIGHT),
+            max(window[1] - OUTER_HEIGHT - CONTENT_HEIGHT - self.note_height, SIDE_HEIGHT),
         )
         assert isinstance(self.dialog.content, ft.Container)
-        self.dialog.content.width, self.dialog.content.height = content_size(*frame)
+        size = content_size(*frame, self.note_height)
+        self.dialog.content.width, self.dialog.content.height = size
         return frame
 
     async def _load_at(self, seconds: float) -> None:

@@ -265,6 +265,7 @@ after = "Close when done"
 [select]
 title = "Select the crop area"
 help = "Drag over the image to select the area. You can also edit the numbers (in the original video's coordinates). The magnifier on the right shows the area around the cursor at 4x."
+corners = "Black corners are normal on macOS, not a fault: windows have round corners, so a rectangular recording has black gaps.\nIf the video reaches the edge, they stay after cropping: draw the frame a little inside, save it as a preset and crop with it."
 preset_name = "Preset name"
 detect_tooltip = "Detect the moving area and put it in the selection"
 save = "Save as preset"
