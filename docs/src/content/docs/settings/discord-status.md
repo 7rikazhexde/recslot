@@ -15,7 +15,7 @@ during a long recording.
 | Item | Content |
 | --- | --- |
 | Reservation | None, waiting to record, recording, or saving the recording |
-| Recorder | NVIDIA App or ffmpeg. With ffmpeg, also whether a window or the whole screen is recorded, and the sound. The title of the window is not included |
+| Recorder | NVIDIA App or ffmpeg on Windows, ScreenCaptureKit on macOS. Except with NVIDIA App, also whether a window or the whole screen is recorded, and the sound. The title of the window is not included |
 | Times | Start, planned stop, time left |
 | Recording file | Whether it is still being written, and its size |
 | Video processing | How many are running and waiting, progress and about how long is left |
@@ -55,7 +55,12 @@ leaked, reset it in the Developer Portal; the old one then stops working.
 2. Paste them into "Bot token" and "Discord user ID", then press "Save".
 3. Open the settings again and check that the state is "connected".
 
-The token is saved in the user environment variable `RECSLOT_DISCORD_BOT_TOKEN`. The token and
+Where the token is saved depends on the system.
+
+- **On Windows**: the user environment variable `RECSLOT_DISCORD_BOT_TOKEN`
+- **On macOS**: the keychain, under the name `recslot`
+
+The token and
 the user ID always show as `XXXX` and are never logged. The user ID is saved under `[discord_bot]` in `config.toml`:
 
 ```toml
@@ -70,6 +75,11 @@ Send this command in the server with the bot, or in a direct message to it:
 ```text
 /status
 ```
+
+## Use it on two or more computers
+
+When two computers use the same bot at the same time, only one of them answers `/status`. Make a bot for each
+computer, for example for a Windows PC and a Mac.
 
 ## When it does not work
 

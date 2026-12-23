@@ -19,9 +19,10 @@ export default defineConfig({
       // Adds the privacy links, the consent banner and the analytics behind it.
       components: { Footer: "./src/components/Footer.astro" },
       description:
-        "Schedule screen recordings on Windows, then crop and resize them on the GPU.",
+        "Schedule screen recordings on Windows and macOS, then crop and resize them.",
       logo: { src: "./src/assets/recslot.png" },
       favicon: "/favicon.ico",
+      customCss: ["./src/styles/tables.css"],
       social: [
         { icon: "github", label: "GitHub", href: "https://github.com/7rikazhexde/recslot" },
       ],
@@ -41,7 +42,6 @@ export default defineConfig({
             { slug: "getting-started/overview" },
             { slug: "getting-started/installation" },
             { slug: "getting-started/recorders" },
-            { slug: "getting-started/macos" },
           ],
         },
         {

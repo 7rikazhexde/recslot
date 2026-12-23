@@ -3,6 +3,10 @@ config:
   # The Japanese README is written one sentence per line, and table cells hold
   # whole sentences, so a line-length limit does not fit either README.
   MD013: false
+  # The docs say what differs under "On Windows" and "On macOS" in several sections of a
+  # page. Only headings next to each other must differ.
+  MD024:
+    siblings_only: true
   # The READMEs open with HTML: a <picture> banner that follows the dark/light
   # theme, and a centred row of badges. The docs site embeds short videos,
   # and wraps a light and a dark diagram in a <div> each. Allow only those elements.

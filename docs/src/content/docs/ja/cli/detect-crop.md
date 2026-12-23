@@ -17,7 +17,7 @@ title: クロップ範囲の解析（recslot detect-crop）
 次の例では、`video.mp4` の範囲を調べて表示します。
 あわせて、範囲を赤枠で描いた確認用の画像を、動画と同じフォルダの `video_detect.png` に書き出します。
 
-```powershell
+```sh
 recslot detect-crop video.mp4
 ```
 
@@ -26,7 +26,7 @@ recslot detect-crop video.mp4
 `--save-preset` を付けると、見つけた範囲を設定ファイルの `[crop.presets]` に保存します。
 次の例では、`game` という名前で保存します。
 
-```powershell
+```sh
 recslot detect-crop video.mp4 --save-preset game
 ```
 
@@ -37,7 +37,7 @@ recslot detect-crop video.mp4 --save-preset game
 動画の一部だけで映像が動いている場合は、`--start` と `--end`（秒）で区間を指定します。
 次の例では、60 秒目から 120 秒目までを、`interval` の方式だけで調べます。
 
-```powershell
+```sh
 recslot detect-crop video.mp4 --method interval --start 60 --end 120
 ```
 
@@ -70,6 +70,7 @@ recslot detect-crop video.mp4 --method interval --start 60 --end 120
 | `--save-masks` | 各方式が「変化あり」とした画素を白で描いた画像を `名前_mask_方式.png` に書き出す |
 | `--save-preset NAME` | 結果を `config.toml` の `[crop.presets]` に保存する |
 
-解析は ffmpeg が行い、優先度を「通常以下」にして裏で動きます。
+解析は ffmpeg が裏で行います。
+Windows の場合は、優先度を「通常以下」にします。
 `auto` はプリセット名には使えません。
 確認用の画像（`名前_detect.png`、`名前_mask_方式.png`）は、確かめ終わったら消してかまいません。

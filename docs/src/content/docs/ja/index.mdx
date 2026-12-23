@@ -1,13 +1,13 @@
 ---
 title: recslot
-description: Windows で NVIDIA App か ffmpeg での録画を予約し、録画した動画を GPU でクロップ、リサイズします。
+description: Windows と macOS で画面の録画を予約し、録画した動画をクロップ、リサイズします。
 template: doc
 # Not in the sidebar, so the footer link to the first page is set here.
 next:
   link: /recslot/ja/getting-started/overview/
   label: 概要
 hero:
-  tagline: 指定した時刻に録画を開始、停止し、終わったら GPU でクロップ、リサイズします。
+  tagline: 指定した時刻に録画を開始、停止し、終わったらクロップ、リサイズします。
   image:
     file: ../../../assets/recslot.png
   actions:
@@ -25,16 +25,19 @@ import IconLinkCard from "../../../components/IconLinkCard.astro";
 
 recslot は、開始時刻に録画を始め、停止時刻（または指定した録画時間の経過後）に止めます。
 録画が終わったら、続けてクロップとリサイズもできます。
-録画には、[NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) か ffmpeg を使います（[録画ソフトの選び方](/recslot/ja/getting-started/recorders/)）。
+
+- **Windows の場合**：[NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) か ffmpeg で録画します。
+- **macOS の場合**：macOS の機能である ScreenCaptureKit で録画します。
+
+詳細は[録画ソフトの選び方](/recslot/ja/getting-started/recorders/)を参照してください。
 
 <CardGrid>
   <IconLinkCard title="予約録画" icon="seti:clock" href="/recslot/ja/gui/overview/">
     ウィンドウで、開始時刻と、停止時刻または録画時間を指定します。
-    開始の前に、すでに録画中でないかを確認します。
   </IconLinkCard>
-  <IconLinkCard title="GPU でのクロップとリサイズ" icon="seti:image" href="/recslot/ja/gui/crop-and-resize/">
+  <IconLinkCard title="クロップとリサイズ" icon="seti:image" href="/recslot/ja/gui/crop-and-resize/">
     プリセット、フレームを見ながら選んだ範囲、自動で解析した範囲のどれかでクロップし、リサイズします。
-    デコードとエンコードは GPU で行います。
+    Windows では NVIDIA GPU、macOS では VideoToolbox を使います。
   </IconLinkCard>
   <IconLinkCard title="CLI" icon="laptop" href="/recslot/ja/cli/run/">
     ウィンドウでできることは、recslot コマンドでもできます。

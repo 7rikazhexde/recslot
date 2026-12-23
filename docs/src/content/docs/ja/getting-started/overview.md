@@ -2,25 +2,58 @@
 title: 概要
 ---
 
-recslot は、NVIDIA App か ffmpeg での録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Windows 用の Python ツールです。
+recslot は、画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Python ツールです。
+Windows と macOS で使えます（macOS は 0.8.0 より後の版）。
 
 ## 機能
 
-- **予約録画**：指定した時刻に、NVIDIA App か ffmpeg で画面を録画する（[録画ソフトの選び方](/recslot/ja/getting-started/recorders/)）
+- **予約録画**：指定した時刻に画面を録画する
 - **crop処理、resize処理**：指定した動画から必要な範囲を切り出し、サイズを小さくする
 - **Discord への通知**：録画の開始と終了を知らせる（任意）
 - **Discord の `/status`**：離れた場所から録画の状態を確かめる（任意、GUI のみ）
 
+OS によって違うのは、主に次の点です。
+
+| | Windows の場合 | macOS の場合 |
+| --- | --- | --- |
+| 録画ソフト（[選び方](/recslot/ja/getting-started/recorders/)） | NVIDIA App か ffmpeg | ScreenCaptureKit（macOS の機能） |
+| [録画中の消音](/recslot/ja/getting-started/recorders/#録画中にスピーカーの音を消す) | なし | あり |
+| crop処理と resize処理に使うもの | NVIDIA GPU | Mac の動画処理機能（VideoToolbox） |
+
+## 動作環境
+
+### Windows の場合
+
+| 必要なもの | 用途 |
+| --- | --- |
+| Windows 10 または 11 | recslot の実行 |
+| NVIDIA GPU | 録画、crop処理、resize処理 |
+| [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) | NVIDIA App での録画 |
+| `ffmpeg` と `ffprobe`（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | crop処理、resize処理（5.1 以降）、ffmpeg での録画（`gfxcapture` を含む 8.1 以降） |
+| Python 3.12 以上 | uv か pip でインストールする場合（インストーラーには同梱） |
+
+### macOS の場合
+
+| 必要なもの | 用途 |
+| --- | --- |
+| Apple シリコンの Mac と macOS 15 以降 | recslot の実行、録画 |
+| `ffmpeg` と `ffprobe`（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | crop処理、resize処理 |
+| Python 3.12 以上 | recslot の実行 |
+
 ## 提供形態
 
-| | GUI | CLI |
+| | Windows の場合 | macOS の場合 |
 | --- | --- | --- |
-| 配布 | [Windows のインストーラー](https://github.com/7rikazhexde/recslot/releases/latest)（exe） | [PyPI](https://pypi.org/project/recslot/) のパッケージ |
-| 起動 | スタートメニュー | `recslot` コマンド |
+| GUI の配布 | [インストーラー](https://github.com/7rikazhexde/recslot/releases/latest)（exe）、[PyPI](https://pypi.org/project/recslot/) のパッケージ | [PyPI](https://pypi.org/project/recslot/) のパッケージ |
+| GUI の起動 | スタートメニュー、または `recslot-gui` コマンド | `recslot-gui` コマンド |
+| CLI の配布 | [PyPI](https://pypi.org/project/recslot/) のパッケージ | [PyPI](https://pypi.org/project/recslot/) のパッケージ |
+| CLI の起動 | `recslot` コマンド | `recslot` コマンド |
 
-機能は同じで、設定も共通です。
+GUI と CLI の設定は共通です。
 
 ## 使用例
+
+画像は Windows のものです。
 
 ### GUI
 
@@ -32,35 +65,20 @@ recslot は、NVIDIA App か ffmpeg での録画を予約し、録画した動�
 ### CLI
 
 `recslot run` で予約します。
-次の例は、`--dry-run` を付けて、キーを送らずに流れを確かめています。
+次の例は、`--dry-run` を付けて、録画せずに流れを確かめています。
 詳細は [CLI の予約録画](/recslot/ja/cli/run/)を参照してください。
 
 ![ターミナルで recslot run を実行した画面。開始と停止のログが表示されている。](../../../../assets/screenshots/cli-run.png)
 
 ## 処理の流れ
 
-次の表は、NVIDIA App で録画する場合の流れです。
-ffmpeg で録画する場合は、ホットキーを使わず、recslot が ffmpeg を直接動かします。
-
-| | recslot の動き | 詳細 |
+| | Windows の NVIDIA App の場合 | Windows の ffmpeg、macOS の場合 |
 | --- | --- | --- |
-| 1. 確認 | すでに録画中でないかを調べる | [注意事項](/recslot/ja/reference/notes/) |
-| 2. 開始 | 開始時刻に、NVIDIA App の録画のホットキーを送る | [予約録画](/recslot/ja/cli/run/) |
-| 3. 停止 | 停止時刻に、もう一度ホットキーを送る | [予約録画](/recslot/ja/cli/run/) |
-| 4. 動画の特定 | NVIDIA App のギャラリーのフォルダから、新しいファイルを見つける | [録画の保存先](/recslot/ja/settings/recording-folder/) |
-| 5. crop処理、resize処理 | GPU で ffmpeg を実行し、別のファイルに保存する。元の録画は残る | [GUI](/recslot/ja/gui/crop-and-resize/)、[CLI](/recslot/ja/cli/crop-and-resize/) |
+| 1. 確認 | [すでに録画中でないか](/recslot/ja/reference/notes/#録画中かどうかの推定)を調べる | [画面を録画できるか](/recslot/ja/getting-started/recorders/#録画できないとき)を調べる |
+| 2. 開始 | 開始時刻に、録画のホットキーを送る | 開始時刻に、recslot が録画を始める |
+| 3. 停止 | 停止時刻に、もう一度ホットキーを送る | 停止時刻に、recslot が録画を止める |
+| 4. 動画の特定 | NVIDIA App のギャラリーのフォルダから、新しいファイルを見つける | recslot が保存したファイルを使う |
+| 5. crop処理、resize処理 | ffmpeg で処理し、別のファイルに保存する。元の録画は残る | 同じ |
 
-ホットキーはトグル動作で、開始と停止に同じキーを使います。
+NVIDIA App のホットキーはトグル動作で、開始と停止に同じキーを使います。
 そのため、最初に録画中でないかを確かめます。
-
-## 動作環境
-
-Windows の場合です。
-Mac については、[Mac で使う](/recslot/ja/getting-started/macos/)を参照してください。
-
-| | 用途 |
-| --- | --- |
-| Windows 10 または 11 | recslot の実行 |
-| [NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) と NVIDIA GPU | NVIDIA App での録画 |
-| `ffmpeg` と `ffprobe`（`PATH` の設定が必要。[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）と NVIDIA GPU | crop処理、resize処理（ffmpeg 5.1 以降）、ffmpeg での録画（`gfxcapture` を含む ffmpeg 8.1 以降） |
-| Python 3.12 以上 | CLI のみ（exe には同梱） |

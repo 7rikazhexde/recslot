@@ -53,9 +53,11 @@ Only versions are copied, no folder names or settings.
 If your version has no **Versions** button, or you only use the CLI, show the version of recslot
 with this command and write the result:
 
-```powershell
+```sh
 recslot --version
 ```
+
+Also write the name and version of your system.
 
 ## Copy the log
 
@@ -66,5 +68,5 @@ to the problem. The log is gone once the window is closed, so copy it before tha
 With the CLI, copy what the terminal shows. If you ran recslot with `--log-file`, that file
 has the same log.
 
-The log shows your user folder as `%USERPROFILE%` and masks the webhook URL. Other folder names and
+The log shows your home folder as `%USERPROFILE%` on Windows and `$HOME` on macOS, and masks the webhook URL. Other folder names and
 video file names stay as they are, so check them before you paste.

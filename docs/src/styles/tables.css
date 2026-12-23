@@ -1,0 +1,9 @@
+/* Next to wide columns the first one shrank to a single Japanese character per line. */
+.sl-markdown-content :is(th, td):first-child:not(:only-child) {
+  min-width: 5.5em;
+}
+
+/* A long path must not push the last column out of the page. */
+.sl-markdown-content td code {
+  overflow-wrap: anywhere;
+}

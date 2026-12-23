@@ -8,25 +8,25 @@ The version and the packages of this project are managed with [uv](https://docs.
 
 Download the source code.
 
-```powershell
+```sh
 git clone https://github.com/7rikazhexde/recslot.git
 ```
 
 Move to its folder.
 
-```powershell
+```sh
 cd recslot
 ```
 
 Create the development environment, with the packages for the GUI.
 
-```powershell
+```sh
 uv sync --extra gui
 ```
 
 Run the checks automatically before every commit and on every commit message.
 
-```powershell
+```sh
 uv run prek install
 ```
 
@@ -40,8 +40,9 @@ uv run prek install
 | Test only what changed | `uv run pytest --testmon` |
 | Lint | `uv run ruff check` |
 | Format | `uv run ruff format` |
-| Run all checks | `scripts\check.ps1` |
-| Build the installer | `uv run python packaging/windows/build.py` |
+| Run all checks (on Windows) | `scripts\check.ps1` |
+| Run all checks (on macOS) | `uv run prek run --all-files` and `uv run pytest` |
+| Build the installer (on Windows) | `uv run python packaging/windows/build.py` |
 | Show this site (in `docs/`) | `npm ci`, then `npm run dev` |
 
 - `--testmon` follows Python code only. Run all tests before a commit.
@@ -81,14 +82,14 @@ file. A finding names the file, the line and the kind, never the value, as CI lo
 
 After adding or retaking a picture or a video, look at all of it, then record it:
 
-```powershell
+```sh
 uv run python scripts/check_secrets.py --reviewed docs/src/assets/screenshots/gui-en.png
 ```
 
 The record is a hash per file in `.github/reviewed-media.json`. A pull request description does not
 go through the hooks, so check it before creating the pull request:
 
-```powershell
+```sh
 uv run python scripts/check_secrets.py --message PR_BODY.md
 ```
 
@@ -96,44 +97,52 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
 
 1. Check the next version and the notes with a dry run.
 
-   ```powershell
+   ```sh
    gh workflow run semantic-release.yml -f dry_run=true
    ```
 
 2. Release. The version comes from the gitmoji of the commits, and the installer and the Python
    packages are attached before the release is published.
 
-   ```powershell
+   ```sh
    gh workflow run semantic-release.yml
    ```
 
 3. Pull the release commit.
 
-   ```powershell
+   ```sh
    git pull --ff-only
    ```
 
 4. Remove the packages of the last release from `dist`.
 
-   ```powershell
-   Remove-Item dist -Recurse
-   ```
+   - **On Windows**:
+
+     ```powershell
+     Remove-Item dist -Recurse
+     ```
+
+   - **On macOS**:
+
+     ```sh
+     rm -r dist
+     ```
 
 5. Download the packages of the release to `dist`.
 
-   ```powershell
+   ```sh
    gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
    ```
 
 6. Publish those files to PyPI, without building them again.
 
-   ```powershell
+   ```sh
    uv run python scripts/publish_to_pypi.py --skip-build
    ```
 
 If a build failed, the release is still a draft. Build and attach the files again, and publish the release.
 
-```powershell
+```sh
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
 

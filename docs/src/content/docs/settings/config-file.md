@@ -2,26 +2,47 @@
 title: Configuration file
 ---
 
-`%APPDATA%\recslot\config.toml` (optional). CLI options take precedence. Installing recslot does not
+The configuration file is optional. It is here:
+
+- **On Windows**: `%APPDATA%\recslot\config.toml`
+- **On macOS**: `$HOME/.config/recslot/config.toml`
+
+CLI options take precedence. Installing recslot does not
 create it: the first **Save** in the GUI settings does.
 
+## Common settings
+
 ```toml
-hotkey = "alt+f9"
-stop_hotkey = "alt+f9"
-watch_dir = "%USERPROFILE%\\Videos"   # used only if the NVIDIA App setting cannot be read
 lead = 10
 margin = "1s"         # or a number of seconds, e.g. 1.5
 language = "ja"       # display language: "ja" or "en"
 ```
 
-`watch_dir` may contain environment variables such as `%USERPROFILE%`.
+For the other tables see [Recorder](#recorder),
+[Crop and resize](/recslot/cli/crop-and-resize/#presets-and-the-resize-width) and
+[Discord notifications](/recslot/settings/notifications/#what-is-posted).
 
-In everything recslot prints (the console, `--log-file`, the GUI log and Discord notifications),
-the home folder is shown as `%USERPROFILE%` (like `~` on Linux), so a pasted log does not reveal
-the Windows user name: `C:\Users\<name>\Videos` appears as `%USERPROFILE%\Videos`.
+## Settings for NVIDIA App (Windows)
+
+```toml
+hotkey = "alt+f9"
+stop_hotkey = "alt+f9"
+watch_dir = "%USERPROFILE%\\Videos"   # used only if the NVIDIA App setting cannot be read
+```
 
 Supported hotkeys: modifiers `ctrl`, `alt`, `shift`, `win` combined with `f1`-`f24`, `a`-`z` or
 `0`-`9`, joined with `+` (case-insensitive), e.g. `ctrl+shift+f9`.
+
+## How folders are written and shown
+
+A folder may contain environment variables. Everything recslot prints (the console, `--log-file`, the GUI log
+and Discord notifications) shows the home folder as a variable too, so a pasted log does not reveal your user
+name.
+
+| | On Windows | On macOS |
+| --- | --- | --- |
+| Home folder | `%USERPROFILE%` | `$HOME` |
+| Example | `%USERPROFILE%\Videos` | `$HOME/Movies` |
 
 ## Display language
 
@@ -33,8 +54,9 @@ starts, in this order:
    `recslot-gui --lang en`)
 2. The `RECSLOT_LANG` environment variable
 3. `language` in `config.toml` (also in the GUI settings screen)
-4. The Windows display language: `ja` if it is Japanese, otherwise `en`. On a Mac, the first of
-   the preferred languages in "Language & Region" that recslot has
+4. The language of the system
+   - **On Windows**: `ja` if the display language is Japanese, otherwise `en`
+   - **On macOS**: the first of the preferred languages in "Language & Region" that recslot has
 
 A language changed in the GUI settings applies when the GUI is opened again.
 Error messages from checking values (config.toml, times, hotkeys, crop values) follow the
@@ -47,11 +69,11 @@ The gear button (Settings) at the top of the GUI opens a settings screen. It sho
 `config.toml` (if the file exists) and saves your changes to it. Empty fields mean "use the
 default". Before saving, every value is checked; the previous file is kept as `config.toml.bak`.
 The file is rewritten, so comments in it are not kept.
-The file name at the top is a link that shows the file in Explorer, and says when there is no file yet.
+The file name at the top is a link that shows the file in Explorer on Windows, or in the Finder on macOS, and says when there is no file yet.
 
 ![The settings screen: Display, Recording, Discord notifications, /status on Discord, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
 
-This example sets the margin, the events to notify, the resize width and the preset "player":
+This example, from Windows, sets the margin, the events to notify, the resize width and the preset "player":
 the VLC video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
 screen is taller than the window, so the lower sections (such as Crop and resize) appear when
 you scroll; the scrollbar on the right is always shown, so that you can see there is more. The
@@ -60,27 +82,32 @@ picture joins two scrolled views to show the whole screen, without the scrollbar
 ### Display
 
 - **Display language**: the language of the GUI, notifications and messages (`language`).
-  "Automatic" follows the Windows display language (see [Display language](#display-language)).
+  "Automatic" follows the language of the system (see [Display language](#display-language)).
 
 ### Recording
 
-- **Start hotkey**: the hotkey that starts recording (`hotkey`). Empty means `alt+f9`.
-- **Stop hotkey**: the hotkey that stops recording (`stop_hotkey`). Empty means the start hotkey.
-- **Recording folder**: where the recorder saves recordings (`watch_dir`). Empty means it is read
-  from the NVIDIA App settings (see [Recording folder](/recslot/settings/recording-folder/)).
 - **Countdown (s)**: how many seconds before the start the countdown is shown (`lead`). Empty
   means 10.
-- **Margin**: send the start hotkey this much earlier and the stop hotkey this much later
-  (`margin`), such as `1s` or `1.5`. Empty means 0.
+- **Margin**: start recording this much earlier and stop this much later (`margin`), such as `1s` or `1.5`.
+  Empty means 0.
+
+On Windows there are also these fields, for NVIDIA App:
+
+- **Start hotkey**: the hotkey that starts recording (`hotkey`). Empty means `alt+f9`.
+- **Stop hotkey**: the hotkey that stops recording (`stop_hotkey`). Empty means the start hotkey.
+- **Recording folder**: where NVIDIA App saves recordings (`watch_dir`). Empty means it is read
+  from the NVIDIA App settings (see [Recording folder](/recslot/settings/recording-folder/)).
 
 ### Discord notifications
 
-- **Environment variable**: the current webhook URL, masked. If `config.toml` also has a
+The webhook URL is saved in the `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable on Windows, and in the
+keychain on macOS.
+
+- **Environment variable** (Windows) or **Keychain** (macOS): the current webhook URL, masked. If `config.toml` also has a
   `webhook_url`, that line is shown too.
-- **New webhook URL**: fill it in only to change the URL. Saving writes it to the
-  `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable. What you type is hidden.
-- **Delete the saved webhook URL**: tick it and press **Save** to delete the variable and stop the
-  notifications. It is shown only when the variable exists.
+- **New webhook URL**: fill it in only to change the URL. What you type is hidden.
+- **Delete the saved webhook URL**: tick it and press **Save** to delete the saved URL and stop the
+  notifications. It is shown only when a URL is saved.
 - **Display name**: the name shown in Discord (`username`). Empty means `recslot notify bot`.
 - **Mention (optional)**: a mention put at the start of each notification (`mention`), such as
   `<@user ID>`.
@@ -95,7 +122,7 @@ as it is.
 
 - **State**: whether the bot is connected to Discord.
 - **Bot token**: fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
-  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable.
+  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS.
 - **Discord user ID**: the ID of your own Discord account, which sends `/status` (`user_id` in
   `[discord_bot]`). Fill it in only to change it. It always shows as `XXXX`.
 - **Delete the saved bot token and user ID**: tick it and press **Save** to delete both and turn the bot
@@ -119,6 +146,16 @@ You can also pick an area while watching the video, in the
 ## Recorder
 
 The `[recorder]` table sets the recorder to use. In the GUI, these are the values the form starts with.
+
+| Key | What it sets | On Windows | On macOS |
+| --- | --- | --- | --- |
+| `name` | The recorder | `"nvidia"` (default) or `"ffmpeg"` | Only `"screencapturekit"`; can be left out |
+| `folder` | Where recslot saves what it records | Default `%USERPROFILE%\Videos\recslot`. Not used with NVIDIA App | Default `$HOME/Movies/recslot` |
+| `sound` | Whether the sound is recorded | Default `true`. Not used with NVIDIA App | Default `true` |
+| `mute` | Whether the speakers are silent while recording | No effect | Default `false` |
+
+### On Windows
+
 This records with ffmpeg and saves to `D:\recordings`.
 
 ```toml
@@ -128,15 +165,20 @@ folder = "D:\\recordings"
 sound = true
 ```
 
-- **`name`**: `"nvidia"` or `"ffmpeg"`. Default `"nvidia"`.
-- **`folder`**: where recordings made with ffmpeg are saved. Default `%USERPROFILE%\Videos\recslot`.
-- **`sound`**: whether ffmpeg records the sound. Default `true`.
-- **`mute`**: whether a Mac is silent while it records. Default `false`, and without effect on Windows.
+### On macOS
 
-On a Mac, `name` is always `"screencapturekit"` and can be left out, and `folder` is `$HOME/Movies/recslot`
-by default.
+This saves to `$HOME/recordings` and mutes the Mac while recording.
+
+```toml
+[recorder]
+folder = "$HOME/recordings"
+sound = true
+mute = true
+```
 
 ## Which files the recording check counts
+
+This is only for recorders used with a hotkey, such as NVIDIA App on Windows. It is not used on macOS.
 
 When recslot estimates whether a recording is in progress before the start, it counts only NVIDIA
 App recordings by default (see [Important notes](/recslot/reference/notes/)). For another recorder,
@@ -164,19 +206,23 @@ The files recslot makes, grouped by whether you can delete them:
 
 ### Delete at any time
 
-- **`%APPDATA%\recslot\config.toml.bak`**: a backup of the settings before the GUI last saved them
+- **`config.toml.bak`**, beside the configuration file: a backup of the settings before the GUI last saved them
 - **Processed videos**: `name_crop.mp4` and the like (the originals are kept)
 - **Preview images**: `name_detect.png` and the like, from `recslot detect-crop`
 
 ### Delete when no scheduled recording is running
 
 - **Log file**: the file given with `--log-file`
-- **`%LOCALAPPDATA%\recslot\state.json`** and **`stop.request`**: `recslot run` normally removes
+- **`state.json`** and **`stop.request`**: the state of a reservation. `recslot run` normally removes
   them itself
+  - **On Windows**: `%LOCALAPPDATA%\recslot`
+  - **On macOS**: `$HOME/.local/state/recslot`
+- **`$HOME/Library/Caches/recslot`** (macOS): the app of the GUI's window. Close the GUI before deleting it.
+  It is made again when needed
 
 ### Deleting it resets the settings
 
-- **`%APPDATA%\recslot\config.toml`**: the configuration file
+- **`config.toml`**: the configuration file; the top of this page says where it is
 
 The GUI log lives only in the window and is never saved to a file. To keep it, use "Copy all"
 (see [The GUI log](/recslot/gui/log/)).

@@ -2,12 +2,13 @@
 title: Installation
 ---
 
-This page is for Windows. For a Mac, see [Using a Mac](/recslot/getting-started/macos/).
-
 ## GUI
 
+### On Windows
+
 Use the installer (recommended): run `recslot-Setup-X.Y.Z.exe` from the
-[latest release](https://github.com/7rikazhexde/recslot/releases/latest).
+[latest release](https://github.com/7rikazhexde/recslot/releases/latest), and open recslot from the Start
+menu.
 
 :::note
 The installer is not signed. If Windows shows a warning, compare the file's SHA-256 with the `.sha256`
@@ -21,72 +22,65 @@ built by recslot's workflow on GitHub.
 gh attestation verify recslot-Setup-X.Y.Z.exe --repo 7rikazhexde/recslot
 ```
 
-[uv](https://docs.astral.sh/uv/) works too. This installs both the GUI and the CLI, and `recslot-gui` opens the GUI.
+You can also install it with uv, with the same command as on macOS below.
 
-```powershell
+### On macOS
+
+There is no installer, so use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
+
+```sh
 uv tool install "recslot[gui]"
 ```
 
-### Update the GUI
+This opens the GUI.
 
-Close recslot and run the installer of the new version. If you installed it with uv, see
-[Update the CLI](#update-the-cli).
+```sh
+recslot-gui
+```
 
-### Uninstall the GUI
-
-Use **Installed apps** in the Windows settings. If you installed it with uv, see
-[Uninstall the CLI](#uninstall-the-cli).
+Then [allow the recording](#permission-to-record-the-screen).
 
 ## CLI
 
-This installs the CLI from its [PyPI package](https://pypi.org/project/recslot/) with [uv](https://docs.astral.sh/uv/) (recommended).
+This is the same on Windows and macOS. If you installed the GUI with uv, you already have the CLI.
 
-```powershell
+This installs the [PyPI package](https://pypi.org/project/recslot/) with [uv](https://docs.astral.sh/uv/) (recommended).
+
+```sh
 uv tool install recslot
 ```
 
-This installs the same [PyPI package](https://pypi.org/project/recslot/) with pip instead.
+This installs the same package with pip instead.
 
-```powershell
+```sh
 pip install recslot
 ```
 
-### Update the CLI
+## Permission to record the screen
 
-This updates a recslot installed with uv to the latest version.
+### On Windows
 
-```powershell
-uv tool upgrade recslot
-```
+No permission is needed.
 
-This updates a recslot installed with pip to the latest version.
+### On macOS
 
-```powershell
-pip install -U recslot
-```
+The first time, macOS asks whether the screen may be recorded. The permission belongs to the app that
+starts recslot, such as Terminal.
 
-### Uninstall the CLI
-
-This removes a recslot installed with uv.
-
-```powershell
-uv tool uninstall recslot
-```
-
-This removes a recslot installed with pip.
-
-```powershell
-pip uninstall recslot
-```
+1. Open **System Settings** > **Privacy & Security** > **Screen & System Audio Recording**.
+2. Allow the app that starts recslot.
+3. Quit that app, and open it again.
 
 ## ffmpeg
 
 Both the GUI and the CLI use `ffmpeg` and `ffprobe` for the following.
 
-| What for | ffmpeg needed |
-| --- | --- |
-| Crop and resize | 5.1 or later (with NVENC and CUDA) |
-| Recording with ffmpeg | 8.1 or later (with NVENC and `gfxcapture`) |
+| What for | On Windows | On macOS |
+| --- | --- | --- |
+| Crop and resize | 5.1 or later (with NVENC and CUDA) | ffmpeg from Homebrew |
+| Recording | Only to record with ffmpeg: 8.1 or later (with NVENC and `gfxcapture`) | Not needed |
+
+### On Windows
 
 Get a build from the [ffmpeg download page](https://ffmpeg.org/download.html), and add its `bin` folder to
 `PATH`. recslot is tested with the release full build 9.1 from
@@ -103,3 +97,54 @@ To record with ffmpeg, also check that it can capture the screen. It shows `gfxc
 ```powershell
 ffmpeg -hide_banner -filters | Select-String gfxcapture
 ```
+
+### On macOS
+
+Install it with [Homebrew](https://brew.sh/). recslot is tested with ffmpeg 9.1.
+
+```sh
+brew install ffmpeg
+```
+
+## Update
+
+### With the installer (Windows)
+
+Close recslot and run the installer of the new version.
+
+### With uv or pip
+
+This updates a recslot installed with uv to the latest version.
+
+```sh
+uv tool upgrade recslot
+```
+
+This updates a recslot installed with pip to the latest version.
+
+```sh
+pip install -U recslot
+```
+
+## Uninstall
+
+### With the installer (Windows)
+
+Use **Installed apps** in the Windows settings.
+
+### With uv or pip
+
+This removes a recslot installed with uv.
+
+```sh
+uv tool uninstall recslot
+```
+
+This removes a recslot installed with pip.
+
+```sh
+pip uninstall recslot
+```
+
+The configuration file and other files stay (see
+[Files recslot makes](/recslot/settings/config-file/#files-recslot-makes)).

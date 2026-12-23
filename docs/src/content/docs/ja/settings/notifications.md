@@ -15,10 +15,20 @@ URL を知っている人は誰でも、そのチャンネルに投稿できま�
 
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
-1. 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`
-2. `%APPDATA%\recslot\config.toml` の `[notify.discord]` にある `webhook_url`
+| | Windows の場合 | macOS の場合 |
+| --- | --- | --- |
+| 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
+| 2 | 設定ファイルの `[notify.discord]` にある `webhook_url` | キーチェーンの `recslot` という項目 |
+| 3 | なし | 設定ファイルの `[notify.discord]` にある `webhook_url` |
 
-環境変数に設定するには、PowerShell で次のコマンドを実行します。
+設定するには、GUI の設定画面で「新しい Webhook URL」に貼り付けて保存します（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
+
+- **Windows の場合**：ユーザー環境変数に保存します。
+- **macOS の場合**：キーチェーンに保存します。
+
+### コマンドで設定する（Windows の場合）
+
+環境変数は、PowerShell の次のコマンドでも設定できます。
 `<id>` と `<token>` は、Discord で作った Webhook の URL に合わせて置き換えてください。
 
 ```powershell
@@ -26,7 +36,8 @@ recslot は、次の場所から URL を読み取ります（先に見つかっ�
 ```
 
 設定したあとに開いたターミナルから有効になります。
-GUI の設定画面でも、同じ環境変数を設定できます（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
+
+### URL の表示
 
 recslot が URL を表示する場所（ログ、`recslot status`、GUI、エラーメッセージ）では、`https://discord.com/api/webhooks/****/****` のように伏せて表示します。
 `https://discord.com/api/webhooks/...` 以外の URL は受け付けません。
@@ -50,28 +61,28 @@ mention = ""
 
 | イベント | 通知するとき |
 | --- | --- |
-| `start` | 開始キーを送った直後。開始時刻、停止予定時刻、録画時間、マージン |
+| `start` | 録画を始めた直後。開始時刻、停止予定時刻、録画時間、マージン |
 | `complete` | 停止して、ファイルを移動したあと。停止時刻、実際の録画時間、結果、移動したファイル |
-| `warn` | 録画中の可能性があって予約を取り消したとき、録画が途中で止まったとき、録画ファイルが見つからないとき、録画ソフトとの食い違い、ファイルを移動できなかったとき |
+| `warn` | 録画中の可能性があって予約を取り消したとき、録画が途中で止まったとき、録画ファイルが見つからないとき、録画ソフトとの食い違い、録画中のウインドウが画面に出ていないとき、ファイルを移動できなかったとき |
 | `error` | 予期しないエラー、キーを送れなかったとき |
 
-キーを送れなかったときの通知は、`error` を選んでいなくても届きます。
+Windows の NVIDIA App の場合、キーを送れなかったときの通知は、`error` を選んでいなくても届きます。
 開始キーの失敗は `start` を、停止キーの失敗は `complete` を選んでいれば通知します（[キーを送れないとき](/recslot/ja/reference/notes/#キーを送れないとき)を参照）。
 
 録画が途中で止まったときの通知は、`warn` を選んでいなくても、`complete` を選んでいれば届きます。
-録画ファイルが見つからないときの通知は、`start` を選んでいれば届きます（[録画が途中で止まったとき](/recslot/ja/reference/notes/#録画が途中で止まったとき)を参照）。
+Windows の NVIDIA App の場合、録画ファイルが見つからないときの通知は、`start` を選んでいれば届きます（[録画が途中で止まったとき](/recslot/ja/reference/notes/#録画が途中で止まったとき)を参照）。
 
 ## 通知を試す
 
 設定できたかは、テストメッセージを送って確かめます。
 
-```powershell
+```sh
 recslot notify test
 ```
 
 通知先は、`recslot status` の `Notifications:` の行に伏せ字で表示されます。
 
-```powershell
+```sh
 recslot status
 ```
 

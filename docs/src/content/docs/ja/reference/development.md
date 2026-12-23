@@ -8,25 +8,25 @@ title: 開発
 
 ソースコードをダウンロードします。
 
-```powershell
+```sh
 git clone https://github.com/7rikazhexde/recslot.git
 ```
 
 ダウンロードしたフォルダに移動します。
 
-```powershell
+```sh
 cd recslot
 ```
 
 GUI のパッケージも含めて、開発用の環境を作ります。
 
-```powershell
+```sh
 uv sync --extra gui
 ```
 
 コミットの前とコミットメッセージの確定時に、検査を自動で実行するようにします。
 
-```powershell
+```sh
 uv run prek install
 ```
 
@@ -40,8 +40,9 @@ uv run prek install
 | 変更に関係するテストだけ実行 | `uv run pytest --testmon` |
 | コードの検査 | `uv run ruff check` |
 | コードの整形 | `uv run ruff format` |
-| すべての検査 | `scripts\check.ps1` |
-| インストーラーの作成 | `uv run python packaging/windows/build.py` |
+| すべての検査（Windows の場合） | `scripts\check.ps1` |
+| すべての検査（macOS の場合） | `uv run prek run --all-files` と `uv run pytest` |
+| インストーラーの作成（Windows の場合） | `uv run python packaging/windows/build.py` |
 | このサイトの表示（`docs/` で実行） | `npm ci` のあとに `npm run dev` |
 
 - `--testmon` が追跡するのは Python のコードだけです。コミットの前には、すべてのテストを実行してください。
@@ -81,14 +82,14 @@ CI でも、すべてのファイルを調べます。
 
 画像と動画を追加したり撮り直したりしたら、全体を目で確かめてから記録します。
 
-```powershell
+```sh
 uv run python scripts/check_secrets.py --reviewed docs/src/assets/screenshots/gui-ja.png
 ```
 
 記録は `.github/reviewed-media.json` に、ファイルのハッシュとして残ります。
 pull request の本文は hook を通らないため、作る前に同じ検査をかけます。
 
-```powershell
+```sh
 uv run python scripts/check_secrets.py --message PR_BODY.md
 ```
 
@@ -96,44 +97,52 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
 
 1. 試し実行で、次の版とリリースノートを確かめます。
 
-   ```powershell
+   ```sh
    gh workflow run semantic-release.yml -f dry_run=true
    ```
 
 2. リリースします。版はコミットの gitmoji で決まり、インストーラーと Python のパッケージを添付してから公開されます。
 
-   ```powershell
+   ```sh
    gh workflow run semantic-release.yml
    ```
 
 3. リリースのコミットを取り込みます。
 
-   ```powershell
+   ```sh
    git pull --ff-only
    ```
 
 4. 前の版のパッケージが残っている `dist` を消します。
 
-   ```powershell
-   Remove-Item dist -Recurse
-   ```
+   - **Windows の場合**：
+
+     ```powershell
+     Remove-Item dist -Recurse
+     ```
+
+   - **macOS の場合**：
+
+     ```sh
+     rm -r dist
+     ```
 
 5. リリースのパッケージを `dist` にダウンロードします。
 
-   ```powershell
+   ```sh
    gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
    ```
 
 6. ダウンロードしたファイルを、作り直さずにそのまま PyPI に公開します。
 
-   ```powershell
+   ```sh
    uv run python scripts/publish_to_pypi.py --skip-build
    ```
 
 ファイルの作成に失敗した場合、リリースは下書きのままです。
 次のコマンドで、作り直して添付し、リリースを公開します。
 
-```powershell
+```sh
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
 

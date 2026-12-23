@@ -25,27 +25,27 @@
 
 [English README](https://github.com/7rikazhexde/recslot/blob/main/README.md)
 
-NVIDIA App か ffmpeg での録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Windows 用の Python ツールです。
+画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする、Windows と macOS 用の Python ツールです。
 
 <a href="https://7rikazhexde.github.io/recslot/ja/gui/overview/">
 <img alt="recslot が予約した録画の開始までカウントダウンし、録画のあとに動画をクロップしてリサイズする様子" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-ja.webp" width="960">
 </a>
 
 - **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）、Discord の `/status`（GUI）
-- **処理の流れ**：NVIDIA App か ffmpeg で録画 → ffmpeg でクロップ、リサイズ（GPU）
-- **動作環境**：Windows 10 / 11、NVIDIA GPU、ffmpeg、NVIDIA App（8.1 以降の ffmpeg で録画するなら不要。[録画ソフトの選び方](https://7rikazhexde.github.io/recslot/ja/getting-started/recorders/)）
-- **Mac**：Apple シリコンと macOS 15 以降。0.8.0 より後の版で使えます（[Mac で使う](https://7rikazhexde.github.io/recslot/ja/getting-started/macos/)）
+- **処理の流れ**：NVIDIA App か ffmpeg（Windows）、ScreenCaptureKit（macOS）で録画 → ffmpeg でクロップ、リサイズ
+- **動作環境（Windows）**：Windows 10 / 11、NVIDIA GPU、ffmpeg、NVIDIA App（8.1 以降の ffmpeg で録画するなら不要。[録画ソフトの選び方](https://7rikazhexde.github.io/recslot/ja/getting-started/recorders/)）
+- **動作環境（macOS）**：Apple シリコン、macOS 15 以降、ffmpeg（クロップとリサイズ）。0.8.0 より後の版で使えます（[概要](https://7rikazhexde.github.io/recslot/ja/getting-started/overview/#macos-の場合)）
 
 ## 📦 インストール
 
 ### GUI
 
-[最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行します（推奨）。
+Windows では、[最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行します（推奨）。
 
-[uv](https://docs.astral.sh/uv/) でもインストールできます。
+macOS の場合や、インストーラーを使わない場合は、[uv](https://docs.astral.sh/uv/) でインストールします。
 次のコマンドは、GUI と CLI の両方をインストールします。
 
-```powershell
+```sh
 uv tool install "recslot[gui]"
 ```
 
@@ -53,13 +53,13 @@ uv tool install "recslot[gui]"
 
 uv で、CLI の [PyPI のパッケージ](https://pypi.org/project/recslot/)をインストールします（推奨）。
 
-```powershell
+```sh
 uv tool install recslot
 ```
 
 pip を使う場合は、次のコマンドで同じパッケージをインストールします。
 
-```powershell
+```sh
 pip install recslot
 ```
 
@@ -72,52 +72,54 @@ pip install recslot
 ## 🚀 クイックスタート
 
 > [!CAUTION]
-> NVIDIA App は、録画の開始と停止に同じホットキーを使います。
+> Windows の NVIDIA App は、録画の開始と停止に同じホットキーを使います。
 > すでに録画中だと、開始のホットキーでその録画が止まります。
 > 録画中でないことを確かめてから始めてください。
 
 ### GUI で録画する
 
-1. スタートメニューから recslot を開きます（uv でインストールした場合は `recslot-gui`）。
+1. recslot を開きます。
+   - **Windows の場合**：スタートメニューから開きます（uv でインストールした場合は `recslot-gui`）。
+   - **macOS の場合**：ターミナルで `recslot-gui` を実行します。最初に、[画面の録画を許可](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#画面の録画の許可)してください。
 2. 開始時刻と、終了時刻または録画時間を設定します。
 3. 「予約を開始」を押します。指定した時刻に録画が始まり、終わります。
 
-録画せずに試すには、手順 3 の前に「キーを送らずに試す」にチェックを入れます。
+録画せずに試すには、手順 3 の前に、`--dry-run` と書かれた項目にチェックを入れます。
 詳細は [GUI の使い方](https://7rikazhexde.github.io/recslot/ja/gui/overview/)を参照してください。
 
 ### CLI で録画する
 
 まず、録画せずに動作を試します。
-いまから 10 秒間の予約を実行し、キーを送るはずだった時刻をログに出します。
+いまから 10 秒間の予約を実行し、開始と停止の時刻をログに出します。
 
-```powershell
+```sh
 recslot run --now --duration 10s --dry-run
 ```
 
 21:00 から 22:30 まで録画します。
 録画が終わるまで、ターミナルは開いたままにしてください。
 
-```powershell
+```sh
 recslot run --start 21:00 --end 22:30
 ```
 
 予約や録画を途中で止めるには、別のターミナルで次のコマンドを実行します。
 
-```powershell
+```sh
 recslot stop
 ```
 
-題名に「VLC」を含むウインドウを、ffmpeg で 30 分録画します。複数が一致したときや、`--window` だけを
+題名に「VLC」を含むウインドウを 30 分録画します（Windows では ffmpeg を使います）。複数が一致したときや、`--window` だけを
 指定したときは、一覧から選びます。
 
-```powershell
+```sh
 recslot run --now --duration 30m --window "VLC"
 ```
 
-録画した `video.mp4` を幅 640 に縮めて、`resized\video_resize.mp4` に書き出します。
+録画した `video.mp4` を幅 640 に縮めて、`resized/video_resize.mp4` に書き出します。
 元の動画は残ります。
 
-```powershell
+```sh
 recslot resize video.mp4 -w 640
 ```
 

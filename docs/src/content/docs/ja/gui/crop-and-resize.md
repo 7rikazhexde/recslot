@@ -43,7 +43,8 @@ VLC で再生している画面を録画すると、メニューバーと再生�
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-ja.jpg" width="984" height="922" src="/recslot/videos/process-videos-ja.mp4"></video>
 
-GPU で処理するときは、範囲の左上を 4 の倍数に、右下を偶数に、範囲の内側へ寄せます（[動画の crop処理と resize処理](/recslot/ja/cli/crop-and-resize/)を参照）。
+この例は Windows のものです。
+Windows の GPU で処理するときは、範囲の左上を 4 の倍数に、右下を偶数に、範囲の内側へ寄せます（[処理の方式](/recslot/ja/cli/crop-and-resize/#処理の方式)を参照）。
 そのため、この例の出力は 640×360 ではなく 640×358 になります。
 処理の前後で、同じ時刻のフレームを比べると次のとおりです。
 
