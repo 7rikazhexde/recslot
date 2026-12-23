@@ -49,6 +49,8 @@ def test_copied_text(monkeypatch: pytest.MonkeyPatch) -> None:
     Notes: skipped when Flet is not installed.
     """
     pytest.importorskip("flet")
+    monkeypatch.setattr(versions.sys, "platform", "win32")
+    monkeypatch.setattr(versions.platform, "system", lambda: "Windows")
     monkeypatch.setattr(versions.platform, "release", lambda: "11")
     monkeypatch.setattr(versions.platform, "version", lambda: "10.0.1")
     lines = versions.as_text(versions.tool_versions(None), "not found").split("\r\n")
@@ -56,3 +58,15 @@ def test_copied_text(monkeypatch: pytest.MonkeyPatch) -> None:
     assert lines[:2] == [f"recslot: {__version__}", f"Python: {python}"]
     assert lines[2].startswith("Flet: ")
     assert lines[3:] == ["ffmpeg: not found", "Windows: 11 (10.0.1)"]
+
+
+def test_version_of_macos(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: system_version on a Mac, with the versions of macOS and of its kernel fixed.
+    Expected: "macOS" with its own version and the processor, and nothing of the kernel.
+    """
+    monkeypatch.setattr(versions.sys, "platform", "darwin")
+    monkeypatch.setattr(versions.platform, "mac_ver", lambda: ("27.2.1", ("", "", ""), "arm64"))
+    monkeypatch.setattr(versions.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(versions.platform, "release", lambda: "27.2.0")
+    monkeypatch.setattr(versions.platform, "system", lambda: "Darwin")
+    assert versions.system_version() == ("macOS", "27.2.1 (arm64)")
