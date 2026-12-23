@@ -247,3 +247,67 @@ class TestPanel:
         """
         text = window_text(Window(1, "a" * 200, "player.exe", 1, 640, 360))
         assert "…" in text and "640" in text and len(text) < 100
+
+
+class NoScreen:
+    """A Mac that does not let recslot look at the screen."""
+
+    asked = 0
+
+    def version(self) -> int:
+        return 26
+
+    def allowed(self) -> bool:
+        return False
+
+    def ask(self) -> None:
+        self.asked += 1
+
+
+class TestPanelOnAMac:
+    def test_a_window_that_is_not_on_the_screen(self, mac: None) -> None:
+        """Checks: a window on another desktop is chosen, then it is shown.
+        Expected: it can be chosen, with a note to have it on the screen; the note goes.
+        """
+        made = Panel(RecorderConfig("screencapturekit"))
+        panel = made.choose_ffmpeg(HIDDEN)
+        options = {o.key: o for o in panel.window.options or []}
+        assert not options["30"].disabled
+        assert options["30"].text == t("gui.recorder.hidden", name="paint: paint")
+        assert panel.window_error.value == t("gui.recorder.show_it")
+        window = panel.fill(FormValues()).window
+        assert window is not None and window.handle == 30
+        made.windows[2] = Window(30, "paint", "paint.exe", 300, 800, 600)
+        assert panel.refresh(force=True) and not panel.window_error.visible
+
+    def test_no_permission(self, mac: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: macOS does not allow recslot to look at the screen, for both kinds of choice.
+        Expected: the form says what to allow and nothing starts; macOS asks the user only once.
+        """
+        screen = NoScreen()
+        monkeypatch.setattr("recslot.gui.recorder_view.mac_screen", lambda: screen)
+        panel = RecorderPanel(
+            RecorderConfig("screencapturekit"),
+            selector_width=244,
+            on_event=lambda text: None,
+            on_change=lambda: None,
+            on_pick_folder=lambda e: None,
+        )
+        reason = t("error.capture.no_permission")
+        assert panel.window_error.visible and panel.window_error.value == reason
+        with pytest.raises(FormError) as display:
+            panel.fill(FormValues())
+        panel.kind.selected = ["window"]
+        panel._select_kind(None)  # type: ignore[arg-type]
+        with pytest.raises(FormError) as window:
+            panel.fill(FormValues())
+        assert str(display.value) == str(window.value) == reason
+        assert screen.asked == 1
+
+    def test_names(self, mac: None) -> None:
+        """Checks: the sound of everything, and a program with a dot in its name.
+        Expected: it is called the Mac, not the PC; the name is not cut.
+        """
+        panel = Panel(RecorderConfig("screencapturekit")).panel
+        assert (panel.sound.options or [])[0].text == t("gui.recorder.sound_mac")
+        assert window_text(Window(1, "a", "Tool 2.0", 1, 9, 8)).startswith("Tool 2.0: a")

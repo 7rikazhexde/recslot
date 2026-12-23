@@ -5,6 +5,8 @@ from collections.abc import Callable
 
 import flet as ft
 
+from recslot import config as config_module
+from recslot.captureerror import CaptureError
 from recslot.config import (
     FFMPEG,
     NVIDIA,
@@ -16,7 +18,9 @@ from recslot.config import (
 from recslot.gui.session import FormError, FormValues
 from recslot.home import hide_home
 from recslot.i18n import t
+from recslot.sckrecord import check_allowed, mac_screen
 from recslot.screens import (
+    Display,
     Displays,
     Window,
     Windows,
@@ -32,7 +36,7 @@ DISPLAY = "display"
 WINDOW = "window"
 SOUND_ON = "on"
 SOUND_OFF = "off"
-OWN_PROGRAM = "flet.exe"
+OWN_PROGRAMS = ("flet.exe", "flet")  # Windows, macOS
 RECORDER_NAMES = {
     NVIDIA: "NVIDIA App",
     FFMPEG: "ffmpeg",
@@ -45,11 +49,44 @@ def window_text(window: Window) -> str:
     title = window.title
     if len(title) > TITLE_LENGTH:
         title = title[: TITLE_LENGTH - 1] + "…"
-    program = window.program.rsplit(".", 1)[0]
+    program = window.program
+    if program.lower().endswith(".exe"):
+        program = program[:-4]
     name = f"{program}: {title}" if program else title
     if window.minimized:
-        return t("gui.recorder.minimized", name=name)
+        # macOS does not tell a minimized window from one on another desktop.
+        away = "hidden" if config_module.on_mac() else "minimized"
+        return t(f"gui.recorder.{away}", name=name)
     return t("gui.recorder.window_size", name=name, width=window.width, height=window.height)
+
+
+def mac_sources() -> tuple[Windows, Displays]:
+    """The lists on a Mac. They raise CaptureError if recslot may not look at the screen.
+
+    macOS is made to ask the user at most once, not each time the list is read again.
+    """
+    screen = mac_screen()
+    refused: list[CaptureError] = []
+
+    def check() -> None:
+        # A program must be started again to get the permission, so the answer stays.
+        if refused:
+            raise refused[0]
+        try:
+            check_allowed(screen)
+        except CaptureError as exc:
+            refused.append(exc)
+            raise
+
+    def windows() -> list[Window]:
+        check()
+        return screen.windows()
+
+    def displays() -> list[Display]:
+        check()
+        return screen.displays()
+
+    return windows, displays
 
 
 class RecorderPanel:
@@ -63,14 +100,19 @@ class RecorderPanel:
         on_event: Callable[[str], None],
         on_change: Callable[[], None],
         on_pick_folder: Callable[[ft.Event[ft.IconButton]], object],
-        windows: Windows = list_windows,
-        displays: Displays = list_displays,
+        windows: Windows | None = None,
+        displays: Displays | None = None,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._on_event = on_event
         self._on_change = on_change
+        if windows is None or displays is None:
+            windows, displays = (
+                mac_sources() if config_module.on_mac() else (list_windows, list_displays)
+            )
         self._windows = windows
         self._displays = displays
+        self._problem = ""  # why nothing can be listed
         self._monotonic = monotonic
         self._next_refresh = 0.0
         self._chosen: Window | None = None
@@ -109,9 +151,7 @@ class RecorderPanel:
             tooltip=t("gui.recorder.window_hint"),
             on_select=self._select_window,
         )
-        self.window_error = ft.Text(
-            t("gui.recorder.closed"), color=ft.Colors.ERROR, size=12, visible=False
-        )
+        self.window_error = ft.Text("", color=ft.Colors.ERROR, size=12, visible=False)
         self.sound = ft.Dropdown(
             label=t("gui.recorder.sound"),
             value=SOUND_ON if config.sound else SOUND_OFF,
@@ -166,9 +206,13 @@ class RecorderPanel:
         values.sound = self.sound.value != SOUND_OFF
         values.save_dir = self.folder.value or ""
         if not self._with_window:
+            if self._problem:
+                raise FormError(self._problem)
             values.display = int(self.display.value or 0)
             return values
         self.refresh(force=True)
+        if self._problem:
+            raise FormError(self._problem)
         if self._chosen is None:
             raise FormError(t("form.error.no_window"))
         if self._closed:
@@ -195,15 +239,24 @@ class RecorderPanel:
         if not force and now < self._next_refresh:
             return False
         self._next_refresh = now + REFRESH_SECONDS
-        windows = [w for w in self._windows() if not _is_own(w)]
+        before, self._problem = self._problem, ""
+        try:
+            windows = [w for w in self._windows() if not _is_own(w)]
+        except CaptureError as exc:
+            self._problem = exc.reason()
+            self._show_note()
+            return self._problem != before
         # By name: the front-to-back order would change with every click.
         windows.sort(key=lambda w: (w.program.lower(), w.title.lower(), w.handle))
-        if windows == self._shown:
+        if windows == self._shown and not before:
             return False
         self._shown = windows
         options = [
             ft.DropdownOption(
-                key=str(window.handle), text=window_text(window), disabled=window.minimized
+                key=str(window.handle),
+                text=window_text(window),
+                # On a Mac it may be a window in full screen, which has a desktop of its own.
+                disabled=window.minimized and not config_module.on_mac(),
             )
             for window in windows
         ]
@@ -219,11 +272,28 @@ class RecorderPanel:
                     0, ft.DropdownOption(key=str(chosen.handle), text=name, disabled=True)
                 )
         self.window.options = options
-        self.window_error.visible = self._closed
+        self._show_note()
         return True
 
+    def _show_note(self) -> None:
+        """What stands in the way of recording the choice, if anything does."""
+        note, color = self._problem, ft.Colors.ERROR
+        if not note and self._with_window and self._chosen is not None:
+            if self._closed:
+                note = t("gui.recorder.closed")
+            elif self._chosen.minimized and config_module.on_mac():
+                note, color = t("gui.recorder.show_it"), ft.Colors.TERTIARY
+        self.window_error.value = note
+        self.window_error.color = color
+        self.window_error.visible = bool(note)
+
     def _refresh_displays(self) -> None:
-        displays = self._displays()
+        self._problem = ""
+        try:
+            displays = self._displays()
+        except CaptureError as exc:
+            self._problem = exc.reason()
+            displays = []
         self.display.options = [
             ft.DropdownOption(
                 key=str(display.number),
@@ -245,10 +315,11 @@ class RecorderPanel:
             control.visible = self.records_itself
         self.display.visible = not self._with_window
         self.window.visible = self._with_window
-        self.window_error.visible = self._with_window and self._closed
+        self._show_note()
         # Windows gives the sound per program, which nobody would guess from "This program".
         self.sound.tooltip = t("gui.recorder.sound_hint") if self._with_window else None
-        what = "sound_program" if self._with_window else "sound_pc"
+        whole = "sound_mac" if config_module.on_mac() else "sound_pc"
+        what = "sound_program" if self._with_window else whole
         self.sound.options = [
             ft.DropdownOption(key=SOUND_ON, text=t(f"gui.recorder.{what}")),
             ft.DropdownOption(key=SOUND_OFF, text=t("gui.recorder.no_sound")),
@@ -278,4 +349,4 @@ class RecorderPanel:
 
 
 def _is_own(window: Window) -> bool:
-    return window.program.lower() == OWN_PROGRAM and window.title == "recslot"
+    return window.program.lower() in OWN_PROGRAMS and window.title == "recslot"

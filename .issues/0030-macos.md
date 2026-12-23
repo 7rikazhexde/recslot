@@ -126,8 +126,9 @@ Each step is checked on the Mac before the next one starts.
 - [x] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial.
       The user went on to step 3 on 2026-12-23; what was not tried is listed in
       [Step 2](#step-2).
-- [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
-      and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
+- [x] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
+      and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records.
+      The user went on to step 4 on 2026-12-23; see [Step 3](#step-3)
 - [ ] 4. **GUI**: opens with `recslot-gui`; the recorder, display, window and sound are
       chosen there; nothing about NVIDIA App or hotkeys is shown on a Mac
 - [ ] 5. **Crop and resize** with VideoToolbox
@@ -183,7 +184,7 @@ Left for later steps:
 - macOS does not tell a minimized window from one on another desktop (Space). Such a window
   is recorded if it gives a picture. The warning while recording says "minimized" for both.
 - The GUI offers only ScreenCaptureKit on a Mac and hides the fields for hotkeys. Its lists of
-  displays and windows are still empty, so it can only choose the main display.
+  displays and windows came with [step 4](#step-4).
 
 To check by recording in Terminal:
 
@@ -276,9 +277,26 @@ To check by recording in Terminal:
       10 set, seen by the user, 2026-12-23. The sleep of the Mac itself was not tried alone, as
       another program held it off too
 - [x] `recslot windows`: displays and windows are listed, 2026-12-23
-- [ ] `recslot run --help`: a long Japanese text ran over the right edge and went on at the very
+- [x] `recslot run --help`: a long Japanese text ran over the right edge and went on at the very
       left, as argparse counts a Japanese character as one column. `helptext.py` breaks lines by
-      their real width now, on Windows too, and `-h` is explained in Japanese; to be seen again
+      their real width now, on Windows too, and `-h` is explained in Japanese. The new output, sent by the user, is right, 2026-12-23
+
+### Step 4
+
+- **What to record**: the form lists the displays and windows of the Mac, with the same calls
+  as `recslot windows` (about 0.03 s, once a second). recslot leaves out its own window.
+- A window that is minimized or on another desktop can be chosen, unlike on Windows: a window
+  in full screen has a desktop of its own, so it is never on the screen together with the form.
+  A note asks to have it on the screen when the recording starts.
+- Without the permission the form says what to allow, and macOS is made to ask only once.
+- The sound of everything is called "the whole Mac". The hint on the list of windows says that
+  only the open tab of a browser is recorded, on Windows too.
+- Seen in the real window in dark mode: the display, the 11 windows, the note and how it goes.
+
+To check by the user in the GUI:
+
+- [ ] Record a window chosen from the list, and a display
+- [ ] A window in full screen: chosen, then shown before the recording starts
 
 ## Handover to a session on the Mac
 
