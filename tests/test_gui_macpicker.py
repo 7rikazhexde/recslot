@@ -1,16 +1,19 @@
 """The dialogs of macOS to choose a folder or a video. No dialog opens: a fake stands in for it,
-and on a Mac it is only made, not shown.
+and on a Mac the app that shows it is only made.
 """
 
 import asyncio
+import plistlib
+import subprocess
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from recslot.gui.macpicker import MacPicker, PickedFile, run_as_app
+from recslot.gui import macpicker
+from recslot.gui.macpicker import DialogError, MacPicker, PickedFile, dialog_app
 from recslot.i18n import LANGUAGES
-
-ON_A_MAC = pytest.mark.skipif(sys.platform != "darwin", reason="the dialogs are macOS only")
 
 
 def picker(answer: str | None) -> tuple[MacPicker, list[tuple[str, ...]]]:
@@ -20,16 +23,18 @@ def picker(answer: str | None) -> tuple[MacPicker, list[tuple[str, ...]]]:
         asked.append((title, *extensions))
         return answer
 
-    return MacPicker(show), asked
+    return MacPicker(None, show), asked
 
 
-@pytest.mark.parametrize("answer", ["/Users/a/Movies", None])
-def test_a_folder(answer: str | None) -> None:
-    """Checks: a chosen folder, and cancel.
-    Expected: the folder, and None; no extensions are asked for.
+@pytest.mark.parametrize(
+    ("answer", "expected"), [("/Users/a/Movies/", "/Users/a/Movies"), ("/", "/"), (None, None)]
+)
+def test_a_folder(answer: str | None, expected: str | None) -> None:
+    """Checks: a chosen folder, which macOS ends with a slash, the whole disk, and cancel.
+    Expected: the folder without that slash, "/", and None; no extensions are asked for.
     """
     chosen, asked = picker(answer)
-    assert asyncio.run(chosen.get_directory_path(dialog_title="Folder")) == answer
+    assert asyncio.run(chosen.get_directory_path(dialog_title="Folder")) == expected
     assert asked == [("Folder",)]
 
 
@@ -45,35 +50,52 @@ def test_a_video() -> None:
     assert asyncio.run(chosen.pick_files(dialog_title="Video", allowed_extensions=["mp4"])) == []
 
 
-@ON_A_MAC
-@pytest.mark.parametrize(
-    "language", [pytest.param(code, marks=pytest.mark.lang(code)) for code in LANGUAGES]
-)
-def test_the_language(language: str) -> None:
-    """Checks: which language macOS chooses for the dialog, for each language of recslot.
-    Expected: the same one, both for the program and for the parts of macOS in the dialog.
-    Notes: Python alone gets English, whatever the Mac is set to.
+def test_without_the_app() -> None:
+    """Checks: a Mac on which the app for the dialogs cannot be made.
+    Expected: the dialogs of Flet are used, with the same title and extensions.
     """
-    ask = (
-        "import AppKit, Foundation as F; b = F.NSBundle; "
-        "parts = b.mainBundle(), b.bundleForClass_(AppKit.NSOpenPanel); "
-        "print(*(p.preferredLocalizations()[0] for p in parts))"
-    )
-    assert asyncio.run(run_as_app("-c", ask)) == f"{language} {language}"
+
+    async def fail(*_: str) -> str | None:
+        raise DialogError("osacompile")
+
+    async def folder(dialog_title: str) -> str:
+        return f"folder {dialog_title}"
+
+    async def files(dialog_title: str, allowed_extensions: list[str], file_type: str) -> list[str]:
+        return [dialog_title, *allowed_extensions, file_type]
+
+    chosen = MacPicker(SimpleNamespace(get_directory_path=folder, pick_files=files), fail)
+    assert asyncio.run(chosen.get_directory_path(dialog_title="A")) == "folder A"
+    picked = chosen.pick_files(dialog_title="B", allowed_extensions=["mp4"], file_type="custom")
+    assert asyncio.run(picked) == ["B", "mp4", "custom"]
 
 
-@ON_A_MAC
-@pytest.mark.parametrize("extensions", [[], ["mp4", "mov"]])
-def test_what_can_be_chosen(extensions: list[str]) -> None:
-    """Checks: the dialog made for a folder and for a video, without showing it.
-    Expected: folders only, with a button for a new one; or files only.
-    """
-    make = (
-        "import AppKit; from recslot.gui.macpanel import make_panel; "
-        "AppKit.NSApplication.sharedApplication(); "
-        f"p = make_panel('Title', 'Choose', {extensions}); "
-        "print(p.canChooseDirectories(), p.canCreateDirectories(), p.canChooseFiles(), p.prompt())"
-    )
-    folder = not extensions
-    expected = f"{folder} {folder} {not folder} Choose"
-    assert asyncio.run(run_as_app("-c", make)) == expected
+@pytest.mark.skipif(sys.platform != "darwin", reason="the dialogs are macOS only")
+class TestApp:
+    def test_it_is_made_once(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: the app made twice.
+        Expected: it knows the languages of recslot and its signature is good; the second time
+            no tool runs, and nothing else is left in the folder.
+        """
+        program = dialog_app(tmp_path / "caches")
+        app = program.parents[2]
+        info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+        assert set(info["CFBundleLocalizations"]) == set(LANGUAGES)
+        verify = ["/usr/bin/codesign", "--verify", "--strict", str(app)]
+        assert subprocess.run(verify, capture_output=True, timeout=30).returncode == 0
+
+        def refuse(*command: str) -> None:
+            raise AssertionError(f"{command[0]} ran again")
+
+        monkeypatch.setattr(macpicker, "_tool", refuse)
+        assert dialog_app(tmp_path / "caches") == program
+        assert [path.name for path in (tmp_path / "caches").iterdir()] == [app.parent.name]
+
+    def test_a_tool_that_fails(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: a script that macOS cannot compile.
+        Expected: DialogError, and nothing half made is left.
+        """
+        monkeypatch.setattr(macpicker, "SCRIPT", "on run")
+        with pytest.raises(DialogError):
+            dialog_app(tmp_path)
+        assert list(tmp_path.iterdir()) == []
