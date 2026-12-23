@@ -1,6 +1,6 @@
 ---
 id: 30
-title: Support macOS (QuickTime)
+title: Support macOS
 status: open
 labels: [enhancement]
 created: 2026-12-21
@@ -8,19 +8,85 @@ created: 2026-12-21
 
 ## Summary
 
-recslot runs on Windows only. On macOS the recorder would be QuickTime Player
-(or ffmpeg with AVFoundation), and almost every part differs.
+recslot runs on Windows only. On a Mac the recorder, the encoder and several parts of the
+window differ. The target is a MacBook Air with an M5 chip.
 
-## To decide
+## Decided (2026-12-23)
 
-- Starting and stopping QuickTime's screen recording (no hotkey like Alt+F9;
-  AppleScript or another way), and the permissions macOS asks for.
-- Where recordings are saved, and how to tell one is in progress.
-- Crop and resize with VideoToolbox instead of NVENC.
-- Paths, the state and settings folders, and how the app is installed (no
-  Setup.exe).
+- **Recorder**: ScreenCaptureKit, called from Python with pyobjc. Not QuickTime Player:
+  its New Screen Recording can open the toolbar of the Screenshot app, which would have to
+  be clicked by a script, and it records the sound of the Mac only from macOS 27.
+- **Supported Macs**: Apple silicon with macOS 15 or later. `SCRecordingOutput`, which
+  writes the file itself, starts there.
+- **ffmpeg**: only for crop and resize, with VideoToolbox instead of NVENC. For recording
+  it has no `gfxcapture` on a Mac: `avfoundation` takes whole displays, and the sound of
+  the Mac needs a virtual device.
+- **Installation**: uv or pip first. An app needs a paid Apple developer account to be
+  signed and notarized.
+- **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
+  must pass after every step.
 
-## Tasks
+## Trial
 
-- [ ] Find out what can be automated, and with which permissions
-- [ ] Decide the scope after issue 29
+`scripts/macos/sck_trial.py` is not part of recslot. It needs [uv](https://docs.astral.sh/uv/)
+and a clone of this repository on the Mac.
+
+Show whether recording is allowed, and ask for the permission:
+
+```sh
+uv run scripts/macos/sck_trial.py permission
+```
+
+List the displays and windows:
+
+```sh
+uv run scripts/macos/sck_trial.py list
+```
+
+Record the display for 10 seconds to `~/Movies/recslot-trial`:
+
+```sh
+uv run scripts/macos/sck_trial.py record --display 1 --seconds 10
+```
+
+Record one window, with the number from the list:
+
+```sh
+uv run scripts/macos/sck_trial.py record --window NUMBER --seconds 10
+```
+
+Run once on GitHub's macOS 26 runner (Apple silicon, 2026-12-23), where recording is
+allowed already: a display with sound (12 s, MP4), a display without sound (4 s, MOV) and
+a window with sound (5 s, MP4) were saved with the right length. Nobody looked at the
+pictures or listened to the sound.
+
+To check on the Mac:
+
+- [ ] The permission: which app macOS asks for (the terminal or Python), and whether a
+      restart is needed
+- [ ] A display with sound: sharp picture, sound in step
+- [ ] A window with sound: only the sound of that app, or of the whole Mac
+- [ ] A window that is covered, resized, minimized or closed while recording
+- [ ] A protected video: black, or refused
+- [ ] Ctrl+C: the file can be played
+- [ ] An hour or more: size, sound in step at the end, sleep prevented
+- [ ] The monthly question about the permission: does it stop a recording that is planned
+
+## Steps
+
+- [x] Find out what can be automated, and with which permissions
+- [x] Write the trial
+- [ ] Check the trial on the Mac
+- [ ] Let recslot start on a Mac: keep the parts that need Windows apart (key sending,
+      window list, sound, sleep, files in use, taskbar, folders for settings and state)
+- [ ] CLI: record a display or a window
+- [ ] Crop and resize with VideoToolbox
+- [ ] GUI
+- [ ] CI on a macOS runner
+- [ ] Documentation (en/ja)
+
+## For a session on the Mac
+
+Settings, notes and the memory of the Windows PC are not in this repository. This file is
+the handover: start with "To check on the Mac" and write the results here. Never commit
+recordings, window titles, tokens or the settings file.
