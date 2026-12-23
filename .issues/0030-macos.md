@@ -188,8 +188,10 @@ To check by recording in Terminal:
 
 - [x] The main display (10 s): the user says that it was recorded well, 2026-12-23. The mouse
       pointer was not mentioned
-- [ ] A window. The first try recorded Terminal: its title shows the command, and so the title
-      that was looked for. Chosen from a list since then (see below); to be tried again
+- [x] A window. The first try recorded Terminal: its title shows the command, and so the title
+      that was looked for. Chosen from a list since then (see below): Safari was
+      recorded for 15 s, and the user says that it worked, 2026-12-23. The user did not say
+      whether another window was laid over it, or whether the pointer is missing
 - [ ] `recslot stop` and `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?
@@ -222,7 +224,7 @@ Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows
 
 To check:
 
-- [ ] On the Mac: the list, a number, a recording of the chosen window
+- [x] On the Mac: the list, a number, a recording of the chosen window (2026-12-23)
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows
 
