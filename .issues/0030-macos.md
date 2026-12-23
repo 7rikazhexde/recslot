@@ -192,7 +192,9 @@ To check by recording in Terminal:
       that was looked for. Chosen from a list since then (see below): Safari was
       recorded for 15 s, and the user says that it worked, 2026-12-23. The user did not say
       whether another window was laid over it, or whether the pointer is missing
-- [ ] `recslot stop` and `Ctrl+C`: the file can be played
+- [x] `recslot stop`: a recording planned for 5 minutes was stopped after 12 s and saved; the
+      user takes it as a success, 2026-12-23
+- [ ] `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?
 - [ ] A protected video: the check before the start refuses a black picture
