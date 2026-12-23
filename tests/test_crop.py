@@ -209,6 +209,7 @@ def test_mac_command() -> None:
     assert value_after(command, "-c:v") == "h264_videotoolbox"
     assert value_after(command, "-q:v") == "55"
     assert value_after(command, "-fps_mode") == "passthrough"
+    assert value_after(command, "-enc_time_base") == "demux"
     assert command[-3:] == ["-c:a", "copy", "out.mp4"]
 
 
