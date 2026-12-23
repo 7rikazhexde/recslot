@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TextIO
 
 from recslot import __version__, capture
+from recslot.captureerror import CaptureError
 from recslot.clock import Clock, SystemClock
 from recslot.config import (
     DEFAULT_HOTKEY,
@@ -72,8 +73,9 @@ from recslot.notify import (
     urllib_post,
 )
 from recslot.power import prevent_sleep
+from recslot.processes import launchers
 from recslot.prompt import ConsolePrompter, Prompter
-from recslot.runner import DirectRecorder, Runner, RunOptions
+from recslot.runner import DirectRecorder, Outcome, Runner, RunOptions
 from recslot.schedule import (
     ScheduleError,
     format_timedelta,
@@ -82,8 +84,8 @@ from recslot.schedule import (
     parse_time_of_day,
     resolve_schedule,
 )
-from recslot.sckrecord import ScreenCaptureKitRecorder
-from recslot.screens import WindowTarget, list_displays, list_windows
+from recslot.sckrecord import ScreenCaptureKitRecorder, check_allowed, mac_screen
+from recslot.screens import Display, Window, WindowTarget, list_displays, list_windows
 from recslot.sender import (
     HotkeyBlockedError,
     KeySender,
@@ -101,6 +103,7 @@ from recslot.state import (
     is_process_alive,
 )
 from recslot.watch import RecordingWatch
+from recslot.windowchoice import choose, matching, table, target_of
 
 EXIT_ERROR = 1
 STOP_CONFIRM_TIMEOUT = 5.0
@@ -110,6 +113,10 @@ CANCEL_WAIT_SECONDS = 10.0  # for the cancelled crop jobs to end their ffmpeg
 
 class UsageError(ValueError):
     pass
+
+
+def _on_a_mac() -> bool:
+    return recorders() == (SCREENCAPTUREKIT,)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -130,7 +137,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--stop-hotkey", help=t("cli.help.stop_hotkey"))
     run.add_argument("--recorder", choices=recorders(), help=t("cli.help.recorder"))
     what = run.add_mutually_exclusive_group()
-    what.add_argument("--window", metavar="TITLE", help=t("cli.help.window"))
+    # Without a title the window is chosen from a list.
+    what.add_argument("--window", metavar="TITLE", nargs="?", const="", help=t("cli.help.window"))
     what.add_argument("--display", type=int, metavar="NUMBER", help=t("cli.help.display"))
     run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=t("cli.help.sound"))
     # The GUI sets it to the window chosen from its list, which a title may not tell apart.
@@ -269,12 +277,14 @@ def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
 
     A Mac has one recorder, which can record windows and displays.
     """
-    only_ffmpeg = args.window or args.window_target or args.display is not None
+    only_ffmpeg = (
+        args.window is not None or args.window_target is not None or args.display is not None
+    )
     if only_ffmpeg and args.recorder == NVIDIA:
         raise UsageError(t("cli.error.needs_ffmpeg"))
     if args.display is not None and args.display < 1:
         raise UsageError(t("cli.error.display"))
-    if recorders() == (SCREENCAPTUREKIT,):
+    if _on_a_mac():
         return SCREENCAPTUREKIT
     return args.recorder or (FFMPEG if only_ffmpeg else config.recorder.name)
 
@@ -298,6 +308,7 @@ def _fmt(value: object) -> str:
 
 
 USER_ERRORS = (
+    CaptureError,
     CropError,
     DetectError,
     NotifyError,
@@ -492,6 +503,44 @@ def resolve_crop_plan(
     return CropPlan(preset or "", rect, width), skipped
 
 
+def open_windows() -> tuple[list[Window], frozenset[int]]:
+    """The windows that can be recorded, and the programs that started recslot."""
+    if _on_a_mac():
+        screen = mac_screen()
+        check_allowed(screen)
+        return screen.windows(), screen.launchers()
+    return list_windows(), launchers()
+
+
+def choose_window(
+    args: argparse.Namespace,
+    *,
+    stdout: TextIO | None = None,
+    look: Callable[[], tuple[list[Window], frozenset[int]]] = open_windows,
+    interactive: bool | None = None,
+    ask: Callable[[str], str] = input,
+) -> bool:
+    """Settle which window ``--window`` means; False if the user chose none."""
+    words: str = args.window
+    if words and args.dry_run:
+        return True
+    windows, started_by = look()
+    found = matching(windows, words, started_by)
+    if words and not found:
+        return True  # it may be opened until the recording starts, and is looked for then
+    chosen = choose(
+        found,
+        words,
+        interactive=sys.stdin.isatty() if interactive is None else interactive,
+        ask=ask,
+        echo=functools.partial(_echo, file=stdout or sys.stdout),
+    )
+    if chosen is None:
+        return False
+    args.window_target = target_of(chosen, words)
+    return True
+
+
 def cmd_run(
     args: argparse.Namespace,
     config: Config,
@@ -503,6 +552,11 @@ def cmd_run(
 ) -> int:
     clock = clock or SystemClock()
     store = store or StateStore()
+    resolve_recorder(args, config)  # a wrong choice of recorder is reported before the list
+    by_words = args.window is not None and args.window_target is None
+    if by_words and not choose_window(args, stdout=stdout):
+        _echo(t("cli.choose.cancelled"), file=stdout or sys.stdout)
+        return Outcome.CANCELLED.exit_code
     runner = build_runner(
         args, config, clock=clock, store=store, stdout=stdout, gallery_reader=gallery_reader
     )
@@ -577,18 +631,15 @@ def cmd_stop(
 
 def cmd_windows() -> int:
     """List what ``--window`` and ``--display`` can choose."""
+    windows, _ = open_windows()
+    displays: list[Display] = mac_screen().displays() if _on_a_mac() else list_displays()
     _echo(t("cli.windows.displays"))
-    for display in list_displays():
+    for display in displays:
         key = "cli.windows.main_display" if display.primary else "cli.windows.display"
         _echo("  " + t(key, number=display.number, width=display.width, height=display.height))
     _echo(t("cli.windows.windows"))
-    for window in list_windows():
-        size = (
-            t("cli.windows.minimized")
-            if window.minimized
-            else t("cli.windows.size", width=window.width, height=window.height)
-        )
-        _echo(f"  {window.title}  [{window.program}, {size}]")
+    for line in table(matching(windows, "")):
+        _echo(line)
     return 0
 
 

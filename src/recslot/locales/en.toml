@@ -479,7 +479,7 @@ saved = "Saved preset {name} to {path}"
 
 [cli.help]
 recorder = "recorder (default: name in [recorder] of config.toml, else nvidia)"
-window = "title of the window to record with ffmpeg (a part is enough)"
+window = "window to record: a part of its title. Without a title, or if several windows have it, choose it from a list (on Windows with ffmpeg)"
 display = "number of the display to record with ffmpeg (default: the main one)"
 sound = "whether ffmpeg records the sound (default: yes)"
 windows = "list the windows and displays that can be recorded"
@@ -662,6 +662,7 @@ not_detected = "no longer written; the recording may have stopped"
 unknown = "cannot be checked"
 
 [error.capture]
+window_ambiguous = "{count} windows have this title. Give more of the title, or use --window alone to choose from a list"
 no_ffmpeg = "ffmpeg was not found. Install ffmpeg 8.1 or later"
 no_gfxcapture = "This ffmpeg cannot record the screen. ffmpeg 8.1 or later with gfxcapture is needed"
 no_nvenc = "ffmpeg cannot use the NVIDIA GPU. Check the GPU driver"
@@ -694,7 +695,14 @@ title = "Recording without sound"
 title = "The window being recorded is minimized"
 body = "Its picture stands still until the window is restored. The sound is recorded."
 
+[cli.choose]
+title = "Choose the window to record by its number (Enter alone cancels):"
+number = "Number: "
+wrong = "Type a number from 1 to {count}"
+cancelled = "No window was chosen. Nothing is recorded"
+
 [cli.windows]
+hidden = "(minimized or on another desktop)"
 displays = "Displays:"
 display = "{number}: {width}x{height}"
 main_display = "{number}: {width}x{height} (main)"

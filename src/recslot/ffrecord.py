@@ -21,11 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from recslot.captureerror import CaptureError
 from recslot.childjob import end_with_recslot
 from recslot.crop import CropRect
-from recslot.i18n import catalog, t
 from recslot.loopback import FRAME_BYTES, RATE, LoopbackCapture, LoopbackError, OnSound
 from recslot.mover import unique_destination
+from recslot.processes import launchers
 from recslot.screens import (
     Display,
     Displays,
@@ -37,6 +38,7 @@ from recslot.screens import (
     window_exists,
     window_minimized,
 )
+from recslot.windowchoice import find
 
 FPS = 60
 # A black picture for this long means that the window cannot be recorded.
@@ -62,26 +64,6 @@ WHOLE_PART = ".recslot-whole"
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _PICTURE = re.compile(r"\bn: *\d+ .*?pts_time:([0-9.]+)")
 _BRIGHTEST = re.compile(r"YMAX=([0-9.]+)")
-
-
-class CaptureError(RuntimeError):
-    """Nothing can be recorded, or the recording could not be saved.
-
-    ``key`` is the message under ``error.capture``.
-    """
-
-    def __init__(self, key: str, **values: object) -> None:
-        self.key = key
-        self._values = values
-        super().__init__(self.reason())
-
-    def reason(self) -> str:
-        """Why, in the display language."""
-        return t(f"error.capture.{self.key}", **self._values)
-
-    def reason_en(self) -> str:
-        """Why, in English (log lines stay in English)."""
-        return catalog("en")[f"error.capture.{self.key}"].format(**self._values)
 
 
 @dataclass(frozen=True)
@@ -229,7 +211,6 @@ class FfmpegRecorder:
     """One recording. ``check`` first, then ``start``, then ``stop``."""
 
     name = "ffmpeg"
-    chosen = ""
 
     def __init__(
         self,
@@ -242,10 +223,12 @@ class FfmpegRecorder:
         sound: SoundFactory = _loopback,
         exists: Callable[[int], bool] = window_exists,
         minimized: Callable[[int], bool] = window_minimized,
+        started_by: Callable[[], frozenset[int]] = launchers,
     ) -> None:
         self.options = options
         self.folder = folder
         self.path: Path | None = None  # the finished recording
+        self.chosen = ""  # the program and size, without the title, which may be private
         self.sound_problem: str | None = None  # why there is no sound
         self._ffmpeg = ffmpeg
         self._windows = windows
@@ -253,6 +236,7 @@ class FfmpegRecorder:
         self._make_sound = sound
         self._exists = exists
         self._minimized = minimized
+        self._started_by = started_by
         self._handle = 0
         self._stem = ""
         self._video: subprocess.Popen[bytes] | None = None
@@ -352,15 +336,15 @@ class FfmpegRecorder:
     def _source(self) -> _Source:
         target = self.options.window
         if target is not None:
-            window = target.find(self._windows())
-            if window is None:
-                raise CaptureError("window_missing")
+            window = find(target, self._windows(), self._started_by)
             if window.minimized or self._minimized(window.handle):
                 raise CaptureError("window_minimized")
+            self.chosen = f"{window.program}, {window.width} x {window.height}"
             return _Source(f"gfxcapture=hwnd={window.handle}", window.width, window.height, window)
         display = _pick_display(self._displays(), self.options.display)
         if display is None:
             raise CaptureError("display_missing", number=self.options.display or 1)
+        self.chosen = f"display {display.number}, {display.width} x {display.height}"
         return _Source(f"gfxcapture=hmonitor={display.handle}", display.width, display.height)
 
     # ------------------------------------------------------------- recording

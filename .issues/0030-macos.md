@@ -149,7 +149,7 @@ On the MacBook Air (macOS 27.2.1), 2026-12-23. Nothing was recorded.
 
 Left for later steps:
 
-- [ ] Step 3: `recslot windows` prints two empty lists
+- [ ] Step 3: `recslot windows` printed two empty lists. Written; to be seen by the user
 - [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
 - [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
       English on a Mac set to Japanese. `recslot-gui` ignores `--lang`; use
@@ -187,9 +187,12 @@ To check by recording in Terminal:
 
 - [x] The main display (10 s): the user says that it was recorded well, 2026-12-23. The mouse
       pointer was not mentioned
-- [ ] A window, by a part of its title. The first try recorded Terminal: its title shows the
-      command, and so the title that was looked for. The program that started recslot is left
-      out now, unless its whole title is given; to be tried again
+- [ ] A window. The first try recorded Terminal: its title shows the command, and so the title
+      that was looked for. The user wants to choose from a list instead, on Windows with
+      ffmpeg too (2026-12-23). `--window` alone lists all windows; `--window TITLE` lists only
+      if several match; where nobody can type, several matches are an error. A title alone
+      never means the terminal that started recslot. To be tried on the Mac and on a
+      Windows PC: so far only tests with made-up windows
 - [ ] `recslot stop` and `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?

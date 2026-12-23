@@ -13,10 +13,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from recslot.captureerror import CaptureError
 from recslot.crop import CropRect
-from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, CaptureError, CaptureOptions
+from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, CaptureOptions
 from recslot.mover import unique_destination
-from recslot.screens import Display, Window, WindowTarget
+from recslot.screens import Display, Window
+from recslot.windowchoice import find
 
 FPS = 60
 OLDEST_MACOS = 15  # the first with SCRecordingOutput
@@ -72,7 +74,16 @@ class Screen(Protocol):
     def open(self, source: Window | Display, path: Path, sound: bool) -> Stream: ...
 
 
-def _mac_screen() -> Screen:
+def check_allowed(screen: Screen) -> None:
+    """Whether recslot may look at the screen and record it; raises CaptureError."""
+    if screen.version() < OLDEST_MACOS:
+        raise CaptureError("old_macos", version=OLDEST_MACOS)
+    if not screen.allowed():
+        screen.ask()
+        raise CaptureError("no_permission")
+
+
+def mac_screen() -> Screen:
     from recslot.sck import MacScreen
 
     return MacScreen()
@@ -88,7 +99,7 @@ class ScreenCaptureKitRecorder:
         options: CaptureOptions,
         folder: Path,
         *,
-        screen: Callable[[], Screen] = _mac_screen,
+        screen: Callable[[], Screen] = mac_screen,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.options = options
@@ -121,11 +132,7 @@ class ScreenCaptureKitRecorder:
 
     def prepare(self) -> None:
         """Whether this Mac can record at all; raises CaptureError."""
-        if self._screen.version() < OLDEST_MACOS:
-            raise CaptureError("old_macos", version=OLDEST_MACOS)
-        if not self._screen.allowed():
-            self._screen.ask()
-            raise CaptureError("no_permission")
+        check_allowed(self._screen)
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -150,9 +157,7 @@ class ScreenCaptureKitRecorder:
     def _source(self) -> Window | Display:
         target = self.options.window
         if target is not None:
-            window = target.find(self._candidates(target))
-            if window is None:
-                raise CaptureError("window_missing")
+            window = find(target, self._screen.windows(), self._screen.launchers)
             # Without the title, which may be private.
             self.chosen = f"{window.program}, {window.width} x {window.height} points"
             return window
@@ -163,18 +168,6 @@ class ScreenCaptureKitRecorder:
                 self.chosen = f"display {display.number}, {size}"
                 return display
         raise CaptureError("display_missing", number=number or 1)
-
-    def _candidates(self, target: WindowTarget) -> list[Window]:
-        """The windows that ``target`` may mean, those on the screen first.
-
-        A terminal shows the command it runs in its title, so ``--window demo`` would find the
-        terminal itself. It counts only when its whole title was given.
-        """
-        windows = sorted(self._screen.windows(), key=lambda window: window.minimized)
-        if target.handle:  # chosen from a list
-            return windows
-        launchers, wanted = self._screen.launchers(), target.title.lower()
-        return [w for w in windows if w.pid not in launchers or w.title.lower() == wanted]
 
     # ------------------------------------------------------------- recording
 
