@@ -112,21 +112,110 @@ To check on the Mac:
 
 ## Steps
 
+Each step is checked on the Mac before the next one starts.
+
 - [x] Find out what can be automated, and with which permissions
-- [x] Write the trial
-- [ ] Check the trial on the Mac
-- [ ] Let recslot start on a Mac: keep the parts that need Windows apart (key sending,
-      window list, sound, sleep, files in use, taskbar, folders for settings and state)
-- [ ] CLI: record a display or a window
-- [ ] Choice: mute the Mac while recording, and put the sound back afterwards (also after
-      an error)
-- [ ] Crop and resize with VideoToolbox
-- [ ] GUI
-- [ ] CI on a macOS runner
-- [ ] Documentation (en/ja)
+- [x] Write the trial, and check the basics with it on the Mac
+- [ ] 1. **recslot starts on a Mac**: `recslot --help`, `recslot status` and the tests that do
+      not need Windows run. Tests that do are skipped there with a reason.
+- [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial
+- [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
+      and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
+- [ ] 4. **GUI**: opens with `recslot-gui`; the recorder, display, window and sound are
+      chosen there; nothing about NVIDIA App or hotkeys is shown on a Mac
+- [ ] 5. **Crop and resize** with VideoToolbox
+- [ ] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
+      after an error)
+- [ ] 7. CI on a macOS runner, and documentation (en/ja)
 
-## For a session on the Mac
+## Handover to a session on the Mac
 
-Settings, notes and the memory of the Windows PC are not in this repository. This file is
-the handover: start with "To check on the Mac" and write the results here. Never commit
-recordings, window titles, tokens or the settings file.
+From 2026-12-23 this branch is worked on from the Mac only, so that two sessions never
+change the same files. The Windows PC keeps `main`. This file is the only handover:
+the notes and settings of the Windows PC are not in the repository.
+
+### Rules
+
+- Talk to the user in Japanese. Code, comments, commits, issues and pull requests are in
+  English.
+- Commits start with a gitmoji (see `git log`) and are pushed to this branch. The pull
+  request stays a draft. Never merge, release or publish.
+- Do not say that something works before it was seen on the Mac. Say what is unchecked.
+- Windows must behave as before. The Windows tests run in CI for every push.
+- Never commit recordings, pictures of the screen, window titles, tokens, the settings file
+  or the user name in a path. Install the hooks, which check for that.
+- Do not open the user's recordings. Record only with their agreement, as the display shows
+  everything on it.
+- The program that starts recslot needs the permission for screen recording. Terminal has
+  it. The Claude app would need its own, so ask the user to run recordings in Terminal.
+- Write results and decisions here, and tick the steps.
+
+### Set up
+
+Install the environment with everything the GUI needs:
+
+```sh
+uv sync --all-extras
+```
+
+Install the hooks:
+
+```sh
+uv run prek install
+```
+
+Run the tests:
+
+```sh
+uv run pytest -q
+```
+
+Open the GUI:
+
+```sh
+uv run recslot-gui
+```
+
+### Where things are
+
+| File in `src/recslot` | On a Mac |
+| --- | --- |
+| `runner.py`: `DirectRecorder` | The interface for the new recorder. No change expected |
+| `ffrecord.py`: `FfmpegRecorder`, `CaptureOptions`, `CaptureError` | The Windows recorder, the model for the new one. Stays for Windows |
+| `cli.py`: where `FfmpegRecorder` is made (`direct = ...`) | Choose the recorder by system |
+| `config.py`: `RECORDERS` | `nvidia` and `ffmpeg` are for Windows. A Mac has one recorder; its name is to be decided |
+| `config.py`, `state.py`: folders | Without `APPDATA` they use `~/.config` and `~/.local/state`. Decide whether to use `~/Library` |
+| `config.py`: the folder for recordings | `~/Videos/recslot`; on a Mac `~/Movies/recslot` |
+| `screens.py` | Lists windows and displays; needs a version for the Mac |
+| `power.py` | Keeps the PC awake; `caffeinate` on a Mac, as in the trial |
+| `state.py`: `is_process_alive` | Has a branch for other systems; check it |
+| `capture.py`, `detect.py`, `holders.py`, `sender.py`, `foreground.py` | Only for hotkeys and NVIDIA App. Not needed |
+| `loopback.py`, `childjob.py` | Not needed: ScreenCaptureKit records the sound and has no child process |
+| `prompt.py` | Reads keys from the console; check it |
+| `crop.py` | NVENC and cuvid; `h264_videotoolbox` on a Mac |
+| `gui/taskbar.py`, `gui/window.py` | Windows only, and skipped elsewhere; check the window |
+| `gui/recorder_view.py`, `gui/session.py`, `gui/app.py` | The choices of the recorder |
+
+pyobjc becomes a dependency with the marker `sys_platform == 'darwin'`. Import it only
+where it is used, so that Windows and the tests never need it.
+
+### What the trial showed about the API
+
+- Wait for `recordingOutputDidFinishRecording_` before using the file: its index is written
+  last.
+- Keep a reference to the delegate, as macOS does not.
+- Sizes are in points. Multiply by `pointPixelScale` and round to even numbers.
+- A window filter needs `NSApplication.sharedApplication()` in a program without a window.
+- -3815 means that the window is gone: save, and report an early end. Other errors are
+  failures.
+
+### Check in the GUI
+
+- [ ] It opens, in light and dark mode, and all texts fit (Japanese and English)
+- [ ] The list of windows follows windows that open and close
+- [ ] Reserve, wait, record and stop, with a display and with a window
+- [ ] Stop by hand; close the window that is recorded; close recslot while recording
+- [ ] Errors can be read and closed: no permission, no window, no space
+- [ ] The Mac does not sleep while recslot waits or records
+- [ ] Settings are kept after a restart
+- [ ] Recording for an hour
