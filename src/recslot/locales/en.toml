@@ -628,6 +628,7 @@ failed = "Could not check the state."
 
 [recorder]
 ffmpeg = "ffmpeg ({source}, {sound})"
+screencapturekit = "ScreenCaptureKit ({source}, {sound})"
 
 [recorder.source]
 window = "a window"
@@ -671,6 +672,12 @@ window_minimized = "The window to record is minimized"
 display_missing = "Display {number} was not found"
 black = "The picture is all black and cannot be recorded. The video or the program may forbid recording"
 no_picture = "The picture cannot be captured"
+old_macos = "Recording needs macOS {version} or later"
+no_permission = "macOS does not allow recording the screen. Allow the app that started recslot (such as Terminal) in System Settings > Privacy & Security > Screen & System Audio Recording, then quit that app and open it again"
+window_hidden = "The window to record gives no picture. It may be minimized or on another desktop"
+sck_failed = "ScreenCaptureKit reported an error ({error})"
+sck_ended = "ScreenCaptureKit ended the recording ({error}). What was recorded until then may be in {file}"
+not_finished = "macOS did not complete the recording. It may not play: {file}"
 not_joined = "The recording could not be made into an MP4. The picture is still in {file}"
 
 [notify.not_recorded]

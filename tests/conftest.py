@@ -172,6 +172,18 @@ class Harness:
 
 
 @pytest.fixture(autouse=True)
+def not_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recorders of Windows on every system; tests about a Mac ask for the ``mac`` fixture."""
+    monkeypatch.setattr("recslot.config.on_mac", lambda: False)
+
+
+@pytest.fixture
+def mac(not_on_a_mac: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recorder and folders of a Mac, on every system."""
+    monkeypatch.setattr("recslot.config.on_mac", lambda: True)
+
+
+@pytest.fixture(autouse=True)
 def no_nvidia_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep tests independent of the NVIDIA App settings of the machine running them."""
     monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: None)

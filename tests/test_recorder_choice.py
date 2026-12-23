@@ -19,7 +19,7 @@ from tests.conftest import FakeClock
 PLAYER = Window(10, "demo.mp4", "player.exe", 100, 1280, 720)
 NOTES = Window(20, "notes", "notes.exe", 200, 900, 600)
 HIDDEN = Window(30, "paint", "paint.exe", 300, 0, 0, True)
-WITH_FFMPEG = parse_config({"recorder": {"name": "ffmpeg", "folder": "D:\\rec"}})
+WITH_FFMPEG = Config(recorder=RecorderConfig("ffmpeg", Path("D:\\rec")))
 
 
 def parse(*argv: str) -> Namespace:
@@ -30,7 +30,7 @@ class TestCommandLine:
     @pytest.mark.parametrize(
         ("argv", "config", "expected"),
         [
-            ([], Config(), "nvidia"),
+            ([], Config(recorder=RecorderConfig("nvidia")), "nvidia"),
             ([], WITH_FFMPEG, "ffmpeg"),
             (["--recorder", "nvidia"], WITH_FFMPEG, "nvidia"),
             (["--window", "demo"], Config(), "ffmpeg"),

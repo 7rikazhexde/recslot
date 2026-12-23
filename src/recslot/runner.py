@@ -71,6 +71,8 @@ class DirectRecorder(Protocol):
     sound_problem: str | None
 
     @property
+    def name(self) -> str: ...  # for the log
+    @property
     def source(self) -> str: ...  # "window" or "display"
     @property
     def sound(self) -> bool: ...
@@ -130,7 +132,7 @@ class RunOptions:
     crop: CropPlan | None = None
     # Why cropping was asked for but will not happen (e.g. no presets registered).
     crop_skipped: str = ""
-    # What is recorded, for the log, when recslot records with ffmpeg itself.
+    # What is recorded, for the log, when recslot records itself.
     capture: str = ""
 
 
@@ -220,6 +222,7 @@ class Runner:
             updated_at=now,
             source=self._direct.source if self._direct is not None else "",
             sound=self._direct is None or self._direct.sound,
+            recorder=self._direct.name if self._direct is not None else "",
         )
         warning = self._store.acquire(self._state, self._is_alive)
         try:
@@ -291,7 +294,7 @@ class Runner:
             + (
                 f"hotkey {opts.hotkey.text}, stop hotkey {opts.stop_hotkey.text}"
                 if self._direct is None
-                else "recorder ffmpeg"
+                else f"recorder {self._direct.name}"
             )
             + (" [dry-run]" if opts.dry_run else ""),
         )
@@ -377,7 +380,7 @@ class Runner:
 
     @property
     def writing(self) -> Path | None:
-        """The file ffmpeg writes now, or None."""
+        """The file recslot itself records into now, or None."""
         return self._direct.writing if self._direct is not None else None
 
     def _run_direct(self, recorder: DirectRecorder) -> Outcome:
@@ -411,7 +414,7 @@ class Runner:
                 return self._not_recorded(exc)
             # The first picture is there only now: a duration counts from here.
             started_at = self._clock.now()
-            self._log.event("START", "recording started (ffmpeg)")
+            self._log.event("START", f"recording started ({recorder.name})")
             if recorder.sound_problem:
                 self._warn(
                     f"recording without sound: {recorder.sound_problem}",
@@ -457,7 +460,7 @@ class Runner:
             self._log.event(
                 "WARN",
                 f"the recording already ended at {_fmt(self._stopped_at)}: "
-                "the window was closed, or ffmpeg stopped",
+                f"the window was closed, or {recorder.name} stopped",
             )
             self.failure = t("notify.ended_early.direct", time=_hms(self._stopped_at))
         elif recorder.paused():

@@ -85,7 +85,7 @@ def build_report(
         size: int | None = None
         if recording_file is not None:
             detection, size = file_state(recording_file, recorder)
-        elif state.with_ffmpeg:  # started with `recslot run`, which watches ffmpeg itself
+        elif state.records_itself:  # started with `recslot run`, which watches the recorder
             detection = Detection.UNKNOWN
         else:
             detection = detector(watch_dir, recorder=recorder)

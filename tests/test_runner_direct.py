@@ -20,6 +20,7 @@ STOP = START + timedelta(minutes=30)
 
 
 class FakeRecorder:
+    name = "ffmpeg"
     source = "window"
     sound = True
 

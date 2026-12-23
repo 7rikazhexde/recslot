@@ -627,6 +627,7 @@ failed = "状態を確認できませんでした。"
 
 [recorder]
 ffmpeg = "ffmpeg（{source}、{sound}）"
+screencapturekit = "ScreenCaptureKit（{source}、{sound}）"
 
 [recorder.source]
 window = "ウインドウ"
@@ -670,6 +671,12 @@ window_minimized = "録画するウインドウが最小化されています"
 display_missing = "ディスプレイ {number} が見つかりません"
 black = "画面が真っ黒で、録画できません。録画を禁止している動画やアプリの可能性があります"
 no_picture = "画面を取り込めません"
+old_macos = "録画には macOS {version} 以降が必要です"
+no_permission = "macOS で画面の録画が許可されていません。「システム設定」の「プライバシーとセキュリティ」にある画面収録の項目で、recslot を起動したアプリ（ターミナルなど）を許可し、そのアプリを終了して開き直してください"
+window_hidden = "録画するウインドウの映像を取り込めません。最小化されているか、別のデスクトップにある可能性があります"
+sck_failed = "ScreenCaptureKit がエラーになりました（{error}）"
+sck_ended = "ScreenCaptureKit が録画を終了しました（{error}）。それまでの録画は {file} に残っている可能性があります"
+not_finished = "macOS が録画の保存を完了できませんでした。再生できない可能性があります: {file}"
 not_joined = "録画を MP4 にまとめられませんでした。映像は {file} に残っています"
 
 [notify.not_recorded]

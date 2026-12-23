@@ -1,11 +1,18 @@
-"""The part of the form that chooses the recorder, and what ffmpeg records and where it saves."""
+"""The part of the form that chooses the recorder, and what recslot itself records and where."""
 
 import time
 from collections.abc import Callable
 
 import flet as ft
 
-from recslot.config import FFMPEG, NVIDIA, RecorderConfig
+from recslot.config import (
+    FFMPEG,
+    NVIDIA,
+    SCREENCAPTUREKIT,
+    RecorderConfig,
+    default_recorder,
+    recorders,
+)
 from recslot.gui.session import FormError, FormValues
 from recslot.home import hide_home
 from recslot.i18n import t
@@ -26,6 +33,11 @@ WINDOW = "window"
 SOUND_ON = "on"
 SOUND_OFF = "off"
 OWN_PROGRAM = "flet.exe"
+RECORDER_NAMES = {
+    NVIDIA: "NVIDIA App",
+    FFMPEG: "ffmpeg",
+    SCREENCAPTUREKIT: "ScreenCaptureKit",
+}
 
 
 def window_text(window: Window) -> str:
@@ -69,8 +81,7 @@ class RecorderPanel:
             label=t("gui.recorder.recorder"),
             value=config.name,
             options=[
-                ft.DropdownOption(key=NVIDIA, text="NVIDIA App"),
-                ft.DropdownOption(key=FFMPEG, text="ffmpeg"),
+                ft.DropdownOption(key=name, text=RECORDER_NAMES[name]) for name in recorders()
             ],
             dense=True,
             expand=True,
@@ -139,8 +150,9 @@ class RecorderPanel:
         self._layout()
 
     @property
-    def with_ffmpeg(self) -> bool:
-        return self.recorder.value == FFMPEG
+    def records_itself(self) -> bool:
+        """Whether recslot starts the recording itself, which is so without NVIDIA App."""
+        return self.recorder.value != NVIDIA
 
     @property
     def _with_window(self) -> bool:
@@ -148,8 +160,8 @@ class RecorderPanel:
 
     def fill(self, values: FormValues) -> FormValues:
         """Put the choices into ``values``. Raises FormError if no window can be recorded."""
-        values.recorder = self.recorder.value or NVIDIA
-        if not self.with_ffmpeg:
+        values.recorder = self.recorder.value or default_recorder()
+        if not self.records_itself:
             return values
         values.sound = self.sound.value != SOUND_OFF
         values.save_dir = self.folder.value or ""
@@ -177,7 +189,7 @@ class RecorderPanel:
 
     def refresh(self, force: bool = False) -> bool:
         """Follow windows being opened and closed; True if the list changed."""
-        if not self.with_ffmpeg or not self._with_window:
+        if not self.records_itself or not self._with_window:
             return False
         now = self._monotonic()
         if not force and now < self._next_refresh:
@@ -230,7 +242,7 @@ class RecorderPanel:
 
     def _layout(self) -> None:
         for control in (self.source, self.folder_row):
-            control.visible = self.with_ffmpeg
+            control.visible = self.records_itself
         self.display.visible = not self._with_window
         self.window.visible = self._with_window
         self.window_error.visible = self._with_window and self._closed

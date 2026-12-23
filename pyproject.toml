@@ -9,7 +9,12 @@ authors = [
     { name = "7rikazhexde", email = "33836132+7rikazhexde@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    # ScreenCaptureKit records on a Mac.
+    "pyobjc-framework-AVFoundation>=12; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz>=12; sys_platform == 'darwin'",
+    "pyobjc-framework-ScreenCaptureKit>=12; sys_platform == 'darwin'",
+]
 keywords = ["screen recording", "scheduler", "hotkey", "nvidia", "ffmpeg", "windows"]
 classifiers = [
     "Development Status :: 4 - Beta",

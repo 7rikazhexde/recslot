@@ -228,6 +228,8 @@ class SoundTrack:
 class FfmpegRecorder:
     """One recording. ``check`` first, then ``start``, then ``stop``."""
 
+    name = "ffmpeg"
+
     def __init__(
         self,
         options: CaptureOptions,
