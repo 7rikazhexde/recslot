@@ -51,6 +51,6 @@ of every page. Rejecting removes the cookies of Google Analytics.
 
 ## Contact
 
-Send inquiries about this project as a direct message (DM) on X.
+For inquiries about this project, please send a direct message (DM) on X.
 
 - **X**: [7z(7rikaz) / @tw_7rikazhexde](https://x.com/tw_7rikazhexde)
