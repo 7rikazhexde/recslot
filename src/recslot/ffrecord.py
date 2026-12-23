@@ -230,6 +230,7 @@ class FfmpegRecorder:
         self.path: Path | None = None  # the finished recording
         self.chosen = ""  # the program and size, without the title, which may be private
         self.sound_problem: str | None = None  # why there is no sound
+        self.unchecked: str | None = None  # ffmpeg always gives a picture or an error
         self._ffmpeg = ffmpeg
         self._windows = windows
         self._displays = displays

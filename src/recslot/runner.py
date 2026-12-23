@@ -69,6 +69,7 @@ class DirectRecorder(Protocol):
     """
 
     sound_problem: str | None
+    unchecked: str | None  # why ``check`` could not look at the picture
 
     @property
     def name(self) -> str: ...  # for the log
@@ -400,7 +401,13 @@ class Runner:
                 return self._cancel_waiting()
             if not opts.dry_run:
                 recorder.check()
-                self._log.event("CHECK", "the picture can be recorded" + _found(recorder))
+                if recorder.unchecked:
+                    self._log.event(
+                        "WARN",
+                        f"the picture was not checked: {recorder.unchecked}; recording anyway",
+                    )
+                else:
+                    self._log.event("CHECK", "the picture can be recorded" + _found(recorder))
         except CaptureError as exc:
             return self._not_recorded(exc)
         if opts.watch_dir is not None:
@@ -473,11 +480,16 @@ class Runner:
             if not self._pause_reported:
                 self._pause_reported = True
                 self._log.clear_status()
-                self._warn(
-                    "the window is minimized: its picture stands still until it is restored",
-                    t("notify.minimized.title"),
-                    t("notify.minimized.body"),
-                )
+                if recorder.name == "screencapturekit":  # macOS does not tell which it is
+                    kind = "hidden"
+                    line = (
+                        "the window is not on the screen (minimized or on another desktop): "
+                        "its picture may stand still until it is shown again"
+                    )
+                else:
+                    kind = "minimized"
+                    line = "the window is minimized: its picture stands still until it is restored"
+                self._warn(line, t(f"notify.{kind}.title"), t(f"notify.{kind}.body"))
         else:
             self._pause_reported = False
 

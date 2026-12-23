@@ -29,6 +29,7 @@ class FakeRecorder:
         self.harness = harness
         self.folder = folder
         self.sound_problem: str | None = None
+        self.unchecked: str | None = None
         self.calls: list[tuple[str, datetime]] = []
         self.fail: dict[str, str] = {}
         self.over = False
@@ -168,6 +169,27 @@ def test_a_minimized_window_is_reported_once_and_goes_on(direct: Direct) -> None
         direct.at(minutes, lambda value=value: setattr(direct.recorder, "minimized", value))
     assert direct.runner().run() is Outcome.COMPLETED
     assert direct.harness.log.count("the window is minimized") == 2
+
+
+def test_a_picture_nobody_looked_at(direct: Direct) -> None:
+    """Checks: macOS does not answer when recslot wants to look at the picture.
+    Expected: recorded all the same, with a warning instead of the word that it is fine.
+    """
+    direct.recorder.unchecked = "no answer"
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert "the picture was not checked: no answer; recording anyway" in direct.harness.log
+    assert "the picture can be recorded" not in direct.harness.log
+
+
+def test_a_window_on_another_desktop(direct: Direct) -> None:
+    """Checks: on a Mac the window goes off the screen, which may be another desktop.
+    Expected: the warning does not claim that it is minimized.
+    """
+    direct.recorder.name = "screencapturekit"
+    direct.at(5, lambda: setattr(direct.recorder, "minimized", True))
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert "not on the screen (minimized or on another desktop)" in direct.harness.log
+    assert "the window is minimized" not in direct.harness.log
 
 
 def test_no_sound_is_reported(direct: Direct) -> None:

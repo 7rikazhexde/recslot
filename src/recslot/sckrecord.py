@@ -25,6 +25,7 @@ OLDEST_MACOS = 15  # the first with SCRecordingOutput
 # The brightest value of a black picture, of 255.
 BLACK_LEVEL = 2
 LOOK_AGAIN = 0.5
+ASK_AGAIN = 3.0  # seconds
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,24 @@ class Screen(Protocol):
     def open(self, source: Window | Display, path: Path, sound: bool) -> Stream: ...
 
 
+def ask_again(
+    request: Callable[[], None],
+    answered: Callable[[float], bool],
+    timeout: float,
+    every: float = ASK_AGAIN,
+) -> bool:
+    """Ask macOS, and again when no answer comes; whether one came.
+
+    Seen on macOS 27: with several programs of Python using ScreenCaptureKit, some of its
+    answers never arrive. It answers within a tenth of a second otherwise.
+    """
+    for _ in range(max(1, round(timeout / every))):
+        request()
+        if answered(every):
+            return True
+    return False
+
+
 def check_allowed(screen: Screen) -> None:
     """Whether recslot may look at the screen and record it; raises CaptureError."""
     if screen.version() < OLDEST_MACOS:
@@ -85,8 +104,9 @@ def check_allowed(screen: Screen) -> None:
 
 def mac_screen() -> Screen:
     from recslot.sck import MacScreen
+    from recslot.sckhelper import HelperScreen
 
-    return MacScreen()
+    return HelperScreen(MacScreen())
 
 
 class ScreenCaptureKitRecorder:
@@ -106,6 +126,7 @@ class ScreenCaptureKitRecorder:
         self.folder = folder
         self.path: Path | None = None  # the finished recording
         self.sound_problem: str | None = None  # macOS records both or nothing
+        self.unchecked: str | None = None  # why nobody looked at the picture
         self.chosen = ""
         self._make_screen = screen
         self._sleep = sleep
@@ -139,7 +160,12 @@ class ScreenCaptureKitRecorder:
             raise CaptureError("no_folder", folder=self.folder) from exc
 
     def check(self) -> None:
-        """Look at the picture without saving it; raises CaptureError if it cannot be recorded."""
+        """Look at the picture without saving it; raises CaptureError if it cannot be recorded.
+
+        Another program that has used ScreenCaptureKit and is still open, even an idle one, can
+        keep macOS from answering. A recording works all the same, so it is not given up.
+        """
+        self.unchecked = None
         source = self._source()
         hidden = isinstance(source, Window) and source.minimized
         try:
@@ -148,7 +174,10 @@ class ScreenCaptureKitRecorder:
                     self._sleep(LOOK_AGAIN)
                 if not self._screen.picture(source).is_black(self.options.region):
                     return
-        except CaptureError:
+        except CaptureError as exc:
+            if exc.key == "no_answer":
+                self.unchecked = exc.reason_en()
+                return
             if hidden:
                 raise CaptureError("window_hidden") from None
             raise

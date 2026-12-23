@@ -6,6 +6,8 @@ What to do with it is decided in ``sckrecord``.
 
 import platform
 import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -19,14 +21,16 @@ import ScreenCaptureKit as SCK  # pyright: ignore[reportMissingImports]
 
 from recslot.captureerror import CaptureError
 from recslot.processes import launchers
-from recslot.sckrecord import FPS, Picture
+from recslot.sckrecord import ASK_AGAIN, FPS, Picture, ask_again
 from recslot.screens import Display, Window
 
 ANSWER_TIMEOUT = 60.0  # macOS may be asking the user for the permission
 START_TIMEOUT = 10.0
+PICTURE_TIMEOUT = 4.5  # it takes a tenth of a second; the recording starts soon after
 # The index of the file is written last; after hours of recording that takes a while.
 FINISH_TIMEOUT = 120.0
 H264_MAX_WIDTH = 4096
+MOST_DISPLAYS = 32
 SMALLEST_WINDOW = 50  # points; smaller ones are parts of a program, not windows
 _BGRA = int.from_bytes(b"BGRA", "big")
 # Not failures: the window was closed, or the user or macOS ended the recording.
@@ -65,9 +69,17 @@ class _Answer:
         self._value = value
         self.done(error)
 
-    def wait(self, timeout: float = ANSWER_TIMEOUT) -> Any:
-        if not self._event.wait(timeout):
-            raise CaptureError("sck_failed", error=f"no answer within {timeout:.0f} s")
+    def came(self, timeout: float) -> bool:
+        return self._event.wait(timeout)
+
+    def wait(self, timeout: float = ANSWER_TIMEOUT, or_when: threading.Event | None = None) -> Any:
+        """The answer. ``or_when`` tells the same in another way, in case the answer is lost."""
+        end = time.monotonic() + timeout
+        while not self.came(0.2):
+            if or_when is not None and or_when.is_set():
+                return None
+            if time.monotonic() >= end:
+                raise CaptureError("no_answer")
         if self._error is not None:
             raise _failed(self._error)
         return self._value
@@ -143,7 +155,7 @@ class MacStream:
         """Returns once macOS says that it records."""
         answer = _Answer()
         self._stream.startCaptureWithCompletionHandler_(answer.done)
-        answer.wait()
+        answer.wait(or_when=self._watcher.started)
         if not self._watcher.started.wait(START_TIMEOUT):
             raise CaptureError("no_picture")
 
@@ -159,7 +171,7 @@ class MacStream:
             answer = _Answer()
             self._stream.stopCaptureWithCompletionHandler_(answer.done)
             try:
-                answer.wait()
+                answer.wait(or_when=self._watcher.finished)
             except CaptureError:
                 # The window may have been closed at this very moment.
                 if not self.ended() and not self._watcher.finished.is_set():
@@ -184,36 +196,38 @@ class MacScreen:
 
     def displays(self) -> list[Display]:
         main = Quartz.CGMainDisplayID()
-        return [
-            Display(
-                number,
-                int(display.width()),
-                int(display.height()),
-                display.displayID() == main,
-                display.displayID(),
-            )
-            for number, display in enumerate(_shareable().displays(), 1)
-        ]
+        found = []
+        for number, handle in enumerate(
+            Quartz.CGGetActiveDisplayList(MOST_DISPLAYS, None, None)[1], 1
+        ):
+            size = Quartz.CGDisplayBounds(handle).size
+            found.append(Display(number, int(size.width), int(size.height), handle == main, handle))
+        return found
 
     def windows(self) -> list[Window]:
-        """``minimized`` is also set for a window on another desktop: macOS does not tell."""
+        """``minimized`` is also set for a window on another desktop: macOS does not tell.
+
+        Not asked of ScreenCaptureKit, although it knows them too: a list is read again and
+        again, and its answers get lost when several programs ask at once.
+        """
         found = []
-        for window in _shareable().windows():
-            app, size = window.owningApplication(), window.frame().size
+        option = Quartz.kCGWindowListOptionAll | Quartz.kCGWindowListExcludeDesktopElements
+        for window in Quartz.CGWindowListCopyWindowInfo(option, Quartz.kCGNullWindowID) or []:
+            title, size = window.get(Quartz.kCGWindowName), window[Quartz.kCGWindowBounds]
             # Layer 0 holds the normal windows; the others are menus, the Dock and the like.
-            if app is None or window.windowLayer() != 0 or not window.title():
+            if window[Quartz.kCGWindowLayer] != 0 or not title:
                 continue
-            if min(size.width, size.height) <= SMALLEST_WINDOW:
+            if min(size["Width"], size["Height"]) <= SMALLEST_WINDOW:
                 continue
             found.append(
                 Window(
-                    window.windowID(),
-                    str(window.title()),
-                    str(app.applicationName()),
-                    app.processID(),
-                    int(size.width),
-                    int(size.height),
-                    not window.isOnScreen(),
+                    int(window[Quartz.kCGWindowNumber]),
+                    str(title),
+                    str(window.get(Quartz.kCGWindowOwnerName, "")),
+                    int(window[Quartz.kCGWindowOwnerPID]),
+                    int(size["Width"]),
+                    int(size["Height"]),
+                    not window.get(Quartz.kCGWindowIsOnscreen, False),
                 )
             )
         return found
@@ -233,11 +247,8 @@ class MacScreen:
         chosen = _filter(source)
         config = _configuration(chosen)
         config.setPixelFormat_(_BGRA)
-        answer = _Answer()
-        SCK.SCScreenshotManager.captureImageWithFilter_configuration_completionHandler_(
-            chosen, config, answer.done_with
-        )
-        image = answer.wait(START_TIMEOUT)
+        take = SCK.SCScreenshotManager.captureImageWithFilter_configuration_completionHandler_
+        image = _asked(lambda done: take(chosen, config, done), PICTURE_TIMEOUT, every=1.5)
         if image is None or Quartz.CGImageGetBitsPerPixel(image) != 32:
             raise CaptureError("no_picture")
         return Picture(
@@ -251,12 +262,20 @@ class MacScreen:
         return MacStream(_filter(source), path, sound)
 
 
+def _asked(
+    request: Callable[[Callable[[Any, Any], None]], None], timeout: float, every: float = ASK_AGAIN
+) -> Any:
+    """The answer to a question that does no harm when it is asked twice."""
+    answer = _Answer()
+    ask_again(lambda: request(answer.done_with), answer.came, timeout, every)
+    return answer.wait(0)
+
+
 def _shareable() -> Any:
     """The displays and windows, also those that are not on the screen now."""
-    answer = _Answer()
-    get = "getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_"
-    getattr(SCK.SCShareableContent, get)(True, False, answer.done_with)
-    return answer.wait()
+    name = "getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_"
+    get = getattr(SCK.SCShareableContent, name)
+    return _asked(lambda done: get(True, False, done), ANSWER_TIMEOUT)
 
 
 def _filter(source: Window | Display) -> Any:

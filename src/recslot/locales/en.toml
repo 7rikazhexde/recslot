@@ -691,6 +691,7 @@ no_picture = "The picture cannot be captured"
 old_macos = "Recording needs macOS {version} or later"
 no_permission = "macOS does not allow recording the screen. Allow the app that started recslot (such as Terminal) in System Settings > Privacy & Security > Screen & System Audio Recording, then quit that app and open it again"
 window_hidden = "The window to record gives no picture. It may be minimized or on another desktop"
+no_answer = "macOS (ScreenCaptureKit) does not answer. Close other programs that record the screen, or an open recslot, and try again"
 sck_failed = "ScreenCaptureKit reported an error ({error})"
 sck_ended = "ScreenCaptureKit ended the recording ({error}). What was recorded until then may be in {file}"
 not_finished = "macOS did not complete the recording. It may not play: {file}"
@@ -705,6 +706,10 @@ title = "The recording was not saved"
 
 [notify.no_sound]
 title = "Recording without sound"
+
+[notify.hidden]
+title = "The window being recorded is not on the screen"
+body = "It is minimized or on another desktop. Its picture may stand still until it is shown again. The sound is recorded."
 
 [notify.minimized]
 title = "The window being recorded is minimized"
