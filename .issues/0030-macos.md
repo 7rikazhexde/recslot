@@ -159,7 +159,8 @@ Left for later steps:
       keychain wins over config.toml. recslot calls `security` of macOS, as Python is signed by
       nobody and macOS would ask again after its updates; so other programs of the same user
       can read them with `security` too. Tried by Claude with a made up URL: saved, found by a
-      new window, removed. The token and a real notification from a Mac are not tried yet
+      new window, removed. The user saved a real URL and
+      `recslot notify test` sent with it, 2026-12-23. The token is not tried yet
 - [x] Step 4: the language. It came from `LANG`, which may be missing, so the texts could be
       English on a Mac set to Japanese. It is the first of the preferred languages of macOS that
       recslot has now, whatever `LANG` says. `recslot-gui` takes `--lang`, on Windows too. Seen
