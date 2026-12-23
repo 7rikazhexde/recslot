@@ -153,7 +153,13 @@ Left for later steps:
 
 - [x] Step 3: `recslot windows` printed two empty lists. Seen by the user, 2026-12-23
 - [x] Step 4: `recslot status` and the GUI said "sound of the PC", also on a Mac
-- [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
+- [x] Step 4: the webhook URL and the bot token are kept in the login keychain on a Mac, as the
+      user decided on 2026-12-23 (`keychain.py`). The settings save and remove them; the window
+      and the commands read them. The environment variables win, also empty ones, and the
+      keychain wins over config.toml. recslot calls `security` of macOS, as Python is signed by
+      nobody and macOS would ask again after its updates; so other programs of the same user
+      can read them with `security` too. Tried by Claude with a made up URL: saved, found by a
+      new window, removed. The token and a real notification from a Mac are not tried yet
 - [x] Step 4: the language. It came from `LANG`, which may be missing, so the texts could be
       English on a Mac set to Japanese. It is the first of the preferred languages of macOS that
       recslot has now, whatever `LANG` says. `recslot-gui` takes `--lang`, on Windows too. Seen

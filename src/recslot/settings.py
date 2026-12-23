@@ -10,10 +10,11 @@ import json
 import os
 import sys
 import tomllib
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from recslot import keychain
 from recslot.config import Config, ConfigError, parse_config
 from recslot.discord_bot import ENV_BOT_TOKEN, check_bot_token, check_user_id
 from recslot.i18n import t
@@ -262,17 +263,20 @@ def save(path: Path, data: dict[str, object]) -> Config:
     return config
 
 
-# ------------------------------------------------- environment variable (Windows)
+# --------------------------- secrets: environment variables (Windows), keychain (macOS)
 
 
 @dataclass
 class UserEnvironment:
     """The user's persistent environment variables (HKCU\\Environment), like setx.
 
-    Only Windows has them. Elsewhere nothing is saved, and saving is refused with a message.
+    On a Mac the values are in the keychain. Elsewhere nothing is saved, and saving is
+    refused with a message.
     """
 
     def read(self, name: str) -> str | None:
+        if sys.platform == "darwin":
+            return keychain.read(name)
         if sys.platform != "win32":
             return None
         import winreg
@@ -285,6 +289,9 @@ class UserEnvironment:
         return str(value) if value else None
 
     def write(self, name: str, value: str | None) -> None:
+        if sys.platform == "darwin":
+            keychain.write(name, value)
+            return
         if sys.platform != "win32":
             if value is None:
                 return
@@ -300,6 +307,21 @@ class UserEnvironment:
             else:
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         _broadcast_environment_change()
+
+
+def with_saved(names: Iterable[str], store: UserEnvironment | None = None) -> dict[str, str]:
+    """The environment, with the ones of ``names`` it lacks as they are saved for the user.
+
+    A variable that is set wins, also an empty one: it turns the saved value off.
+    """
+    environ = dict(os.environ)
+    store = store or UserEnvironment()
+    for name in names:
+        if name not in environ:
+            saved = store.read(name)
+            if saved:
+                environ[name] = saved
+    return environ
 
 
 def _broadcast_environment_change() -> None:

@@ -541,7 +541,7 @@ window = "録画するウインドウ。題名の一部を書く。題名なし�
 display = "録画するディスプレイの番号（既定: メイン）"
 sound = "音を録るかどうか（既定: 録る）"
 config = "設定ファイル（既定: {path}）"
-lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、LANG の順）"
+lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、macOS の言語の順）"
 watch_dir = "保存先フォルダ（既定: config.toml の [recorder] folder、なければ {path}）"
 output = "録画が終わったら DIR へ移動します"
 dry_run = "録画せずにログだけ出します"
@@ -767,6 +767,8 @@ sound_pc = "Mac 全体の音"
 
 [mac.gui.settings]
 language_auto = "自動（macOS の言語）"
+url_env = "キーチェーン: {url}"
+url_file = "config.toml: {url}（キーチェーンが優先）"
 
 [mac.recorder.sound]
 display = "Mac 全体の音"
@@ -777,3 +779,21 @@ cancelled = "録画の前に予約を取り消しました。"
 [mac.notify.ended_early]
 direct = "{time} に録画が途中で終わりました。ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました"
 direct_body = "ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました。"
+
+[mac.gui.notify]
+hint = "設定画面の Webhook URL か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します"
+
+[mac.settings]
+env_set = "キーチェーンに {name} を保存しました（{url}）"
+env_removed = "キーチェーンから {name} を削除しました"
+
+[mac.cli.error]
+no_webhook = "エラー: Discord の Webhook URL がありません。GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定してください"
+
+[mac.cli.status]
+notify_off = "オフ（GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します）"
+
+[error.keychain]
+save = "キーチェーンに {name} を保存できませんでした（security のコード {code}）"
+remove = "キーチェーンから {name} を削除できませんでした（security のコード {code}）"
+no_answer = "キーチェーンが応答しませんでした（{error}）"

@@ -542,7 +542,7 @@ window = "window to record: a part of its title. Without a title, or if several 
 display = "number of the display to record (default: the main one)"
 sound = "whether the sound is recorded (default: yes)"
 config = "config file (default: {path})"
-lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then LANG)"
+lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the language of macOS)"
 watch_dir = "folder to save to (default: folder in [recorder] of config.toml, then {path})"
 output = "move the finished recording to DIR"
 dry_run = "write the log only and record nothing"
@@ -768,6 +768,8 @@ sound_pc = "The whole Mac"
 
 [mac.gui.settings]
 language_auto = "Automatic (language of macOS)"
+url_env = "Keychain: {url}"
+url_file = "config.toml: {url} (the keychain wins)"
 
 [mac.recorder.sound]
 display = "sound of the Mac"
@@ -778,3 +780,21 @@ cancelled = "Reservation cancelled before recording."
 [mac.notify.ended_early]
 direct = "The recording ended early at {time}: the window was closed, or macOS stopped it. What was recorded is saved"
 direct_body = "The window was closed, or macOS stopped the recording. What was recorded is saved."
+
+[mac.gui.notify]
+hint = "Set the webhook URL in the settings, or the RECSLOT_DISCORD_WEBHOOK_URL environment variable"
+
+[mac.settings]
+env_set = "Saved {name} in the keychain ({url})"
+env_removed = "Removed {name} from the keychain"
+
+[mac.cli.error]
+no_webhook = "error: no Discord webhook URL; set it in the settings of the GUI, or set RECSLOT_DISCORD_WEBHOOK_URL"
+
+[mac.cli.status]
+notify_off = "off (set the webhook URL in the settings of the GUI, or RECSLOT_DISCORD_WEBHOOK_URL)"
+
+[error.keychain]
+save = "Could not save {name} in the keychain (security code {code})"
+remove = "Could not remove {name} from the keychain (security code {code})"
+no_answer = "The keychain did not answer ({error})"

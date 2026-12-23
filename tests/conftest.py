@@ -207,6 +207,11 @@ def no_discord_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("recslot.notify.urllib_post", refuse)
     monkeypatch.setattr("recslot.cli.urllib_post", refuse)
 
+    def refuse_keychain(*args: object, **kwargs: object) -> None:
+        raise AssertionError("tests must not use the real keychain")
+
+    monkeypatch.setattr("recslot.keychain._security", refuse_keychain)
+
     # Nor read or change the variables saved for the user on this PC (HKCU\Environment).
     saved: dict[str, str] = {}
     monkeypatch.setattr("recslot.settings.UserEnvironment.read", lambda self, name: saved.get(name))
