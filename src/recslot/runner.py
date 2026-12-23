@@ -9,10 +9,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
+from recslot.captureerror import CaptureError
 from recslot.clock import Clock
 from recslot.crop import CropPlan, CropQueue, CropResult, preset_label
 from recslot.detect import Detection
-from recslot.ffrecord import CaptureError
 from recslot.home import hide_home
 from recslot.hotkey import Hotkey
 from recslot.i18n import t

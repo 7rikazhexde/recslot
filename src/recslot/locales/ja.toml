@@ -478,7 +478,7 @@ saved = "プリセット {name} を保存しました: {path}"
 
 [cli.help]
 recorder = "録画ソフト（既定: config.toml の [recorder] name、なければ nvidia）"
-window = "ffmpeg で録画するウインドウの題名（一部でも可）"
+window = "録画するウインドウ。題名の一部を書く。題名なし、または複数が一致したときは一覧から選ぶ（Windows では ffmpeg で録画）"
 display = "ffmpeg で録画するディスプレイの番号（既定: メイン）"
 sound = "ffmpeg で音を録るかどうか（既定: 録る）"
 windows = "録画できるウインドウとディスプレイの一覧"
@@ -661,6 +661,7 @@ not_detected = "書き込みが止まっています。録画が止まった可�
 unknown = "確認できません"
 
 [error.capture]
+window_ambiguous = "この題名のウインドウが {count} 個あります。題名をもっと詳しく書くか、--window だけを指定して一覧から選んでください"
 no_ffmpeg = "ffmpeg が見つかりません。ffmpeg 8.1 以降をインストールしてください"
 no_gfxcapture = "この ffmpeg では画面を録画できません。gfxcapture を含む ffmpeg 8.1 以降が必要です"
 no_nvenc = "ffmpeg から NVIDIA の GPU を使えません。GPU ドライバーを確認してください"
@@ -693,7 +694,14 @@ title = "音なしで録画しています"
 title = "録画中のウインドウが最小化されています"
 body = "元に戻すまで、映像は止まったままになります。音は録っています。"
 
+[cli.choose]
+title = "録画するウインドウを番号で選んでください（何も入力せず Enter で取り消し）:"
+number = "番号: "
+wrong = "1 から {count} までの番号を入力してください"
+cancelled = "ウインドウを選ばなかったので、録画しません"
+
 [cli.windows]
+hidden = "（最小化中、または別のデスクトップ）"
 displays = "ディスプレイ:"
 display = "{number}: {width}x{height}"
 main_display = "{number}: {width}x{height}（メイン）"

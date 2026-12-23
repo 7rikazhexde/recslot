@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from recslot.captureerror import CaptureError
 from recslot.config import ConfigError, parse_config
-from recslot.ffrecord import CaptureError
 from recslot.notify import Notification
 from recslot.runner import Outcome, Runner
 from recslot.schedule import Schedule

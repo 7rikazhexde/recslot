@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from recslot.captureerror import CaptureError
 from recslot.crop import CropRect
 from recslot.ffrecord import (
     SOUND_PART,
     VIDEO_PART,
-    CaptureError,
     CaptureOptions,
     FfmpegRecorder,
     SoundTrack,
@@ -136,14 +136,6 @@ class TestWindowTarget:
         assert WindowTarget("demo.mp4 - Player", "player.exe", 99).find([PLAYER]) is PLAYER
         assert WindowTarget("demo.mp4", "player.exe", 99).find([PLAYER]) is None
 
-    def test_a_part_of_the_title_is_enough_on_the_command_line(self) -> None:
-        """Checks: ``--window`` with a part of the title in other letters.
-        Expected: found; a whole title wins over a part of another one.
-        """
-        other = Window(30, "my notes", "x.exe", 1)
-        assert WindowTarget("DEMO").find([NOTES, PLAYER]) is PLAYER
-        assert WindowTarget("notes").find([other, NOTES]) is NOTES
-
 
 def recorder(tmp_path: Path, options: CaptureOptions, **kwargs: object) -> FfmpegRecorder:
     return FfmpegRecorder(
@@ -153,6 +145,7 @@ def recorder(tmp_path: Path, options: CaptureOptions, **kwargs: object) -> Ffmpe
         windows=lambda: [NOTES, PLAYER],
         displays=lambda: [SIDE, MAIN],
         minimized=lambda handle: False,
+        started_by=lambda: frozenset({3}),
         exists=lambda handle: True,
         **kwargs,  # type: ignore[arg-type]
     )
@@ -185,6 +178,30 @@ class TestSource:
         with pytest.raises(CaptureError) as error:
             recorder(tmp_path, options)._source()
         assert error.value.key == key
+
+    def test_which_window(self, tmp_path: Path) -> None:
+        """Checks: the title in the terminal with the command (pid 3) too; then in two windows,
+            one of them with this whole title.
+        Expected: the player, and its program and size are kept for the log; the whole title wins.
+        """
+        terminal = Window(30, "recslot run --window demo", "wt.exe", 3, 800, 600)
+        made = recorder(tmp_path, CaptureOptions(WindowTarget("DEMO")))
+        made._windows = lambda: [terminal, NOTES, PLAYER]
+        assert made._source().window is PLAYER
+        assert made.chosen == f"player.exe, {PLAYER.width} x {PLAYER.height}"
+        made = recorder(tmp_path, CaptureOptions(WindowTarget("notes")))
+        made._windows = lambda: [Window(40, "my notes", "x.exe", 1), NOTES]
+        assert made._source().window is NOTES
+
+    def test_several_windows(self, tmp_path: Path) -> None:
+        """Checks: a part of a title that two windows on the screen have.
+        Expected: an error, not a guess.
+        """
+        made = recorder(tmp_path, CaptureOptions(WindowTarget("demo")))
+        made._windows = lambda: [PLAYER, Window(40, "demo 2", "x.exe", 1)]
+        with pytest.raises(CaptureError) as error:
+            made._source()
+        assert error.value.key == "window_ambiguous"
 
     def test_minimized(self, tmp_path: Path) -> None:
         """Checks: a minimized window at the start.

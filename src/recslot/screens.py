@@ -53,6 +53,7 @@ class WindowTarget:
     title: str
     program: str = ""
     handle: int = 0
+    words: str = ""  # what was typed to find it; they find it again if it was closed
 
     def find(self, windows: Sequence[Window]) -> Window | None:
         """The window now, or None. ``windows`` is in front-to-back order."""
@@ -61,12 +62,8 @@ class WindowTarget:
                 return window
         named = [window for window in windows if self._same_program(window)]
         wanted = self.title.lower()
-        for window in named:
-            if window.title.lower() == wanted:
-                return window
-        if self.handle:
-            return None  # chosen from the list: part of a title is not enough
-        return next((window for window in named if wanted in window.title.lower()), None)
+        # A part of the title is not enough for a window chosen from a list.
+        return next((window for window in named if window.title.lower() == wanted), None)
 
     def _same_program(self, window: Window) -> bool:
         return not self.program or window.program.lower() == self.program.lower()

@@ -105,7 +105,8 @@ This stops a reservation or a recording early. Run it in another terminal.
 recslot stop
 ```
 
-This records a window with "VLC" in its title for 30 minutes with ffmpeg.
+This records a window with "VLC" in its title for 30 minutes with ffmpeg. If several windows have
+it, or with `--window` alone, choose the window from a numbered list.
 
 ```powershell
 recslot run --now --duration 30m --window "VLC"

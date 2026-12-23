@@ -3,18 +3,17 @@ the end of a recording. No Mac is needed and nothing is recorded: a fake screen 
 the last tests use the framework itself, on a Mac, and they capture nothing either.
 """
 
-import os
-import subprocess
 import sys
 from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
+from recslot.captureerror import CaptureError
 from recslot.cli import build_parser, build_runner, resolve_recorder
 from recslot.config import Config, ConfigError, parse_config
 from recslot.crop import CropRect
-from recslot.ffrecord import CaptureError, CaptureOptions
+from recslot.ffrecord import CaptureOptions
 from recslot.gui.session import FormValues
 from recslot.sckrecord import Picture, ScreenCaptureKitRecorder
 from recslot.screens import Display, Window, WindowTarget
@@ -408,18 +407,6 @@ class TestFramework:
             SCK.SCRecordingOutput: ["initWithConfiguration:delegate:"],
         }.items():
             assert all(owner.instancesRespondToSelector_(name) for name in names)
-
-    def test_the_programs_that_started_it(self) -> None:
-        """Checks: the launchers seen from a program that a shell started from this test.
-        Expected: this test and the program itself, but not the first process of the system.
-        """
-        code = "from recslot.sck import MacScreen; print(*MacScreen().launchers())"
-        command = f"'{sys.executable}' -c '{code}'; true"
-        result = subprocess.run(
-            ["/bin/sh", "-c", command], capture_output=True, text=True, timeout=30
-        )
-        found = set(map(int, result.stdout.split()))
-        assert os.getpid() in found and len(found) > 2 and 1 not in found
 
     def test_a_closed_window_is_no_failure(self) -> None:
         """Checks: the watcher told that the window is gone, and that the disk is full.

@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from recslot.processes import process_table
+
 APP_ID = "recslot.gui"
 DISPLAY_NAME = "recslot"
 WINDOW_TITLE = "recslot"
@@ -35,7 +37,6 @@ PID_RELAUNCH_NAME = 4
 PID_APP_ID = 5
 _IID_PROPERTY_STORE = "{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}"
 _VT_LPWSTR = 31
-_TH32CS_SNAPPROCESS = 0x2
 
 
 @dataclass(frozen=True)
@@ -118,38 +119,9 @@ class _PROPVARIANT(ctypes.Structure):
     ]
 
 
-class _PROCESSENTRY32W(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", ctypes.c_long),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", ctypes.c_wchar * 260),
-    ]
-
-
 def descendant_pids(root: int) -> set[int]:
     """The ids of all processes started (directly or not) by ``root``."""
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
-    if snapshot in (None, wintypes.HANDLE(-1).value):
-        return set()
-    parents: dict[int, int] = {}
-    try:
-        entry = _PROCESSENTRY32W()
-        entry.dwSize = ctypes.sizeof(entry)
-        ok = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
-        while ok:
-            parents[entry.th32ProcessID] = entry.th32ParentProcessID
-            ok = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-    finally:
-        kernel32.CloseHandle(snapshot)
+    parents = {pid: parent for pid, (parent, _) in process_table().items()}
     found: set[int] = set()
     frontier = {root}
     while frontier:
