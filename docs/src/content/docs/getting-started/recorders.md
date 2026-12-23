@@ -130,6 +130,9 @@ On macOS, moving the window to another desktop shows the same warning as minimiz
 - **Button for screen sharing (macOS)**: a recording of a window also shows the button that macOS puts at the
   top left of that window. To remove it together with the title bar, [crop](/recslot/gui/crop-and-resize/) the
   recording.
+- **Black corners (macOS)**: the four corners of a recorded window are black, because a recording is a
+  rectangle and windows on macOS have rounded corners. This is how macOS works. Leave them out with a
+  [crop area a little inside](/recslot/gui/crop-and-resize/#why-the-corners-are-black).
 - **Locked screen (macOS)**: a locked Mac may not be recorded. Do not lock it until the recording has ended.
 
 ## Files during a recording

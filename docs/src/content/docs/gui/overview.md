@@ -167,8 +167,8 @@ In this video, ScreenCaptureKit really records a window that plays a sample vide
 
 - **Reservation**: choose the window of the sample video as what to record. Start in 24 seconds and record
   for 10 seconds, then move the recording to `$HOME/Movies/clips`.
-- **Processing**: crop with the preset "player" (`1280:720:0:64`, the video without the title bar), then
-  resize to a width of 640.
+- **Processing**: crop with the preset "player" (`1248:702:16:64`, the video without the title bar and
+  the black corners of the window), then resize to a width of 640.
 - **What happens**: the countdown runs out and the recording starts, then stops at its time. The recording
   is moved, cropped and resized, and the list says "done".
 
