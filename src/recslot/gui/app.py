@@ -1248,8 +1248,9 @@ class RecslotApp:
             _section(t("gui.settings.display"), ft.Row([language])),
             _section(
                 t("gui.settings.recording"),
-                ft.Row([hotkey, stop_hotkey], spacing=8),
-                ft.Row([watch_dir]),
+                # Only NVIDIA App uses these; saving keeps what they hold.
+                ft.Row([hotkey, stop_hotkey], spacing=8, visible=not config_module.on_mac()),
+                ft.Row([watch_dir], visible=not config_module.on_mac()),
                 ft.Row([lead, margin], spacing=8),
             ),
             _section(
@@ -1725,7 +1726,7 @@ class RecslotApp:
         try:
             subprocess.Popen(command)  # on Windows a string: explorer parses /select, itself
         except OSError as exc:
-            self._log(t(f"gui.log.{_file_manager()}_failed", error=exc), "warn")
+            self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()
 
     def _open_folder(self, shown_path: str) -> None:
@@ -1739,7 +1740,7 @@ class RecslotApp:
         try:
             subprocess.Popen(command)  # on Windows a string, quoted like the one of _reveal
         except OSError as exc:
-            self._log(t(f"gui.log.{_file_manager()}_failed", error=exc), "warn")
+            self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()
 
     def _show_log(self) -> None:
@@ -2101,10 +2102,6 @@ class RecslotApp:
                 ],
             )
         )
-
-
-def _file_manager() -> str:
-    return "finder" if config_module.on_mac() else "explorer"
 
 
 def main(config_path: Path | None = None, language: str | None = None) -> None:

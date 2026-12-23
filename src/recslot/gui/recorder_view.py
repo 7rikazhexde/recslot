@@ -318,8 +318,7 @@ class RecorderPanel:
         self._show_note()
         # Windows gives the sound per program, which nobody would guess from "This program".
         self.sound.tooltip = t("gui.recorder.sound_hint") if self._with_window else None
-        whole = "sound_mac" if config_module.on_mac() else "sound_pc"
-        what = "sound_program" if self._with_window else whole
+        what = "sound_program" if self._with_window else "sound_pc"
         self.sound.options = [
             ft.DropdownOption(key=SOUND_ON, text=t(f"gui.recorder.{what}")),
             ft.DropdownOption(key=SOUND_OFF, text=t("gui.recorder.no_sound")),

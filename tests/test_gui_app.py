@@ -1235,6 +1235,20 @@ class TestWindow:
         app.app._open_settings(None)  # type: ignore[arg-type]
         assert len(app.page.dialogs) == 2
 
+    def test_settings_on_a_mac(self, app: App, mac: None) -> None:
+        """Checks: the rows of the settings on a Mac, by the fields in them.
+        Expected: the hotkeys and the folder of NVIDIA App are hidden; the margin is shown.
+        """
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        dialog = app.page.dialogs[-1]
+        shown = {
+            label: row.visible
+            for row in rows(dialog)
+            for label in (getattr(control, "label", None) for control in row.controls)
+        }
+        assert shown[t("gui.settings.hotkey")] is shown[t("gui.form.recording_folder")] is False
+        assert shown[t("gui.settings.margin")]
+
     def test_select_area_without_a_video_asks_for_one(self, app: App) -> None:
         """Checks: "select area" with no video chosen, and the file dialog cancelled.
         Expected: the file dialog asks for a video, and no other dialog opens.
@@ -1283,6 +1297,13 @@ class FakeBot:
 
     def close(self) -> None:
         self.state = BotState.OFF
+
+
+def rows(control: object) -> list[ft.Row]:
+    """Every row in the control, at any depth."""
+    found = [control] if isinstance(control, ft.Row) else []
+    inside = [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]
+    return found + [row for child in inside if child is not None for row in rows(child)]
 
 
 def labelled(control: object, label: str) -> Any:

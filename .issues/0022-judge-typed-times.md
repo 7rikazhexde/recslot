@@ -34,7 +34,8 @@ No recording ever started with an invalid time: the start button refused it.
   field, and is one as soon as it leaves.
 - `24:01` is an error, not 0:01 of the next day.
 - Full-width digits and colons (`１：００`) are an error, in the window and in the
-  command. Before, `１:００` with a plain colon was accepted.
+  command. Before, `１:００` with a plain colon was accepted. Changed on 2026-12-23 (issue 30):
+  they are read like plain ones.
 - An end time that has just passed is still taken as the next day.
 - The next day is also pointed out below the start button, in blue and not as a
   warning: it may be what the user wants.

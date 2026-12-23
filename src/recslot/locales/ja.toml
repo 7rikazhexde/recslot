@@ -123,7 +123,6 @@ test_sent = "テスト通知を送りました（{url}）"
 videos_queued = "動画処理を {count} 本受け付けました（順番に処理します）"
 folder_missing = "フォルダが見つかりません: {path}"
 explorer_failed = "エクスプローラーを開けませんでした: {error}"
-finder_failed = "Finder を開けませんでした: {error}"
 error = "エラー: {error}"
 closing_stop = "ウィンドウを閉じるため停止します"
 close_after = "crop処理・resize処理が終わったら閉じます"
@@ -151,7 +150,6 @@ done = "完了（{size}）"
 failed = "失敗"
 cancelled = "取り消し"
 show_file = "エクスプローラーで表示: {name}"
-show_in_finder = "Finder で表示: {name}"
 file_gone = "動画は削除または移動済みです。ファイル名で検索してください。"
 copy_name = "ファイル名をコピーできます"
 copied = "ファイル名をコピーしました: {name}"
@@ -751,6 +749,31 @@ main_display = "ディスプレイ {number}（{width}×{height}、メイン）"
 sound = "音声"
 sound_program = "このアプリの音"
 sound_pc = "PC 全体の音"
-sound_mac = "Mac 全体の音"
 sound_hint = "同じアプリのウインドウやタブの音は、分けて録れません。\n録画しないほうは、ミュートするか別のアプリで開いてください"
 no_sound = "なし"
+
+# The words for a Mac: used there in place of the message with the same key.
+[mac.gui.about]
+description = "ScreenCaptureKit で画面の録画を予約し、録画のあとに crop処理と resize処理をするツールです。"
+
+[mac.gui.log]
+explorer_failed = "Finder を開けませんでした: {error}"
+
+[mac.gui.queue]
+show_file = "Finder で表示: {name}"
+
+[mac.gui.recorder]
+sound_pc = "Mac 全体の音"
+
+[mac.gui.settings]
+language_auto = "自動（macOS の言語）"
+
+[mac.recorder.sound]
+display = "Mac 全体の音"
+
+[mac.cli.stop]
+cancelled = "録画の前に予約を取り消しました。"
+
+[mac.notify.ended_early]
+direct = "{time} に録画が途中で終わりました。ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました"
+direct_body = "ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました。"

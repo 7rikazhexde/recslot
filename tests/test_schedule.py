@@ -274,24 +274,29 @@ class TestMargin:
 
 
 @pytest.mark.parametrize("text", ["１：００", "１:００", "1：00", "\u30001:00"])
-def test_a_full_width_time_is_an_error(text: str) -> None:
+def test_a_full_width_time(text: str) -> None:
     """Checks: times with full-width digits, a full-width colon, and a full-width space before.
-    Expected: ScheduleError for each.
-    Notes: a Japanese IME types these; they must not be read as another time.
+    Expected: 1:00 for each, as a Japanese input method types them.
+    """
+    assert parse_time_of_day(text) == time(1, 0)
+
+
+def test_a_full_width_duration_or_margin() -> None:
+    """Checks: a duration and a margin with full-width digits, units or a full-width point.
+    Expected: read like the plain ones.
+    """
+    assert parse_duration("１ｈ３０ｍ") == timedelta(minutes=90)
+    assert parse_duration("９０m") == timedelta(minutes=90)
+    assert parse_margin("2．5") == timedelta(seconds=2.5)
+
+
+@pytest.mark.parametrize("text", ["①：00", "一：00", "٣:00", "２４：０１"])
+def test_other_digits_are_an_error(text: str) -> None:
+    """Checks: a circled, a Chinese and an Arabic digit, and a full-width time that does not exist.
+    Expected: ScheduleError for each: only the full-width form of a plain character is read.
     """
     with pytest.raises(ScheduleError):
         parse_time_of_day(text)
-
-
-@pytest.mark.parametrize("text", ["１ｈ", "９０m", "2．5"])
-def test_a_full_width_duration_or_margin_is_an_error(text: str) -> None:
-    """Checks: a duration and a margin with full-width digits, units or a full-width point.
-    Expected: ScheduleError for both.
-    """
-    with pytest.raises(ScheduleError):
-        parse_duration(text)
-    with pytest.raises(ScheduleError):
-        parse_margin(text)
 
 
 @pytest.mark.parametrize("text", ["9" * 12 + "h", "9" * 20 + "s"])

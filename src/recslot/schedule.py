@@ -20,14 +20,18 @@ class ScheduleError(ValueError):
     pass
 
 
-def strip_spaces(text: str) -> str:
-    """Strip plain spaces only: full-width text, spaces included, is no valid time."""
-    return text.strip(" \t\r\n")
+# What a Japanese input method types for "!" to "~" and for a space.
+_FULL_WIDTH = {code + 0xFEE0: code for code in range(0x21, 0x7F)} | {0x3000: 0x20}
+
+
+def plain(text: str) -> str:
+    """The text with full-width characters as plain ones, and no spaces around it."""
+    return text.translate(_FULL_WIDTH).strip(" \t\r\n")
 
 
 def parse_time_of_day(text: str) -> time:
     """Parse ``HH:MM`` or ``HH:MM:SS`` into a :class:`datetime.time`."""
-    match = _TIME_RE.match(strip_spaces(text))
+    match = _TIME_RE.match(plain(text))
     if not match:
         raise ScheduleError(t("error.schedule.time", text=repr(text)))
     hour, minute = int(match.group(1)), int(match.group(2))
@@ -39,7 +43,7 @@ def parse_time_of_day(text: str) -> time:
 
 def parse_duration(text: str) -> timedelta:
     """Parse durations such as ``90m``, ``1h30m``, ``45s`` or ``2h``."""
-    stripped = strip_spaces(text)
+    stripped = plain(text)
     match = _DURATION_RE.match(stripped)
     if not stripped or not match or not any(match.groups()):
         raise ScheduleError(t("error.schedule.duration", text=repr(text)))
@@ -55,7 +59,7 @@ _SECONDS_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
 def parse_margin(text: str) -> timedelta:
     """Parse a margin: a plain number of seconds (``2``, ``1.5``) or a duration (``2s``)."""
-    stripped = strip_spaces(text)
+    stripped = plain(text)
     if _SECONDS_RE.match(stripped):
         try:
             return timedelta(seconds=float(stripped))

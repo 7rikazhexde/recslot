@@ -152,13 +152,14 @@ On the MacBook Air (macOS 27.2.1), 2026-12-23. Nothing was recorded.
 Left for later steps:
 
 - [x] Step 3: `recslot windows` printed two empty lists. Seen by the user, 2026-12-23
-- [ ] Step 4: `recslot status` and the GUI say "sound of the PC", also on a Mac
+- [x] Step 4: `recslot status` and the GUI said "sound of the PC", also on a Mac
 - [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
 - [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
       English on a Mac set to Japanese. `recslot-gui` ignores `--lang`; use
       `recslot --lang ja gui`
-- [ ] Step 4: texts that name Windows: "Windows display language" and `%USERPROFILE%` in the
-      settings
+- [x] Step 4: texts that name Windows. A message can have other words for a Mac, under `mac.` in
+      the locale files. The settings hide the hotkeys and the folder of NVIDIA App, which a Mac
+      does not use, and the log does not name them
 - [x] Step 4: the dialogs to choose a folder or a video were English and could not make a
       folder, as they belong to the Flet app. macOS draws them in a language that the app
       asking for them knows, and only a real app counts: `osascript` and Python were English
@@ -327,8 +328,9 @@ Found by this, and changed:
   - Checked: three recordings of 2 s beside a program that had recorded and stayed open.
 - **The warning while recording** said "minimized" for a window on another desktop. It names
   both on a Mac now.
-- To decide: with a Japanese input method on, digits typed in the form are wide ("１０") and
-  are refused as an error, on Windows too.
+- With a Japanese input method on, digits typed in the form are wide ("１０"), and were refused.
+  They are read like plain ones now, in the command too and on Windows, as the user decided on
+  2026-12-23. A recording started from the GUI with "５ｓ" worked.
 
 ## Handover to a session on the Mac
 

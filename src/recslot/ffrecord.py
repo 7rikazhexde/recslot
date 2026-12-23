@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from recslot import config
 from recslot.captureerror import CaptureError
 from recslot.childjob import end_with_recslot
 from recslot.crop import CropRect
@@ -83,7 +84,7 @@ class CaptureOptions:
             what = "sound of the program"
         else:
             where = f"display {self.display}" if self.display else "main display"
-            what = "sound of the PC"
+            what = "sound of the Mac" if config.on_mac() else "sound of the PC"
         return f"{where}, {what if self.sound else 'no sound'}"
 
 

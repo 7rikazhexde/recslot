@@ -339,12 +339,17 @@ def describe_config(config: Config, path: Path, notify: str) -> list[str]:
     presets = ", ".join(f"{name} ({rect})" for name, rect in sorted(config.crop.presets.items()))
     margin = f"{config.margin.total_seconds():g} s" if config.margin else "0 s (default)"
     lead = f"{config.lead} s" if config.lead is not None else f"{DEFAULT_LEAD} s (default)"
+    hotkeys = (
+        f"hotkey {config.hotkey or DEFAULT_HOTKEY + ' (default)'}, "
+        f"stop hotkey {config.stop_hotkey or 'same as hotkey'}"
+    )
+    watch_dir = f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}"
+    mac = config_module.on_mac()  # it has no NVIDIA App
     return [
         f"file {path}" + ("" if path.is_file() else " (not found: defaults are used)"),
-        f"hotkey {config.hotkey or DEFAULT_HOTKEY + ' (default)'}, "
-        f"stop hotkey {config.stop_hotkey or 'same as hotkey'}",
+        *([] if mac else [hotkeys]),
         f"margin {margin}, lead {lead}",
-        f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}",
+        *([] if mac else [watch_dir]),
         f"recorder {config.recorder.name}, "
         f"{'ffmpeg' if config.recorder.name == NVIDIA else config.recorder.name} saves to "
         f"{config.recorder.save_folder}",

@@ -9,8 +9,8 @@ from recslot.schedule import (
     ScheduleError,
     parse_duration,
     parse_time_of_day,
+    plain,
     resolve_schedule,
-    strip_spaces,
     validate_duration,
 )
 
@@ -38,7 +38,7 @@ class Check:
 
 
 def _bad_text(error: ScheduleError, text: str, beginning: re.Pattern[str], typing: bool) -> Check:
-    if typing and beginning.fullmatch(strip_spaces(text)):
+    if typing and beginning.fullmatch(plain(text)):
         return Check()
     return Check(Mark.ERROR, str(error))
 
