@@ -275,7 +275,7 @@ def main() -> int:
     recording.add_argument("--seconds", type=float, default=10.0)
     recording.add_argument("--fps", type=int, default=60)
     recording.add_argument("--no-sound", dest="sound", action="store_false")
-    recording.add_argument("--no-cursor", dest="cursor", action="store_false")
+    recording.add_argument("--cursor", action="store_true", help="show the mouse pointer")
     recording.add_argument("--format", choices=("mp4", "mov"), default="mp4")
     recording.add_argument("--folder", type=Path, default=Path("~/Movies/recslot-trial"))
     recording.set_defaults(run=record)
