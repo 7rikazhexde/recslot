@@ -134,7 +134,7 @@ Each step is checked on the Mac before the next one starts.
       The user went on to step 5 on 2026-12-23; what was not tried is listed in
       [Check in the GUI](#check-in-the-gui)
 - [ ] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
-- [ ] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
+- [x] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
       after an error); see [Step 6](#step-6)
 - [ ] 7. CI on a macOS runner, and documentation (en/ja)
 
@@ -387,14 +387,15 @@ processing, and nothing reserved with the last result. Nothing was sent to Disco
   goes on.
 
 Checked by Claude on 2026-12-23 on the Mac, without recording: a normal end, a killed recslot,
-SIGTERM, a Mac that was silent already, and the sound turned on by hand. Not checked: a
-recording made with this choice (the Mac was locked; the trial had the sound of a Mac muted by
-hand), headphones, a display with speakers, and the choice in the window.
+SIGTERM, a Mac that was silent already, and the sound turned on by hand. Checked by the user on
+the same day: 15 s of the whole display with `--mute`, while Apple Music and a video in Safari
+played; the recording has the sound of both. Not checked: headphones, a display with speakers,
+and the choice in the window.
 
 ### Step 7
 
 - **CI**: the tests run on `macos-latest` too, with Python 3.14 only, as runners with macOS can
-  be long in coming (decided by the user on 2026-12-23).
+  be long in coming (decided by the user on 2026-12-23). The first run passed: 1770 tests.
 - **Documentation**: a page "Using a Mac" in English and Japanese, with links from the pages on
   installation, recorders, crop and resize, and from both READMEs. The rest of the pages is
   still written for Windows. The site was built and its links were checked.
