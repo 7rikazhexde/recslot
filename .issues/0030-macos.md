@@ -231,8 +231,9 @@ Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows
 To check:
 
 - [x] On the Mac: the list, a number, a recording of the chosen window (2026-12-23)
-- [ ] On the Mac: the list that scrolls, also with the mouse wheel; the first list with
-      numbers was seen by the user
+- [x] On the Mac: the list in Terminal, with Japanese, emoji and long titles: the columns and
+      the frame line up (a picture from the user, 2026-12-23)
+- [ ] On the Mac: scrolling when the list is longer than the terminal, and the mouse wheel
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows
 
