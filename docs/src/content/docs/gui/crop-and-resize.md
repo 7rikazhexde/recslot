@@ -68,17 +68,37 @@ output here is 640×358 rather than 640×360. The same frame before and after:
 ### On macOS
 
 A recording of a window also shows its title bar and the button for screen sharing that macOS puts at its
-top left. Here the video area is saved as the preset "player" (`1280:720:0:64`), and the video is cropped to
+top left. Here the video area is saved as the preset "player" (`1248:702:16:64`), and the video is cropped to
 it, then resized to a width of 640. On a Retina display, a recording is twice as wide and high as the window.
+
+#### Why the corners are black
+
+The four corners of a recorded window are black. This is how macOS works, not a fault of recslot:
+
+- A recording is a rectangle.
+- Windows on macOS have rounded corners.
+- There is nothing to record in the gaps outside the corners, so they are black.
+
+Cropping keeps everything inside the frame. A black corner inside it is still there in the processed video.
+
+- **The video reaches the edge of the window** (such as in a video player): draw the frame a little inside,
+  so that no black corner is in it. Save that area as a preset, and crop with it.
+- **The video does not touch the corners of the window** (such as a video in a web page): the frame can
+  follow the edges of the video.
+
+The sample here reaches the bottom of its window, so the frame is 16 px inside on the left and right, and
+18 px at the bottom.
+
+#### Choose the area and process
 
 "Select area" shows the preset's rectangle in red:
 
-![The crop area dialog on macOS. The video without the title bar is in a red frame.](../../../assets/screenshots/mac-crop-select-en.png)
+![The crop area dialog on macOS. The red frame is a little inside the video, without the black corners.](../../../assets/screenshots/mac-crop-select-en.png)
 
-In the video below, the drag runs from the top-left to the bottom-right of the video area, the magnifier
-checks the top-left corner, and the area is saved as the preset "player".
+In the video below, the drag runs a little inside the video, the magnifier checks that the black corner is
+outside the frame, and the area is saved as the preset "player".
 
-<video controls muted playsinline preload="none" poster="/recslot/videos/mac-select-area-en.jpg" width="1440" height="854" src="/recslot/videos/mac-select-area-en.mp4"></video>
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-select-area-en.jpg" width="1440" height="858" src="/recslot/videos/mac-select-area-en.mp4"></video>
 
 The next video runs from pressing "Process videos" until the list says "done". It uses a video of about
 two and a half minutes, so that the progress can be seen.

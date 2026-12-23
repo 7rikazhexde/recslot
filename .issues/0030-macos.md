@@ -409,6 +409,16 @@ and the choice in the window.
   area, and videos of a reservation (really recorded), of choosing the area and of processing.
   The files are called `mac-*`. They show made-up data and a sample video only.
 
+**Black corners** (decided by the user on 2026-12-23): a recorded window has black corners, because
+a recording is a rectangle and windows on macOS have rounded corners. This is how macOS works and
+not a fault, so recslot does not change it. The options of ScreenCaptureKit that were tried only
+change the color outside the corners. Cropping keeps what is in the frame, so with a video that
+reaches the edge of its window (seen with ffplay) the lower corners stay black. On a Mac, the crop
+area dialog says why, and to draw the frame a little inside, save it as a preset and crop with it.
+The documentation says the same, and its example uses `1248:702:16:64`. A video inside a web page
+does not touch the corners (seen with a `<video>` tag in WebKit), and a window in full screen has
+none.
+
 Taking them showed four faults, which are fixed:
 
 - **A recording that ends unnoticed**: when two programs of the same executable record, macOS
