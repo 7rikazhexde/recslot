@@ -1,6 +1,6 @@
 [project]
 name = "recslot"
-version = "0.8.0"
+version = "0.9.0"
 description = "Schedule screen recordings on Windows and macOS, then crop and resize them with ffmpeg."
 readme = "README.md"
 license = "MIT"

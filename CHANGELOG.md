@@ -1,3 +1,78 @@
+# [v0.9.0](https://github.com/7rikazhexde/recslot/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+## ✨ New Features
+
+- ✨ [`dcae2a5`](https://github.com/7rikazhexde/recslot/commit/dcae2a57da5eceabd515f35d60b5b275bdb4739f) Record a Mac with ScreenCaptureKit
+- ✨ [`f95c9cb`](https://github.com/7rikazhexde/recslot/commit/f95c9cbdffb9912352cd20d50bafaf4f2f8da8db) Choose the window to record from a list
+- ✨ [`3a11f7f`](https://github.com/7rikazhexde/recslot/commit/3a11f7fde279346ea28440c3502a7f5bedf8be1c) Choose the window in a list that scrolls
+- ✨ [`4a6a9ba`](https://github.com/7rikazhexde/recslot/commit/4a6a9ba745005fdd304060f80edd176667309dba) Let the open list follow the windows
+- ✨ [`c8d33dc`](https://github.com/7rikazhexde/recslot/commit/c8d33dc3964ab4c7d94ced441177c406abd7fba4) Keep a Mac awake and give it its own help
+- ✨ [`e6af770`](https://github.com/7rikazhexde/recslot/commit/e6af770c43ac4e7a256204ed67e31bcb8dbd4217) List the displays and windows of a Mac in the GUI
+- ✨ [`f36bffb`](https://github.com/7rikazhexde/recslot/commit/f36bffb4ef3891efe610df13cbc28ff9ced761d8) Give the window its own name and icon on a Mac
+- ✨ [`3b9fc77`](https://github.com/7rikazhexde/recslot/commit/3b9fc77f74957e0d6fa5288cffdad8aedd7aaf9b) Show recordings in the Finder on a Mac
+- ✨ [`85585ec`](https://github.com/7rikazhexde/recslot/commit/85585ecf33ff73c39041b7cd427e4ec0dbb1466a) Use words for a Mac, and read full-width times
+- ✨ [`0698f81`](https://github.com/7rikazhexde/recslot/commit/0698f8161ff713519105cf16bca87558601d0251) Follow the language of macOS, and take --lang in recslot-gui
+- ✨ [`f8e44a6`](https://github.com/7rikazhexde/recslot/commit/f8e44a6a5ca009ad0544607827023875c955efcf) Keep the webhook URL and the bot token in the keychain on a Mac
+- ✨ [`aa1a212`](https://github.com/7rikazhexde/recslot/commit/aa1a2124704363a24d3d8736d3df861d364722e8) Say that the sound of a Mac holds every source
+- ✨ [`35eb515`](https://github.com/7rikazhexde/recslot/commit/35eb515bcabe41c21fa6419fd2c90f8cddd18229) Crop and resize with VideoToolbox on a Mac
+- ✨ [`69ff4ce`](https://github.com/7rikazhexde/recslot/commit/69ff4ceb15970f4b115911a56df31e64dd8e24a0) Mute a Mac while recording, as a choice
+- ✨ [`c5d7812`](https://github.com/7rikazhexde/recslot/commit/c5d78129bda0100f83994ec404daa291ff2dcda4) Explain the black corners in the crop area dialog on a Mac
+
+## 🐛 Bug Fixes
+
+- 🐛 [`81ae437`](https://github.com/7rikazhexde/recslot/commit/81ae437db9278434176c74d915578f6c82d035a4) Open the GUI and pass the tests on a Mac
+- 🐛 [`0f4b4d7`](https://github.com/7rikazhexde/recslot/commit/0f4b4d7368e5f1c4da4c553aef50906ba2ef35fd) Choose folders and videos with the dialogs of macOS
+- 🐛 [`0a4b5e4`](https://github.com/7rikazhexde/recslot/commit/0a4b5e41f366fec905fad08db107ec67fb4b0998) Show the dialogs of macOS in the language of recslot
+- 🐛 [`d456959`](https://github.com/7rikazhexde/recslot/commit/d456959f5feec920622aee59bbee6c3a857f71ab) Ask for folders with a small app that knows Japanese
+- 🐛 [`36601a8`](https://github.com/7rikazhexde/recslot/commit/36601a8be922c85b5be04cdcd6f10728a9d23f04) Do not record the terminal that shows the command
+- 🐛 [`05ea592`](https://github.com/7rikazhexde/recslot/commit/05ea5927db34e58336797f85420ca3956d4fb58b) Try again to delete a state file that is busy
+- 🐛 [`490f9a7`](https://github.com/7rikazhexde/recslot/commit/490f9a70a05ee54e61f7f61fc37b39f76d579bff) Break the lines of the Japanese help by their real width
+- 🐛 [`ee7a559`](https://github.com/7rikazhexde/recslot/commit/ee7a55994a0424ed53cacad1a8b6210328366f98) Record in a process of its own on a Mac
+- 🐛 [`4010002`](https://github.com/7rikazhexde/recslot/commit/40100023015f85f659ea1cbd0fcd075a2ab9d444) Keep the exact time of each frame when a Mac crops and resizes
+- 🐛 [`e34a326`](https://github.com/7rikazhexde/recslot/commit/e34a326ae8df9b8c85e95dca0bbf17e00b396115) Name the real system and its version in Versions on a Mac
+- 🐛 [`d8ed482`](https://github.com/7rikazhexde/recslot/commit/d8ed482b4bdafbfe0f7d51e3680664b940b69158) Notice a recording that macOS ends, and hide the home folder in messages
+
+## 🔒 Security and Privacy
+
+- 🔒 [`dcb6c3a`](https://github.com/7rikazhexde/recslot/commit/dcb6c3a29ed244b01580fd342d69903b93a86503) Override css-select and domutils in the docs site
+- 🔒 [`cab8a95`](https://github.com/7rikazhexde/recslot/commit/cab8a95d7dd0f20eaf349d43444ae0338011b753) ️ Mask the webhook URL in every error of a notification
+
+## 💄 UI and Style
+
+- 💄 [`066bbfe`](https://github.com/7rikazhexde/recslot/commit/066bbfede0beaa96eec62664ca2348046d1c5fbe) Show the macOS dialogs as wide as the Windows ones in the docs
+
+## 📝 Documentation
+
+- 📝 [`267761d`](https://github.com/7rikazhexde/recslot/commit/267761d970fd9ea9c3641b5f66171ab44cbf3717) Keep the work on macOS on its own branch
+- 📝 [`7f535b9`](https://github.com/7rikazhexde/recslot/commit/7f535b94b0bb0f10e648ae2659250e6eb55e0fb0) Record the first results on a real Mac
+- 📝 [`42cae9a`](https://github.com/7rikazhexde/recslot/commit/42cae9a518e0d1d918c83124f735442767770a09) Record what happens when a window is closed or minimized on a Mac
+- 📝 [`a3f90bd`](https://github.com/7rikazhexde/recslot/commit/a3f90bd3751063623d3daf75904acec5dbb397bf) Settle the frame rate and the limitation on resizing on a Mac
+- 📝 [`29dbe58`](https://github.com/7rikazhexde/recslot/commit/29dbe58e42d162b3cc9460bfba9a6c298fd6f026) Hand the work on macOS over to a session on the Mac
+- 📝 [`00d4fab`](https://github.com/7rikazhexde/recslot/commit/00d4fabd9b2a85978266487cb059de69c88b6e98) Describe how the window to record is chosen
+- 📝 [`b584187`](https://github.com/7rikazhexde/recslot/commit/b584187bf993bccf68f098079b38f173509775b1) Record that a window chosen from the list was recorded
+- 📝 [`9a3e795`](https://github.com/7rikazhexde/recslot/commit/9a3e7952a8c10ddbfdd12b08cd232f079f557015) Record that the list lines up in Terminal
+- 📝 [`2e2240d`](https://github.com/7rikazhexde/recslot/commit/2e2240de4287857025b5bfb71d6ba805215dff48) Record that recslot stop ends a recording on a Mac
+- 📝 [`f90662c`](https://github.com/7rikazhexde/recslot/commit/f90662ca9a17e23e687b3f457d16b6a6e0def9a9) Record that Ctrl+C ends a recording on a Mac
+- 📝 [`cb609ce`](https://github.com/7rikazhexde/recslot/commit/cb609ce71d6e36200f2d1756e7d9a1b5ab7f1d27) Record what a closed window does on a Mac
+- 📝 [`b1bcab1`](https://github.com/7rikazhexde/recslot/commit/b1bcab175c6b0baa6530c2ae1517df4192d39437) Record what a window on another desktop does on a Mac
+- 📝 [`7f6c6d7`](https://github.com/7rikazhexde/recslot/commit/7f6c6d7b26a605ad181d44aea59be4e3d402e15a) Record that the open list follows the tabs on a Mac
+- 📝 [`ae955cd`](https://github.com/7rikazhexde/recslot/commit/ae955cd24f7d509a9efb9478b0c7dd56c728cb55) Record the notification sent from a Mac
+- 📝 [`eed15b8`](https://github.com/7rikazhexde/recslot/commit/eed15b87a9e139a738715c51676cb43e68d057e5) Record that the bot connects from a Mac
+- 📝 [`98d9dc0`](https://github.com/7rikazhexde/recslot/commit/98d9dc0ce806436f0a5cf65e567777b84201eec0) Document the use on a Mac and test on macOS in CI
+- 📝 [`686d840`](https://github.com/7rikazhexde/recslot/commit/686d840cd22641270e175905b3435f53ffc1a5f0) Record the muted recording and the first CI run on macOS
+- 📝 [`9595327`](https://github.com/7rikazhexde/recslot/commit/9595327bfc5e1cda96dd0160081884dcdf98ac82) Describe Windows and macOS side by side in every page
+- 📝 [`64bb5af`](https://github.com/7rikazhexde/recslot/commit/64bb5af296959c50d4ca33a245a146d54a82b770) Show macOS in pictures and videos beside Windows
+- 📝 [`2e722ed`](https://github.com/7rikazhexde/recslot/commit/2e722eda7104b2ebcec07792b1f0f39e44b6dd4e) Describe why recorded windows have black corners on macOS
+- 📝 [`54782d1`](https://github.com/7rikazhexde/recslot/commit/54782d1a5675ed8d1176d3b0eac6cd545a1d9252) Plan how to adjust the crop frame after drawing it
+- 📝 [`ce72a39`](https://github.com/7rikazhexde/recslot/commit/ce72a39fa9e4af9029d0c040f88b432edad2989b) Name macOS in the badge and the package description
+- 📝 [`ff99856`](https://github.com/7rikazhexde/recslot/commit/ff99856357798d388d7a443bf03723d2535f5041) Record the check of cropping a real recording on a Mac
+
+## 👷 CI
+
+- 👷 [`a4896dd`](https://github.com/7rikazhexde/recslot/commit/a4896dd0369ef146c32df9b78ab26b663fb0a3dc) Publish a release only when its files are attached and attested
+- 👷 [`e04704c`](https://github.com/7rikazhexde/recslot/commit/e04704c082bc1a7115f73d8c7d23a4a90bff9e21) Test on macOS with Python 3.14 only
+- 👷 [`6a75902`](https://github.com/7rikazhexde/recslot/commit/6a759027103d1f9072a438404790b0a9c6c3d819) Do not require the tests on macOS for a merge
+
 # [v0.8.0](https://github.com/7rikazhexde/recslot/compare/v0.7.1...v0.8.0) (2026-12-22)
 
 ## ✨ New Features
