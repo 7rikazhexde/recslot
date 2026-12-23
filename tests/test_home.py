@@ -2,12 +2,14 @@
 
 import io
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from recslot.config import parse_config
-from recslot.home import HOME_VARIABLE, expand, hide_home, home_dir
+from recslot.home import WINDOWS_VARIABLE, expand, hide_home, home_dir
 from recslot.log import EventLogger
 from recslot.notify import DiscordSettings, Notification, build_payload
 from tests.conftest import TEST_HOME, FakeClock
@@ -43,7 +45,7 @@ def test_hide_home_reads_the_environment() -> None:
     Expected: the home folder from USERPROFILE (set by conftest for every test) is replaced.
     """
     # conftest sets USERPROFILE for every test.
-    assert hide_home(f"{TEST_HOME}\\Videos") == f"{HOME_VARIABLE}\\Videos"
+    assert hide_home(f"{TEST_HOME}\\Videos") == f"{WINDOWS_VARIABLE}\\Videos"
 
 
 @pytest.mark.parametrize(
@@ -101,12 +103,14 @@ def test_notification_hides_home() -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows expands %USERPROFILE% itself")
-@pytest.mark.parametrize("typed", ["%USERPROFILE%/Movies/recslot", "~/Movies/recslot"])
+@pytest.mark.parametrize(
+    "typed", ["$HOME/Movies/recslot", "%USERPROFILE%/Movies/recslot", "~/Movies/recslot"]
+)
 def test_a_shown_folder_is_found_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, typed: str
 ) -> None:
-    """Checks: a folder as the GUI shows it, and with ~, where %USERPROFILE% is no variable; and
-        the same folder in config.toml.
+    """Checks: a folder as the GUI shows it, as Windows would, and with ~; and the same folder in
+        config.toml.
     Expected: the folder in the home folder, not one that is called %USERPROFILE%.
     Notes: skipped on Windows.
     """
@@ -115,3 +119,16 @@ def test_a_shown_folder_is_found_again(
     folder = tmp_path / "me" / "Movies" / "recslot"
     assert expand(typed) == str(folder)
     assert parse_config({"recorder": {"folder": typed}}).recorder.save_folder == folder
+
+
+def test_shown_as_home_on_a_mac() -> None:
+    """Checks: recslot imported anew on this system, and a path in the home folder.
+    Expected: %USERPROFILE% on Windows, $HOME elsewhere.
+    Notes: in a subprocess, as the tests set the variable of Windows.
+    """
+    code = "from recslot.home import hide_home; print(hide_home('/Users/a/Movies', '/Users/a'))"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30
+    )
+    variable = "%USERPROFILE%" if sys.platform == "win32" else "$HOME"
+    assert result.stdout.strip() == f"{variable}/Movies"

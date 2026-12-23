@@ -1,8 +1,8 @@
-"""Show the user's home folder as %USERPROFILE% in everything recslot prints.
+"""Show the user's home folder as %USERPROFILE% ($HOME on a Mac) in everything recslot prints.
 
 Paths such as ``C:\\Users\\<name>\\Videos`` would put the Windows user name into
-logs, copied GUI output and Discord notifications. Like ``~`` or ``$HOME`` on
-Linux, ``%USERPROFILE%`` keeps the path readable without the name.
+logs, copied GUI output and Discord notifications. The variable
+keeps the path readable without the name.
 """
 
 import os
@@ -11,7 +11,8 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-HOME_VARIABLE = "%USERPROFILE%"
+WINDOWS_VARIABLE = "%USERPROFILE%"
+HOME_VARIABLE = WINDOWS_VARIABLE if sys.platform == "win32" else "$HOME"
 
 
 def home_dir(environ: Mapping[str, str] | None = None) -> str | None:
@@ -31,7 +32,7 @@ def home_dir(environ: Mapping[str, str] | None = None) -> str | None:
 
 
 def hide_home(text: str, home: str | None = None) -> str:
-    """Replace the home folder in ``text`` with %USERPROFILE% (case-insensitive).
+    """Replace the home folder in ``text`` with its variable (case-insensitive).
 
     The backslash, forward-slash and doubled-backslash (repr of a path, as in
     OSError messages) spellings are all replaced, but only as a whole folder
@@ -56,8 +57,8 @@ def expand(path: str) -> str:
     if sys.platform == "win32":
         return path
     home = home_dir()
-    if home and path.startswith(HOME_VARIABLE):
-        return home + path[len(HOME_VARIABLE) :]
+    if home and path.startswith(WINDOWS_VARIABLE):
+        return home + path[len(WINDOWS_VARIABLE) :]
     return os.path.expanduser(path)
 
 

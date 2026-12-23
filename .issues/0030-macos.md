@@ -123,7 +123,7 @@ Each step is checked on the Mac before the next one starts.
       not need Windows run. Tests that do are skipped there with a reason.
       Confirmed by the user on 2026-12-23; see [Results of step 1](#results-of-step-1).
 - [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial.
-      Written on 2026-12-23, but nothing was recorded with it yet; see
+      Written on 2026-12-23; a display was recorded, the rest is to be checked. See
       [Step 2](#step-2).
 - [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
       and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
@@ -162,8 +162,11 @@ Left for later steps:
       (seen by the user). recslot makes a small app once (`osacompile`, `codesign`) and keeps
       it in `~/Library/Caches/recslot`. Seen in Japanese and English; a chosen folder comes
       back. Choosing a video is not yet tried
-- [ ] Step 4: paths are shown with `%USERPROFILE%` everywhere; `~` is usual on a Mac. Such a
-      path is understood since step 2, so the GUI does not make a folder of that name
+- [x] Step 4: paths are shown with `$HOME` instead of `%USERPROFILE%` on a Mac, as the user
+      wants. Both, and `~`, are understood when typed
+- [ ] Step 4: a click on a path in the GUI starts Explorer, which a Mac does not have; `open -R`
+      shows a file in the Finder
+- [ ] Step 3: the help names `%APPDATA%` for the settings file
 - [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the
       user). recslot only sets its own for the taskbar of Windows; how to do it on a Mac is
       not looked into yet
@@ -182,7 +185,8 @@ Left for later steps:
 
 To check by recording in Terminal:
 
-- [ ] The main display, with sound
+- [x] The main display (10 s): the user says that it was recorded well, 2026-12-23. The mouse
+      pointer was not mentioned
 - [ ] A window, by a part of its title
 - [ ] `recslot stop` and `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
