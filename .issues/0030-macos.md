@@ -202,7 +202,10 @@ To check by recording in Terminal:
       work there is not known
 - [ ] A window that is moved to another desktop while it is recorded: does the picture go on,
       and is the warning ("minimized") wrong there?
-- [ ] A protected video: the check before the start refuses a black picture
+- [x] A protected video: the demo of Shaka Player in Safari, inside its page, was recorded, and
+      the user says that everything can be seen, 2026-12-23. So macOS does not always make such
+      a video black. Which video of the demo it was, and so whether it was protected, is not
+      known. A picture that is all black was not tried on the Mac
 
 ### Choosing the window
 
@@ -223,6 +226,11 @@ Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows
   not agree on the width of emoji and some signs. Long names and titles end with `...`. `*`
   marks a window that is minimized or on another desktop.
 - Where the list cannot be shown (output into a file, `TERM=dumb`), a number is asked for.
+- A browser gives the title of the tab that is open, and only that tab is recorded; its other
+  tabs can be heard, as sound is per program. The user looked for a video in a tab behind and
+  found only the title of the open one. A note below the list says so, and the open list
+  follows the windows once a second: opening the tab changes the title. A line keeps its place,
+  also when its new title no longer has the words that were typed. New windows come last.
 - A window whose whole title was given wins over those that only contain it.
 - The program that started recslot (the terminal) is left out when a part of a title is given,
   but is in the list of all windows.
@@ -240,6 +248,7 @@ To check:
 - [x] On the Mac: the list, a number, a recording of the chosen window (2026-12-23)
 - [x] On the Mac: the list in Terminal, with Japanese, emoji and long titles: the columns and
       the frame line up (a picture from the user, 2026-12-23)
+- [ ] On the Mac: a title in the open list changes when another tab is opened
 - [ ] On the Mac: scrolling when the list is longer than the terminal, and the mouse wheel
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows

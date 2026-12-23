@@ -34,6 +34,21 @@ def matching(
     return [w for w in ordered if wanted in w.title.lower() and w.pid not in launchers]
 
 
+def renew(
+    shown: Sequence[Window], windows: Sequence[Window], words: str, launchers: Collection[int]
+) -> list[Window]:
+    """``shown`` as it is now, for a list that stays open.
+
+    Each window keeps its place, also when its title no longer has ``words`` (another tab was
+    opened). A closed one goes, and a new one comes last, so that no line moves by itself.
+    """
+    now = {window.handle: window for window in windows}
+    kept = [now[window.handle] for window in shown if window.handle in now]
+    known = {window.handle for window in shown}
+    new = [w for w in matching(windows, words, launchers) if w.handle not in known]
+    return kept + new
+
+
 def only_one(windows: Sequence[Window]) -> Window:
     """The one that is meant when nobody can be asked; raises CaptureError."""
     if not windows:
@@ -87,6 +102,7 @@ def choose(
     echo(t("cli.choose.by_number"))
     for line in table(windows):
         echo(line)
+    echo(t("cli.choose.tabs"))
     while True:
         try:
             answer = unicodedata.normalize("NFKC", ask(t("cli.choose.number"))).strip()

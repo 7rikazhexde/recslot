@@ -10,6 +10,7 @@ import time
 
 import pytest
 
+from recslot.i18n import t
 from recslot.picker import WIDTH, draw, parse, run
 from recslot.screens import Window
 from recslot.windowchoice import cut, width_of
@@ -105,6 +106,35 @@ class TestRun:
         assert self.choose("down", "cancel")[0] is None
         assert self.choose()[0] is None
         assert len(self.choose("", "", "enter")[1]) == 1
+
+    def test_the_list_follows_the_windows(self) -> None:
+        """Checks: while the second of three windows is chosen: its title changes; the first one
+            is closed; it is closed itself; all are closed.
+        Expected: the new title is shown; the choice stays on its window, then goes to the one in
+            its place; an empty list is not shown.
+        """
+        one, two, three = (Window(n, f"tab {n}", "Safari", 1, 9, 9) for n in (1, 2, 3))
+        other = Window(2, "video", "Safari", 1, 9, 9)
+        lists = iter([[one, other, three], [other, three], [three], []])
+        shown: list[str] = []
+        keys = ["down", "", "", "", "", "enter"]
+        chosen = run([one, two, three], keys, shown.append, lambda: (80, 24), lambda _: next(lists))
+        rows = [[line for line in screen(text) if "> " in line[:5]] for text in shown]
+        assert [
+            title
+            for row in rows
+            for title in ("tab 1", "tab 2", "video", "tab 3")
+            if title in row[0]
+        ] == ["tab 1", "tab 2", "video", "video", "tab 3"]
+        assert chosen == three
+
+    def test_notes_only_where_there_is_room(self) -> None:
+        """Checks: a terminal of 20 lines and one of 7.
+        Expected: the note on tabs; no note, as the windows need the lines.
+        """
+        assert t("cli.choose.tabs") in screen(draw(WINDOWS, 0, 0, 100, 20))[-2]
+        small = screen(draw(WINDOWS, 0, 0, 100, 7))
+        assert len(small) == 7 and "App 4" in small[-2]
 
     def test_the_terminal_gets_smaller(self) -> None:
         """Checks: the last window chosen, and then a terminal with fewer lines.

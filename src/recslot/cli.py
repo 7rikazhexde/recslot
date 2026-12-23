@@ -104,7 +104,7 @@ from recslot.state import (
     is_process_alive,
 )
 from recslot.watch import RecordingWatch
-from recslot.windowchoice import choose, matching, table, target_of
+from recslot.windowchoice import choose, matching, renew, table, target_of
 
 EXIT_ERROR = 1
 STOP_CONFIRM_TIMEOUT = 5.0
@@ -529,13 +529,20 @@ def choose_window(
     found = matching(windows, words, started_by)
     if words and not found:
         return True  # it may be opened until the recording starts, and is looked for then
+
+    def renewed(shown: Sequence[Window]) -> list[Window]:
+        now, _ = look()
+        return renew(shown, now, words, started_by)
+
     chosen = choose(
         found,
         words,
         interactive=sys.stdin.isatty() if interactive is None else interactive,
         ask=ask,
         echo=functools.partial(_echo, file=stdout or sys.stdout),
-        pick=picker.pick if interactive is None and picker.available() else None,
+        pick=functools.partial(picker.pick, renew=renewed)
+        if interactive is None and picker.available()
+        else None,
     )
     if chosen is None:
         return False
