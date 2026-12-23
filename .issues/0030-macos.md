@@ -32,7 +32,8 @@ window differ. The target is a MacBook Air with an M5 chip.
 - **Installation**: uv or pip first. An app needs a paid Apple developer account to be
   signed and notarized.
 - **Windows stays as it is**: parts for one system are kept apart, and the Windows tests
-  must pass after every step.
+  must pass after every step. One exception, wanted by the user: the window is chosen from a
+  list in the same way on both systems (see "Choosing the window").
 
 ## Branches
 
@@ -188,15 +189,42 @@ To check by recording in Terminal:
 - [x] The main display (10 s): the user says that it was recorded well, 2026-12-23. The mouse
       pointer was not mentioned
 - [ ] A window. The first try recorded Terminal: its title shows the command, and so the title
-      that was looked for. The user wants to choose from a list instead, on Windows with
-      ffmpeg too (2026-12-23). `--window` alone lists all windows; `--window TITLE` lists only
-      if several match; where nobody can type, several matches are an error. A title alone
-      never means the terminal that started recslot. To be tried on the Mac and on a
-      Windows PC: so far only tests with made-up windows
+      that was looked for. Chosen from a list since then (see below); to be tried again
 - [ ] `recslot stop` and `Ctrl+C`: the file can be played
 - [ ] The window is closed: saved, and reported as an early end
 - [ ] A window on another desktop: is it recorded, and is the warning wrong there?
 - [ ] A protected video: the check before the start refuses a black picture
+
+### Choosing the window
+
+Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows (issue 29).
+
+| Command | What recslot does |
+| --- | --- |
+| `--window` | Lists all windows and asks for a number |
+| `--window TITLE`, one window has it | Takes that window without asking |
+| `--window TITLE`, several have it | Lists only these and asks for a number |
+| `--window TITLE`, none has it yet | Looks for it again when the recording starts |
+| Several match and nobody can type (a script) | The only one on the screen, else an error |
+| Enter alone at the question | Records nothing |
+
+- A window whose whole title was given wins over those that only contain it.
+- The program that started recslot (the terminal) is left out when a part of a title is given,
+  but is in the list of all windows.
+- The chosen window is remembered by its handle, so its title may change while recslot waits.
+  If it was closed, the words that were typed find it again.
+- The lines `CHECK` and `START` in the log name the program and the size, not the title.
+- `recslot windows` prints the same list on both systems, with numbers.
+- **Changed on Windows**: several matches took the window in front before; now it asks, or
+  fails in a script. The GUI is not changed.
+- In the code: `windowchoice.py` (matching, question, table), `processes.py` (what started
+  recslot; `gui/taskbar.py` uses it too), `captureerror.py` (moved out of `ffrecord.py`).
+
+To check:
+
+- [ ] On the Mac: the list, a number, a recording of the chosen window
+- [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
+      Terminal and in the older console. So far only the automatic tests cover Windows
 
 ## Handover to a session on the Mac
 
