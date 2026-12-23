@@ -22,10 +22,13 @@ from recslot.crop import (
     align_crop_for_nvdec,
     gpu_command,
     legacy_command,
+    mac_command,
+    mac_legacy_command,
     parse_crop,
     plan_outputs,
     resized_size,
     resolve_crop,
+    videotoolbox_quality,
 )
 from recslot.settings import dump_toml, read_raw, save_crop_preset
 
@@ -195,6 +198,64 @@ def test_resize_only_commands() -> None:
     assert job.describe() == "width 640"
 
 
+def test_mac_command() -> None:
+    """Checks: the command for a Mac, cropping from odd edges and resizing to 640.
+    Expected: VideoToolbox decodes and encodes, the crop has even edges inside the chosen area,
+        the frames keep their times, and the audio is copied.
+    """
+    command = mac_command(make_job(rect=CropRect(913, 509, 45, 313)), FHD)
+    assert value_after(command, "-hwaccel") == "videotoolbox"
+    assert value_after(command, "-vf") == "crop=912:508:46:314,scale=640:356,format=nv12"
+    assert value_after(command, "-c:v") == "h264_videotoolbox"
+    assert value_after(command, "-q:v") == "55"
+    assert value_after(command, "-fps_mode") == "passthrough"
+    assert command[-3:] == ["-c:a", "copy", "out.mp4"]
+
+
+def test_mac_command_writes_wide_videos_as_h265() -> None:
+    """Checks: a 5120 wide video, cropped to 4096 and to 4098, and resized to 1920.
+    Expected: H.265 for 4098 only, with the tag that QuickTime needs.
+    """
+    wide = VideoInfo("hevc", 5120, 2880)
+
+    def codec(**changes: object) -> str:
+        command = mac_command(make_job(**{"resize_width": None, **changes}), wide)
+        assert ("hvc1" in command) == ("hevc_videotoolbox" in command)
+        return value_after(command, "-c:v")
+
+    assert codec(rect=CropRect(4096, 2000, 0, 0)) == "h264_videotoolbox"
+    assert codec(rect=CropRect(4098, 2000, 0, 0)) == "hevc_videotoolbox"
+    assert codec(rect=None, resize_width=1920) == "h264_videotoolbox"
+
+
+def test_mac_legacy_command() -> None:
+    """Checks: the command on the CPU, with and without the size of the video.
+    Expected: libx264 with the quality asked for, and an even size.
+    """
+    job = make_job(rect=None, resize_width=641, crf=20)
+    assert value_after(mac_legacy_command(job, FHD), "-vf") == "scale=640:360,format=nv12"
+    command = mac_legacy_command(job)
+    assert value_after(command, "-vf") == "scale=640:-2,format=nv12"
+    assert value_after(command, "-c:v") == "libx264" and value_after(command, "-crf") == "20"
+    assert "videotoolbox" not in " ".join(command)
+
+
+def test_mac_commands_reject_a_tiny_crop() -> None:
+    """Checks: an area of one pixel.
+    Expected: CropError.
+    """
+    with pytest.raises(CropError, match="too small"):
+        mac_command(make_job(rect=CropRect(1, 1, 1, 1)), FHD)
+
+
+@pytest.mark.parametrize(("crf", "quality"), [(18, 65), (23, 55), (28, 45), (0, 100), (51, 1)])
+def test_quality_on_a_mac(crf: int, quality: int) -> None:
+    """Checks: the quality of ffmpeg's usual scale, and both of its ends.
+    Expected: the measured quality for VideoToolbox, within 1 to 100.
+    """
+    assert videotoolbox_quality(crf) == quality
+
+
 # -------------------------------------------------------------------- runner
 
 
@@ -241,6 +302,17 @@ def test_cropper_falls_back_to_legacy(tmp_path: Path) -> None:
     assert cropper.run(make_job(output=tmp_path / "o.mp4"))
     assert "-crop" in run.commands[0] and "-vf" in run.commands[1]
     assert "falling back to the legacy method" in lines
+
+
+def test_cropper_on_a_mac(mac: None, tmp_path: Path) -> None:
+    """Checks: a job on a Mac whose first command fails.
+    Expected: VideoToolbox, then the CPU; nothing of NVIDIA.
+    """
+    run = FakeRun(1, 0)
+    cropper, _ = make_cropper(run)
+    assert cropper.run(make_job(output=tmp_path / "o.mp4"))
+    assert "h264_videotoolbox" in run.commands[0] and "libx264" in run.commands[1]
+    assert not any("cuda" in part or "nvenc" in part for c in run.commands for part in c)
 
 
 def test_cropper_gpu_only_does_not_fall_back(tmp_path: Path) -> None:

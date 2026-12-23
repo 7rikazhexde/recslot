@@ -535,6 +535,10 @@ encode_method = "auto: GPU, falling back to legacy (default); gpu: GPU only; leg
 overwrite = "overwrite existing output files"
 
 [cli.help_mac]
+crop_description = "Crop the given videos with ffmpeg. The media engine of the Mac (VideoToolbox) decodes and encodes; if that is not possible the CPU does everything. Add -w to resize in the same pass."
+resize_description = "Resize the given videos with ffmpeg, keeping the aspect ratio. The media engine of the Mac (VideoToolbox) decodes and encodes; if that is not possible the CPU does everything."
+crf = "Quality, lower is better (default: {default})"
+encode_method = "auto: VideoToolbox, falling back to legacy (default); gpu: VideoToolbox only; legacy: the CPU only"
 description = "Schedule screen recordings. recslot records with ScreenCaptureKit, a part of macOS, from the given time on."
 run = "schedule a recording and wait for it"
 recorder = "recorder (a Mac has only this one)"
@@ -799,3 +803,6 @@ notify_off = "off (set the webhook URL in the settings of the GUI, or RECSLOT_DI
 save = "Could not save {name} in the keychain (security code {code})"
 remove = "Could not remove {name} from the keychain (security code {code})"
 no_answer = "The keychain did not answer ({error})"
+
+[mac.error]
+ffmpeg_missing = "ffmpeg not found; with Homebrew, brew install ffmpeg installs it"
