@@ -539,6 +539,11 @@ def test_confirm_dialog_does_not_repeat_the_console_prompt() -> None:
     assert "60 秒で自動的に取り消します" in body
 
 
+needs_hotkeys = pytest.mark.skipif(
+    sys.platform != "win32", reason="records with the hotkey of NVIDIA App, which is Windows only"
+)
+
+
 class TestRecordingFile:
     NAME = "Desktop 2026.12.19 - 21.00.00.01.mp4"
 
@@ -564,6 +569,7 @@ class TestRecordingFile:
         """
         assert find_recording_file(tmp_path / "missing", datetime.now()) is None
 
+    @needs_hotkeys
     def test_the_session_finds_it_while_recording(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -587,6 +593,7 @@ class TestRecordingFile:
         session.wait(15)
         assert session.recording_file == video
 
+    @needs_hotkeys
     def test_a_recording_that_stopped_by_itself_is_reported(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -611,6 +618,7 @@ class TestRecordingFile:
         assert error is not None and "途中で止まりました" in error
         assert len(sent) == 1
 
+    @needs_hotkeys
     def test_it_is_followed_to_where_output_moves_it(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

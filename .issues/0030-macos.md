@@ -118,6 +118,8 @@ Each step is checked on the Mac before the next one starts.
 - [x] Write the trial, and check the basics with it on the Mac
 - [ ] 1. **recslot starts on a Mac**: `recslot --help`, `recslot status` and the tests that do
       not need Windows run. Tests that do are skipped there with a reason.
+      Done in the code on 2026-12-23, not yet confirmed by the user; see
+      [Results of step 1](#results-of-step-1).
 - [ ] 2. **Recorder**: a `DirectRecorder` with ScreenCaptureKit, from the trial
 - [ ] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
       and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records
@@ -127,6 +129,32 @@ Each step is checked on the Mac before the next one starts.
 - [ ] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
       after an error)
 - [ ] 7. CI on a macOS runner, and documentation (en/ja)
+
+### Results of step 1
+
+On the MacBook Air (macOS 27.2.1), 2026-12-23. Nothing was recorded.
+
+- `recslot --help` and `recslot status` ran without a change.
+- 4 of 1549 tests failed, all because sending hotkeys needs Windows. Three of them record
+  with the hotkey of NVIDIA App and are skipped now. The fourth did not need the hotkey and
+  runs with `--dry-run`.
+- **The GUI did not open**: it reads the webhook URL and the bot token from the Windows
+  registry. No test showed it, as they replace that part. Now nothing is found on a Mac, and
+  saving one there is refused with a message. The main window and the settings were seen in
+  dark mode.
+
+Left for later steps:
+
+- [ ] Step 3: `recslot windows` prints two empty lists
+- [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
+- [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
+      English on a Mac set to Japanese. `recslot-gui` ignores `--lang`; use
+      `recslot --lang ja gui`
+- [ ] Step 4: texts that name Windows: "Windows display language" and `%USERPROFILE%` in the
+      settings
+- [ ] Step 4: the window belongs to an app called Flet and shows the icon of Flet (seen by the
+      user). recslot only sets its own for the taskbar of Windows; how to do it on a Mac is
+      not looked into yet
 
 ## Handover to a session on the Mac
 

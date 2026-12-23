@@ -2,6 +2,7 @@
 kept in the user environment. Webhook URLs here are made up.
 """
 
+import sys
 import tomllib
 from datetime import timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ from recslot.config import ConfigError, load_config
 from recslot.notify import ENV_WEBHOOK_URL, DiscordConfig
 from recslot.settings import (
     SettingsForm,
+    UserEnvironment,
     apply_form,
     dump_toml,
     form_from_raw,
@@ -23,6 +25,10 @@ from recslot.settings import (
 # Made-up webhooks: not real.
 URL = "https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz"
 OTHER = "https://discord.com/api/webhooks/987654321098765432/ZyXwVuTsRqPoNmLkJiHg"
+
+
+# Taken before the fixtures replace them, so that no test reads or changes the real ones.
+REAL_READ, REAL_WRITE = UserEnvironment.read, UserEnvironment.write
 
 
 class FakeEnvironment:
@@ -196,3 +202,19 @@ class TestWebhookEnvironment:
         with pytest.raises(ConfigError) as info:
             update_webhook_env("https://example.com/hook/SECRET", False, env, {})  # type: ignore[arg-type]
         assert env.values == {} and "SECRET" not in str(info.value)
+
+
+def test_no_user_environment_outside_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: UserEnvironment on a Mac: reading, removing and saving the webhook URL.
+    Expected: nothing is found and removing does nothing; saving raises a ConfigError that names
+        the variable and Windows, without the URL.
+    Notes: without this the GUI did not open there, as it needed the Windows registry.
+    """
+    monkeypatch.setattr(sys, "platform", "darwin")
+    environment = UserEnvironment()
+    assert REAL_READ(environment, ENV_WEBHOOK_URL) is None
+    REAL_WRITE(environment, ENV_WEBHOOK_URL, None)
+    with pytest.raises(ConfigError) as info:
+        REAL_WRITE(environment, ENV_WEBHOOK_URL, URL)
+    assert ENV_WEBHOOK_URL in str(info.value) and "Windows" in str(info.value)
+    assert URL not in str(info.value)

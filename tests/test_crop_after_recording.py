@@ -448,7 +448,7 @@ class TestCliCrop:
                 environ={},
             )
 
-        base = ["run", "--now", "--duration", "1m"]
+        base = ["run", "--now", "--duration", "1m", "--dry-run"]
         assert make(base).crop_queue is None
         assert isinstance(make([*base, "--crop", "ip"]).crop_queue, CropQueue)
 

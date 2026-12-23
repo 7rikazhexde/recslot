@@ -8,6 +8,7 @@ webhook URL above all) are kept exactly as they are. Every change is checked wit
 import contextlib
 import json
 import os
+import sys
 import tomllib
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
@@ -266,9 +267,14 @@ def save(path: Path, data: dict[str, object]) -> Config:
 
 @dataclass
 class UserEnvironment:
-    """The user's persistent environment variables (HKCU\\Environment), like setx."""
+    """The user's persistent environment variables (HKCU\\Environment), like setx.
+
+    Only Windows has them. Elsewhere nothing is saved, and saving is refused with a message.
+    """
 
     def read(self, name: str) -> str | None:
+        if sys.platform != "win32":
+            return None
         import winreg
 
         try:
@@ -279,6 +285,10 @@ class UserEnvironment:
         return str(value) if value else None
 
     def write(self, name: str, value: str | None) -> None:
+        if sys.platform != "win32":
+            if value is None:
+                return
+            raise ConfigError(t("error.config.env_windows_only", name=name))
         import winreg
 
         with winreg.OpenKey(
