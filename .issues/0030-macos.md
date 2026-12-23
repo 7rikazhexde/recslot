@@ -427,11 +427,21 @@ where it is used, so that Windows and the tests never need it.
 
 ### Check in the GUI
 
-- [ ] It opens, in light and dark mode, and all texts fit (Japanese and English)
-- [ ] The list of windows follows windows that open and close
-- [ ] Reserve, wait, record and stop, with a display and with a window
-- [ ] Stop by hand; close the window that is recorded; close recslot while recording
-- [ ] Errors can be read and closed: no permission, no window, no space
-- [ ] The Mac does not sleep while recslot waits or records
-- [ ] Settings are kept after a restart
+- [x] It opens, in light and dark mode, and all texts fit (Japanese and English). By Claude: the
+      form and the settings; the name of the automatic language was cut in English, shortened
+- [x] The list of windows follows windows that open and close. By Claude. A window that was opened
+      again must be chosen again; the message says so now
+- [x] Reserve, wait, record and stop, with a display and with a window. By Claude
+- [x] Stop by hand; close the window that is recorded; close recslot while recording. By Claude:
+      the file was saved each time and ffmpeg read it to its end; no process was left
+- [ ] Errors can be read and closed: no permission, no window, no space. By Claude: a closed
+      window, and a folder that cannot be made. Not tried: no permission, a full disk
+- [x] The Mac does not sleep while recslot waits or records. macOS lists the block while it
+      records from the GUI, and not after it; the user saw it wait 12 minutes in a terminal
+- [x] Settings are kept after a restart. By Claude, with an event to notify
 - [ ] Recording for an hour
+
+The checks by Claude on 2026-12-23 used a config file and a folder of their own, and no Discord.
+macOS puts a button for sharing over the buttons of a window while it is recorded; whether it is
+in the picture is not looked at. The field for the sound says that every source is recorded, as
+the user asked.

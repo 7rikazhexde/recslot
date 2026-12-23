@@ -188,6 +188,19 @@ class TestPanel:
         sound = Panel().choose_ffmpeg(PLAYER).sound
         assert sound.tooltip == t("gui.recorder.sound_hint")
 
+    def test_the_note_on_the_sound_of_a_mac(self, mac: None) -> None:
+        """Checks: the whole screen of a Mac with sound, without sound, and then a window.
+        Expected: a note that every source is recorded, none, and the note for a window.
+        """
+        panel = Panel(RecorderConfig("screencapturekit")).panel
+        assert panel.sound.tooltip == t("gui.recorder.sound_all_hint")
+        panel.sound.value = "off"
+        panel._select_sound(None)  # type: ignore[arg-type]
+        assert panel.sound.tooltip is None
+        panel.kind.selected = ["window"]
+        panel._select_kind(None)  # type: ignore[arg-type]
+        assert panel.sound.tooltip == t("gui.recorder.sound_hint")
+
     def test_no_window_chosen(self) -> None:
         """Checks: the start button with no window chosen.
         Expected: an error that asks for one.
