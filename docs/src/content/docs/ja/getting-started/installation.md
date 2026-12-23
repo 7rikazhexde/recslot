@@ -2,6 +2,9 @@
 title: インストール
 ---
 
+Windows の場合の手順です。
+Mac については、[Mac で使う](/recslot/ja/getting-started/macos/)を参照してください。
+
 ## GUI
 
 インストーラーを使います（推奨）。

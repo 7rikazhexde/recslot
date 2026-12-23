@@ -138,6 +138,10 @@ sound = true
 - **`name`**：`"nvidia"` か `"ffmpeg"`。省略すると `"nvidia"` です。
 - **`folder`**：ffmpeg で録画した動画の保存先。省略すると `%USERPROFILE%\Videos\recslot` です。
 - **`sound`**：ffmpeg で音を録るかどうか。省略すると録ります。
+- **`mute`**：録画中に Mac の音を消すかどうか。省略すると消しません。Windows では効きません。
+
+Mac では、`name` は `"screencapturekit"` だけなので省略できます。
+`folder` を省略すると `$HOME/Movies/recslot` です。
 
 ## 録画中の判定の対象
 

@@ -55,6 +55,9 @@ ffmpeg で録画する場合は、ホットキーを使わず、recslot が ffmp
 
 ## 動作環境
 
+Windows の場合です。
+Mac については、[Mac で使う](/recslot/ja/getting-started/macos/)を参照してください。
+
 | | 用途 |
 | --- | --- |
 | Windows 10 または 11 | recslot の実行 |

@@ -2,6 +2,8 @@
 title: Installation
 ---
 
+This page is for Windows. For a Mac, see [Using a Mac](/recslot/getting-started/macos/).
+
 ## GUI
 
 Use the installer (recommended): run `recslot-Setup-X.Y.Z.exe` from the

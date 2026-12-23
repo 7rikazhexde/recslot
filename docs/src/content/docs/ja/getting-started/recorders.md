@@ -4,6 +4,7 @@ title: 録画ソフトの選び方
 
 録画には、NVIDIA App か ffmpeg を使います。
 何も選ばなければ NVIDIA App です。
+Mac では別の仕組みで録画します（[Mac で使う](/recslot/ja/getting-started/macos/)）。
 
 | | NVIDIA App | ffmpeg |
 | --- | --- | --- |

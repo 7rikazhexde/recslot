@@ -34,6 +34,7 @@ A Python tool for Windows that schedules recordings with NVIDIA App or ffmpeg, t
 - **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI), `/status` on Discord (GUI)
 - **Workflow**: record with NVIDIA App or ffmpeg → crop and resize with ffmpeg (GPU)
 - **Requirements**: Windows 10 / 11, an NVIDIA GPU, ffmpeg, NVIDIA App (not needed to record with ffmpeg 8.1 or later; see [Choose the recorder](https://7rikazhexde.github.io/recslot/getting-started/recorders/))
+- **Mac**: Apple silicon and macOS 15 or later, from the version after 0.8.0; see [Using a Mac](https://7rikazhexde.github.io/recslot/getting-started/macos/)
 
 ## 📦 Installation
 

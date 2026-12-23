@@ -9,6 +9,7 @@ recslot で録画した動画に限らず、どの動画にも使えます。
 :::note[必要なもの]
 処理には NVIDIA GPU と ffmpeg を使います。
 NVENC と CUDA に対応した `ffmpeg`（5.1 以降）と `ffprobe` を、`PATH` に通しておいてください。
+Mac では NVIDIA GPU は不要です（[Mac で使う](/recslot/ja/getting-started/macos/#crop処理と-resize処理)）。
 :::
 
 ## 使い方の例

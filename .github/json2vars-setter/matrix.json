@@ -1,6 +1,7 @@
 {
     "os": [
-        "windows-latest"
+        "windows-latest",
+        "macos-latest"
     ],
     "versions": {
         "python": [

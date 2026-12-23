@@ -34,6 +34,7 @@ NVIDIA App か ffmpeg での録画を予約し、録画した動画を ffmpeg �
 - **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）、Discord の `/status`（GUI）
 - **処理の流れ**：NVIDIA App か ffmpeg で録画 → ffmpeg でクロップ、リサイズ（GPU）
 - **動作環境**：Windows 10 / 11、NVIDIA GPU、ffmpeg、NVIDIA App（8.1 以降の ffmpeg で録画するなら不要。[録画ソフトの選び方](https://7rikazhexde.github.io/recslot/ja/getting-started/recorders/)）
+- **Mac**：Apple シリコンと macOS 15 以降。0.8.0 より後の版で使えます（[Mac で使う](https://7rikazhexde.github.io/recslot/ja/getting-started/macos/)）
 
 ## 📦 インストール
 

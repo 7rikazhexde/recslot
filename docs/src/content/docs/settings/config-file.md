@@ -131,6 +131,10 @@ sound = true
 - **`name`**: `"nvidia"` or `"ffmpeg"`. Default `"nvidia"`.
 - **`folder`**: where recordings made with ffmpeg are saved. Default `%USERPROFILE%\Videos\recslot`.
 - **`sound`**: whether ffmpeg records the sound. Default `true`.
+- **`mute`**: whether a Mac is silent while it records. Default `false`, and without effect on Windows.
+
+On a Mac, `name` is always `"screencapturekit"` and can be left out, and `folder` is `$HOME/Movies/recslot`
+by default.
 
 ## Which files the recording check counts
 
