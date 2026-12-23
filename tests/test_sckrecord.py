@@ -6,6 +6,7 @@ the last tests use the framework itself, on a Mac, and they capture nothing eith
 import sys
 from argparse import Namespace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -530,3 +531,26 @@ class TestFramework:
             assert not watcher.ended.is_set()
             watcher.stream_didStopWithError_(None, error)
             assert watcher.ended.is_set() and bool(watcher.problem) is failed
+
+    def test_a_file_that_was_finished_from_outside_is_noticed(self) -> None:
+        """Checks: macOS reports the file as finished although nobody stopped the recording, as
+        it does when another program of the same executable ends its own.
+        Expected: the recording has ended, without a problem; ``stop`` still stops the stream and
+        says that the file is complete.
+        """
+        from recslot.sck import MacStream, StreamWatcher
+
+        class Stream:
+            stops = 0
+
+            def stopCaptureWithCompletionHandler_(self, done: Any) -> None:
+                self.stops += 1
+                done(None)
+
+        recording = object.__new__(MacStream)
+        recording._watcher, recording._stream = StreamWatcher.alloc().init(), Stream()
+        recording._watcher.recordingOutputDidStartRecording_(None)
+        assert not recording.ended()
+        recording._watcher.recordingOutputDidFinishRecording_(None)
+        assert recording.ended() and recording.problem() is None
+        assert recording.stop() and recording._stream.stops == 1

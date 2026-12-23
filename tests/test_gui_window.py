@@ -1,6 +1,7 @@
 """The window grows for a dialog of a fixed size and gets its old size back."""
 
 import asyncio
+import sys
 from types import SimpleNamespace
 from typing import Any
 
@@ -8,6 +9,8 @@ import pytest
 
 from recslot.gui import window as module
 from recslot.gui.window import WindowRoom
+
+REAL_WORK_AREA = module.work_area
 
 
 def make(**values: object) -> Any:
@@ -65,6 +68,32 @@ def test_a_small_screen_limits_it(monkeypatch: pytest.MonkeyPatch) -> None:
     window = make(left=10, top=10)
     assert room(window).enlarge(1130, 960) == (1024, 728)
     assert (window.left, window.top) == (0, 0)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the Dock is macOS only")
+def test_a_mac_leaves_out_the_menu_bar(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: work_area on two made-up screens, the second one to the right and higher.
+    Expected: the area without the menu bar and the Dock, counted from the upper left corner of
+        the main screen; a point on no screen gives the main one.
+    """
+    import AppKit  # pyright: ignore[reportMissingImports]
+
+    def rect(x: float, y: float, width: float, height: float) -> Any:
+        return SimpleNamespace(
+            origin=SimpleNamespace(x=x, y=y), size=SimpleNamespace(width=width, height=height)
+        )
+
+    def screen(frame: Any, free: Any) -> Any:
+        return SimpleNamespace(frame=lambda: frame, visibleFrame=lambda: free)
+
+    screens = [
+        screen(rect(0, 0, 1470, 956), rect(0, 72, 1470, 851)),
+        screen(rect(1470, 100, 1920, 1080), rect(1470, 100, 1920, 1055)),
+    ]
+    monkeypatch.setattr(AppKit, "NSScreen", SimpleNamespace(screens=lambda: screens))
+    assert REAL_WORK_AREA(300, 300) == (0, 33, 1470, 884)
+    assert REAL_WORK_AREA(2000, 0) == (1470, -199, 3390, 856)
+    assert REAL_WORK_AREA(-500, 5000) == (0, 33, 1470, 884)
 
 
 def test_a_maximized_window_is_left_alone() -> None:

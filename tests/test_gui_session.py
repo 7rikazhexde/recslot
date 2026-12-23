@@ -32,6 +32,7 @@ from recslot.gui.session import (
     reveal_command,
     shows,
     split_link,
+    typed_path,
 )
 from recslot.hotkey import Hotkey
 from recslot.i18n import t
@@ -698,3 +699,20 @@ class TestReport:
         assert session.running and finished == []
         session.stop()
         session.wait(15)
+
+
+def test_typed_path_knows_home_on_a_mac(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Checks: $HOME/Movies typed into a field, and an empty field, on a Mac.
+    Expected: the folder in the home folder, which the window shows that way; empty stays empty.
+    """
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr("recslot.config.on_mac", lambda: True)
+    assert Path(typed_path(" $HOME/Movies ")) == tmp_path / "Movies"
+    assert typed_path("") == ""
+
+
+def test_typed_path_is_left_alone_on_windows() -> None:
+    """Checks: a path with a variable typed into a field on Windows.
+    Expected: unchanged, as before.
+    """
+    assert typed_path("%USERPROFILE%/Videos") == "%USERPROFILE%/Videos"
