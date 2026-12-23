@@ -749,7 +749,7 @@ main_display = "ディスプレイ {number}（{width}×{height}、メイン）"
 sound = "音声"
 sound_program = "このアプリの音"
 sound_pc = "PC 全体の音"
-sound_all_hint = "複数の音源が流れている場合はそれが含まれます"
+sound_all_hint = "複数の音源が流れている場合は全て録音されます"
 sound_hint = "同じアプリのウインドウやタブの音は、分けて録れません。\n録画しないほうは、ミュートするか別のアプリで開いてください"
 no_sound = "なし"
 
