@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 
+from recslot.captureerror import CaptureError
 from recslot.i18n import t
 from recslot.prompt import ConsolePrompter
 from recslot.screens import Window
@@ -25,6 +26,10 @@ OPEN = "\x1b[?1049h\x1b[?25l\x1b[?7l"  # another screen, no cursor, no line brea
 CLOSE = "\x1b[?7h\x1b[?25h\x1b[?1049l"
 # Between looks at the size of the terminal, which may change.
 LOOK_SECONDS = 0.2
+# Between looks at the windows, whose titles may change.
+RENEW_SECONDS = 1.0
+# With fewer lines there is no room for the notes below the list.
+NOTES_FROM = 8
 # The rest of a key such as an arrow follows its first byte at once.
 REST_SECONDS = 0.05
 
@@ -50,6 +55,7 @@ _WINDOWS_KEYS = {
 _PLAIN_KEYS = {"\r": "enter", "\n": "enter", "\x1b": "cancel", "q": "cancel"}
 
 Keys = Iterable[str]  # "" when no key was pressed for a while
+Renew = Callable[[Sequence[Window]], Sequence[Window]]
 
 
 def available() -> bool:
@@ -84,12 +90,25 @@ def _allow_sequences(fd: int) -> bool:
     return bool(kernel32.SetConsoleMode(handle, mode.value | 0x4))
 
 
-def pick(windows: Sequence[Window]) -> Window | None:
-    """The window the user chose, or None."""
+def pick(windows: Sequence[Window], renew: Renew | None = None) -> Window | None:
+    """The window the user chose, or None. ``renew`` gives the list as it is now."""
+    looked = time.monotonic()
+
+    def sometimes(shown: Sequence[Window]) -> Sequence[Window]:
+        nonlocal looked
+        if renew is None or time.monotonic() - looked < RENEW_SECONDS:
+            return shown
+        try:
+            return renew(shown)
+        except CaptureError:  # the list stays as it is; the start of the recording tells why
+            return shown
+        finally:
+            looked = time.monotonic()
+
     with _keyboard() as keys:
         sys.stdout.write(OPEN)
         try:
-            return run(windows, keys, _show, lambda: tuple(shutil.get_terminal_size()))
+            return run(windows, keys, _show, lambda: tuple(shutil.get_terminal_size()), sometimes)
         finally:
             _show(CLOSE)
 
@@ -104,9 +123,9 @@ def run(
     keys: Keys,
     show: Callable[[str], None],
     size: Callable[[], tuple[int, ...]],
+    renew: Renew = lambda shown: shown,
 ) -> Window | None:
     chosen = top = 0
-    last = len(windows) - 1
     columns, rows = size()
     room = _room(rows, windows)
     show(draw(windows, chosen, top, columns, rows))
@@ -115,23 +134,42 @@ def run(
             return windows[chosen]
         if key == "cancel":
             return None
+        before = (windows, chosen, columns, rows)
+        if not key:
+            windows, chosen = _renewed(windows, chosen, renew)
+        last = len(windows) - 1
         moves = {"up": -1, "down": 1, "page_up": -room, "page_down": room}
         moves |= {"home": -last, "end": last}
-        before = (chosen, columns, rows)
         chosen = max(0, min(last, chosen + moves.get(key, 0)))
         columns, rows = size()
         room = _room(rows, windows)
         # Scroll only as far as needed, and leave no empty lines at the end.
         top = max(0, min(top, chosen, len(windows) - room))
         top = max(top, chosen - room + 1)
-        if before != (chosen, columns, rows):
+        if before != (windows, chosen, columns, rows):
             show(draw(windows, chosen, top, columns, rows))
     return None
 
 
+def _renewed(windows: Sequence[Window], chosen: int, renew: Renew) -> tuple[Sequence[Window], int]:
+    """The windows now, and where the chosen one is; the one in its place if it was closed."""
+    now = renew(windows)
+    if not now:  # all closed: nothing to show instead
+        return windows, chosen
+    handle = windows[chosen].handle
+    places = [place for place, window in enumerate(now) if window.handle == handle]
+    return now, places[0] if places else min(chosen, len(now) - 1)
+
+
+def _notes(rows: int, windows: Sequence[Window]) -> list[str]:
+    if rows < NOTES_FROM:
+        return []
+    return [note for note in (hidden_note(windows), t("cli.choose.tabs")) if note]
+
+
 def _room(rows: int, windows: Sequence[Window]) -> int:
     """How many windows fit between the lines above and below."""
-    return max(1, min(len(windows), rows - 2 - bool(hidden_note(windows))))
+    return max(1, min(len(windows), rows - 2 - len(_notes(rows, windows))))
 
 
 def draw(windows: Sequence[Window], chosen: int, top: int, columns: int, rows: int) -> str:
@@ -144,8 +182,7 @@ def draw(windows: Sequence[Window], chosen: int, top: int, columns: int, rows: i
         shown = top * room // len(windows) <= index - top <= (top + room) * room // len(windows)
         right = "┃" if room < len(windows) and shown else "│"
         lines.append(_row(windows[index], index == chosen, width, right))
-    note = hidden_note(windows)
-    if note:
+    for note in _notes(rows, windows):
         lines.append(f"│{_at(PROGRAM_COLUMN)}{cut(note, width - 7)}{_at(width)}│")
     lines.append(_edge("└", "┘", t("cli.choose.keys"), width))
     # Each line is emptied first, as the one before may have been wider.

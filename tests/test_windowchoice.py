@@ -16,7 +16,7 @@ from recslot.config import Config
 from recslot.ffrecord import CaptureOptions
 from recslot.i18n import current_language, set_language
 from recslot.screens import Window, WindowTarget
-from recslot.windowchoice import matching, table
+from recslot.windowchoice import matching, renew, table
 from tests.test_sckrecord import FakeScreen, make
 
 VIDEO = Window(1, "demo - video", "Safari", 100, 1470, 858)
@@ -68,6 +68,18 @@ class TestMatching:
         assert matching(windows, "DEMO", launchers) == [MUSIC, VIDEO, AWAY]
         assert matching(windows, "", launchers) == [MUSIC, VIDEO, TERMINAL, AWAY]
         assert matching(windows, TERMINAL.title, launchers) == [TERMINAL]
+
+
+class TestRenew:
+    def test_places_stay(self) -> None:
+        """Checks: a list for "demo": one window shows another tab now, one is closed, and two are
+            new, of which one has the word.
+        Expected: the first stays in its place with its new title; the new one with the word is
+            last.
+        """
+        tab = Window(VIDEO.handle, "start page", "Safari", 100, 1470, 858)
+        new, other = Window(8, "a demo", "A", 1, 9, 9), Window(9, "x", "A", 1, 9, 9)
+        assert renew([VIDEO, MUSIC], [other, new, tab], "demo", ()) == [tab, new]
 
 
 class TestTable:

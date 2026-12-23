@@ -696,6 +696,7 @@ title = "The window being recorded is minimized"
 body = "Its picture stands still until the window is restored. The sound is recorded."
 
 [cli.choose]
+tabs = "A browser shows the title of its open tab, and only that tab is recorded"
 title = "Choose the window to record"
 by_number = "Choose the window to record by its number (Enter alone cancels):"
 keys = "↑↓ move   Enter choose   Esc cancel"
