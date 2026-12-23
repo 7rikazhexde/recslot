@@ -534,6 +534,10 @@ encode_method = "auto: GPU、だめなら legacy（既定）。gpu: GPU だけ�
 overwrite = "既存の出力ファイルを上書きします"
 
 [cli.help_mac]
+crop_description = "指定した動画を ffmpeg でクロップします。読み込みと書き出しは Mac の動画処理機能（VideoToolbox）で行い、できないときは CPU だけで処理します。-w を付けると同じ処理でリサイズもします。"
+resize_description = "指定した動画を、縦横比を保って ffmpeg でリサイズします。読み込みと書き出しは Mac の動画処理機能（VideoToolbox）で行い、できないときは CPU だけで処理します。"
+crf = "画質。小さいほど高画質（既定: {default}）"
+encode_method = "auto: VideoToolbox、だめなら legacy（既定）。gpu: VideoToolbox だけ。legacy: CPU だけ"
 description = "画面の録画を予約します。指定した時刻に、macOS の ScreenCaptureKit で録画します。"
 run = "録画を予約して、終わるまで待ちます"
 recorder = "録画ソフト（Mac ではこれだけです）"
@@ -798,3 +802,6 @@ notify_off = "オフ（GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEB
 save = "キーチェーンに {name} を保存できませんでした（security のコード {code}）"
 remove = "キーチェーンから {name} を削除できませんでした（security のコード {code}）"
 no_answer = "キーチェーンが応答しませんでした（{error}）"
+
+[mac.error]
+ffmpeg_missing = "ffmpeg が見つかりません。Homebrew なら brew install ffmpeg で入ります"

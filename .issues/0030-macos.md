@@ -129,9 +129,11 @@ Each step is checked on the Mac before the next one starts.
 - [x] 3. **CLI**: `recslot windows`, and `recslot run` with a display or a window, a start
       and an end; `recslot stop`; `Ctrl+C`; no sleep while it waits and records.
       The user went on to step 4 on 2026-12-23; see [Step 3](#step-3)
-- [ ] 4. **GUI**: opens with `recslot-gui`; the recorder, display, window and sound are
-      chosen there; nothing about NVIDIA App or hotkeys is shown on a Mac
-- [ ] 5. **Crop and resize** with VideoToolbox
+- [x] 4. **GUI**: opens with `recslot-gui`; the recorder, display, window and sound are
+      chosen there; nothing about NVIDIA App or hotkeys is shown on a Mac.
+      The user went on to step 5 on 2026-12-23; what was not tried is listed in
+      [Check in the GUI](#check-in-the-gui)
+- [ ] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
 - [ ] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
       after an error)
 - [ ] 7. CI on a macOS runner, and documentation (en/ja)
@@ -343,6 +345,29 @@ Found by this, and changed:
   They are read like plain ones now, in the command too and on Windows, as the user decided on
   2026-12-23. A recording started from the GUI with "５ｓ" worked, and
   "１０ｓ" typed with the Japanese input method was no error.
+
+### Step 5
+
+- **Usual method**: VideoToolbox decodes and encodes, the CPU crops and resizes in between,
+  and the audio is copied. ffmpeg's `crop` leaves frames on the GPU uncropped, so they
+  cannot stay there. Decoding on the CPU was faster (2.7 s instead of 4.5 s for 10 s of
+  2940x1912 at 60 pictures a second) but took 13.7 s of CPU time instead of 1.8 s.
+- **If that fails**, or with `--method legacy`: the CPU does everything, with libx264.
+- **Quality**: `--crf` keeps its scale. By VMAF, 18, 23 and 28 of libx264 are close to 65, 55
+  and 45 of VideoToolbox, on two made-up videos.
+- **Size**: the H.264 encoder stops at a width of 4096; wider results become H.265.
+- `--nvenc-preset` is not in the help on a Mac. The commands on Windows are unchanged.
+
+Checked by Claude on 2026-12-23 with made-up videos and the real commands: a fixed area with
+odd edges, resizing in the same pass, `auto`, the CPU alone, a video 5120 wide, uneven frame
+times (the same in the result), sound and color tags; and in the queue that the GUI uses,
+progress and cancelling. Not checked: the GUI itself (the Mac was locked), a real recording,
+and processing after a recording.
+
+`/status` on Discord, reported by the user on 2026-12-23: with recslot open on a Mac and on
+Windows, only Windows answers. Discord lets one bot connect twice. With made-up ids the Mac
+builds its answer; if another recslot was first, Discord refuses the second one (code 40060).
+That this is the cause is not confirmed yet.
 
 ## Handover to a session on the Mac
 

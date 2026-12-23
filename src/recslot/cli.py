@@ -244,7 +244,7 @@ def _add_encode_arguments(parser: argparse.ArgumentParser, folder: str) -> None:
         "--nvenc-preset",
         default=DEFAULT_NVENC_PRESET,
         metavar="p1-p7",
-        help=_help("nvenc_preset", default=DEFAULT_NVENC_PRESET),
+        help=_help_windows("nvenc_preset", default=DEFAULT_NVENC_PRESET),
     )
     parser.add_argument("--method", choices=METHODS, default="auto", help=_help("encode_method"))
     parser.add_argument("-y", "--overwrite", action="store_true", help=_help("overwrite"))

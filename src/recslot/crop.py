@@ -1,10 +1,14 @@
-"""Crop and/or resize recordings with ffmpeg on an NVIDIA GPU.
+"""Crop and/or resize recordings with ffmpeg on an NVIDIA GPU, or with a Mac's media engine.
 
 The default ("auto") method keeps every frame on the GPU: NVDEC decodes and
 crops/resizes (the cuvid decoder's ``-crop`` / ``-resize`` options), NVENC
 encodes, and the audio is copied. If the input cannot be probed, its codec has
 no cuvid decoder, or that ffmpeg run fails, the legacy method is used instead:
 GPU decode, CPU ``crop``/``scale``, upload, NVENC, AAC audio.
+
+On a Mac VideoToolbox decodes and encodes, and the CPU crops and resizes in between, as
+ffmpeg has no crop for frames that stay on the GPU there. The legacy method then uses the
+CPU alone.
 """
 
 import atexit
@@ -55,6 +59,9 @@ CUVID_DECODERS = {
 # 7.0.2: top 314 -> 312, left 46 -> 44); right/bottom must be even for 4:2:0.
 NVDEC_ORIGIN_ALIGN = 4
 NVDEC_EDGE_ALIGN = 2
+
+# The H.264 encoder of a Mac takes pictures up to this wide (measured on an M5).
+MAC_H264_MAX_WIDTH = 4096
 
 PRESET_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 # The crop "preset" that detects the rectangle from the video itself.
@@ -302,6 +309,105 @@ def legacy_command(job: CropJob, ffmpeg: str = "ffmpeg") -> list[str]:
         "-vf",
         ",".join(filters),
         *_encode_args(job),
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        str(job.output),
+    ]
+
+
+def _on_mac() -> bool:
+    from recslot import config  # it imports this module
+
+    return config.on_mac()
+
+
+def videotoolbox_quality(crf: int) -> int:
+    """The quality for VideoToolbox (1 to 100, higher is better) that looks like ``crf``.
+
+    Measured with VMAF against libx264: 18, 23 and 28 are close to 65, 55 and 45.
+    """
+    return max(1, min(100, 55 - 2 * (crf - DEFAULT_CRF)))
+
+
+def _mac_filters(job: CropJob, info: VideoInfo | None) -> tuple[str, int | None]:
+    """The filters, and the width they give if it is known."""
+    filters = []
+    rect = job.rect
+    if rect is not None:
+        # Even edges, moved inward: the colors have half the resolution.
+        left, top = rect.x + rect.x % 2, rect.y + rect.y % 2
+        width = (rect.x + rect.width - left) // 2 * 2
+        height = (rect.y + rect.height - top) // 2 * 2
+        if width <= 0 or height <= 0:
+            raise CropError(f"{rect} is too small")
+        filters.append(f"crop={width}:{height}:{left}:{top}")
+        size: tuple[int, int] | None = (width, height)
+    else:
+        size = (info.width, info.height) if info is not None else None
+    if job.resize_width:
+        if size is None:
+            filters.append(f"scale={job.resize_width - job.resize_width % 2}:-2")
+        else:
+            resized = resized_size(*size, job.resize_width)
+            if resized != size:
+                filters.append(f"scale={resized[0]}:{resized[1]}")
+            size = resized
+    return ",".join([*filters, "format=nv12"]), size[0] if size is not None else None
+
+
+def mac_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[str]:
+    """Command that decodes and encodes with VideoToolbox, on a Mac."""
+    filters, width = _mac_filters(job, info)
+    wide = width is not None and width > MAC_H264_MAX_WIDTH
+    return [
+        ffmpeg,
+        "-y",
+        "-hide_banner",
+        "-hwaccel",
+        "videotoolbox",
+        "-i",
+        str(job.source),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-vf",
+        filters,
+        "-fps_mode",  # see _encode_args
+        "passthrough",
+        "-c:v",
+        # QuickTime plays H.265 only with this tag.
+        *(["hevc_videotoolbox", "-tag:v", "hvc1"] if wide else ["h264_videotoolbox"]),
+        "-q:v",
+        str(videotoolbox_quality(job.crf)),
+        "-c:a",
+        "copy",
+        str(job.output),
+    ]
+
+
+def mac_legacy_command(
+    job: CropJob, info: VideoInfo | None = None, ffmpeg: str = "ffmpeg"
+) -> list[str]:
+    """Command that does everything on the CPU, on a Mac."""
+    return [
+        ffmpeg,
+        "-y",
+        "-hide_banner",
+        "-i",
+        str(job.source),
+        "-vf",
+        _mac_filters(job, info)[0],
+        "-fps_mode",  # see _encode_args
+        "passthrough",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        str(job.crf),
         "-c:a",
         "aac",
         "-b:a",
@@ -610,14 +716,19 @@ class Cropper:
             if method == "gpu":
                 return False
             self.echo("falling back to the legacy method")
-        return self._run(legacy_command(job, self.ffmpeg or "ffmpeg"), "legacy", duration)
+        ffmpeg = self.ffmpeg or "ffmpeg"
+        command = (
+            mac_legacy_command(job, info, ffmpeg) if _on_mac() else legacy_command(job, ffmpeg)
+        )
+        return self._run(command, "legacy", duration)
 
     def _gpu_command(self, job: CropJob, info: VideoInfo | None) -> list[str] | None:
         if info is None:
             self.echo("gpu: cannot read the video stream with ffprobe")
             return None
         try:
-            return gpu_command(job, info, self.ffmpeg or "ffmpeg")
+            make = mac_command if _on_mac() else gpu_command
+            return make(job, info, self.ffmpeg or "ffmpeg")
         except CropError as exc:
             self.echo(f"gpu: {exc}")
             return None
