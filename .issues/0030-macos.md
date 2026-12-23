@@ -150,7 +150,7 @@ On the MacBook Air (macOS 27.2.1), 2026-12-23. Nothing was recorded.
 
 Left for later steps:
 
-- [ ] Step 3: `recslot windows` printed two empty lists. Written; to be seen by the user
+- [x] Step 3: `recslot windows` printed two empty lists. Seen by the user, 2026-12-23
 - [ ] Step 4: `recslot status` and the GUI say "sound of the PC", also on a Mac
 - [ ] Step 4: where to keep the webhook URL and the bot token on a Mac (the keychain?)
 - [ ] Step 4: the language. It comes from `LANG`, which may be missing, so the texts can be
@@ -270,9 +270,15 @@ To check:
 
 To check by recording in Terminal:
 
-- [ ] A reservation with `--start` and `--end` a few minutes ahead: begins and ends in time
-- [ ] The Mac and its display stay awake while recslot waits longer than the time set for sleep
-- [ ] `recslot windows` and `recslot run --help`
+- [x] A reservation with `--start` and `--end` a few minutes ahead: began and ended in time
+      (19:17:00 to 19:18:00), 2026-12-23
+- [x] The display stays on while recslot waits longer than the time set for it: 12 minutes with
+      10 set, seen by the user, 2026-12-23. The sleep of the Mac itself was not tried alone, as
+      another program held it off too
+- [x] `recslot windows`: displays and windows are listed, 2026-12-23
+- [ ] `recslot run --help`: a long Japanese text ran over the right edge and went on at the very
+      left, as argparse counts a Japanese character as one column. `helptext.py` breaks lines by
+      their real width now, on Windows too, and `-h` is explained in Japanese; to be seen again
 
 ## Handover to a session on the Mac
 
