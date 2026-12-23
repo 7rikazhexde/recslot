@@ -3,7 +3,7 @@ title: Overview
 ---
 
 recslot is a Python tool that schedules screen recordings, then crops and resizes them with ffmpeg.
-It runs on Windows and macOS (macOS from the version after 0.8.0).
+It runs on Windows and macOS (macOS from version 0.9.0).
 
 ## Features
 

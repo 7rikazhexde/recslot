@@ -43,6 +43,6 @@ published release (immutable releases) and sign where a file was built (attestat
 - [x] Build the Python packages in the workflow
 - [x] Attest the installer and the packages
 - [x] Documentation (en/ja): how to verify, and the release steps
-- [ ] Switch on immutable releases in the repository settings (after the merge)
+- [x] Switch on immutable releases in the repository settings (after the merge)
 - [ ] Check the first release made this way with both commands
 - [ ] Trusted Publishing to PyPI

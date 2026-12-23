@@ -1,5 +1,15 @@
 # [v0.9.0](https://github.com/7rikazhexde/recslot/compare/v0.8.0...v0.9.0) (2026-12-23)
 
+## ⚠️ Changed behavior on Windows
+
+`--window TITLE` no longer takes the window in front when several windows match.
+
+- In a terminal, recslot shows a list of the matching windows to choose from.
+- Where no list can be shown, such as in a script, the only match on the screen is recorded. If several are on the screen, recslot ends with an error.
+- **Known issue:** with input from `NUL` (`< NUL`), several matches are treated as cancelled (exit code 3), and nothing is recorded.
+
+In scripts, give a title that matches only one window.
+
 ## ✨ New Features
 
 - ✨ [`dcae2a5`](https://github.com/7rikazhexde/recslot/commit/dcae2a57da5eceabd515f35d60b5b275bdb4739f) Record a Mac with ScreenCaptureKit

@@ -268,8 +268,14 @@ To check:
 - [x] On the Mac: a title in the open list changes when another tab is opened (seen by the
       user, 2026-12-23)
 - [ ] On the Mac: scrolling when the list is longer than the terminal, and the mouse wheel
-- [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
-      Terminal and in the older console. So far only the automatic tests cover Windows
+- [x] On a Windows PC with ffmpeg: the same, with scrolling and the mouse wheel, and that the
+      terminal is left out, in Windows Terminal (PowerShell) and in the older console (command
+      prompt). Done by the user, 2026-12-24
+- [ ] On Windows: `--window TITLE` with input from `NUL` and several matches is taken as cancelled
+      (exit code 3), not as an error. `choose_window` asks `sys.stdin.isatty()`, which is true for
+      `NUL`. Released in 0.9.0 as a known issue
+- [ ] On Windows, not tried before 0.9.0: `recslot stop` while waiting, a recording with NVIDIA
+      App, and the GUI
 
 ### Step 3
 
@@ -405,9 +411,9 @@ and the choice in the window.
   be long in coming (decided by the user on 2026-12-23). The first run passed: 1770 tests.
   From the evening of 2026-12-23 no runner came, and the runs were cancelled after 15 minutes. The
   user decided on 2026-12-24 to merge with the tests run on their Mac, and that the job on macOS is
-  not required: `test-macos` is not part of `ci-ok`. **The last changes were not tested on GitHub's
-  macOS**; look at that job before a release.
-- There is no installer for a Mac: it is installed with uv, from the release after 0.8.0.
+  not required: `test-macos` is not part of `ci-ok`. After the merge the tests on GitHub's macOS
+  passed on `main` (`6a75902`), the code of version 0.9.0. Look at that job before a release.
+- There is no installer for a Mac: it is installed with uv, from version 0.9.0.
 
 - **Documentation by feature**: the user did not want the Mac added as a page of its own. That
   page is gone. Every page says once what is the same, and where a requirement or a feature

@@ -14,7 +14,7 @@ title: インストール
 Windows の警告が出たら、ファイルの SHA-256 をリリースの `.sha256` ファイルと比べてから、「詳細情報」>「実行」を選んでください。
 :::
 
-0.8.0 より後の版では、[GitHub CLI](https://cli.github.com/) でも確かめられます。
+0.9.0 以降では、[GitHub CLI](https://cli.github.com/) でも確かめられます。
 次のコマンドは、インストーラーが GitHub 上の recslot のワークフローで作られたことを確かめます。
 
 ```powershell

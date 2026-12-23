@@ -3,7 +3,7 @@ title: 概要
 ---
 
 recslot は、画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Python ツールです。
-Windows と macOS で使えます（macOS は 0.8.0 より後の版）。
+Windows と macOS で使えます（macOS は 0.9.0 以降）。
 
 ## 機能
 

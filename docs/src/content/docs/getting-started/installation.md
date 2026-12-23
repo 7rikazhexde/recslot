@@ -15,7 +15,7 @@ The installer is not signed. If Windows shows a warning, compare the file's SHA-
 file of the release, then choose **More info** > **Run anyway**.
 :::
 
-From the version after 0.8.0, the [GitHub CLI](https://cli.github.com/) can also check that the installer was
+From version 0.9.0, the [GitHub CLI](https://cli.github.com/) can also check that the installer was
 built by recslot's workflow on GitHub.
 
 ```powershell
