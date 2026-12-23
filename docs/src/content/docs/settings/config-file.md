@@ -29,10 +29,12 @@ The GUI, the Discord notifications and the CLI messages are shown in Japanese (`
 or English (`en`). Both languages are installed; the language is chosen each time recslot
 starts, in this order:
 
-1. `--lang ja` or `--lang en` as a CLI option (`recslot --lang en gui`)
+1. `--lang ja` or `--lang en` as a CLI option (`recslot --lang en gui`,
+   `recslot-gui --lang en`)
 2. The `RECSLOT_LANG` environment variable
 3. `language` in `config.toml` (also in the GUI settings screen)
-4. The Windows display language: `ja` if it is Japanese, otherwise `en`
+4. The Windows display language: `ja` if it is Japanese, otherwise `en`. On a Mac, the first of
+   the preferred languages in "Language & Region" that recslot has
 
 A language changed in the GUI settings applies when the GUI is opened again.
 Error messages from checking values (config.toml, times, hotkeys, crop values) follow the

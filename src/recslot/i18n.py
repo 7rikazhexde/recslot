@@ -5,8 +5,8 @@ with nested tables flattened to dotted keys (``[gui.form] margin = ...`` is
 ``gui.form.margin``). Values may contain ``{name}`` placeholders filled by ``t``.
 
 The language is chosen once at start-up (``choose_language``): the command line,
-then ``RECSLOT_LANG``, then ``language`` in config.toml, then the Windows display
-language. Log line kinds (``CONFIG``, ``VIDEO``, ...) and the English log texts
+then ``RECSLOT_LANG``, then ``language`` in config.toml, then the display language
+of Windows or macOS. Log line kinds (``CONFIG``, ``VIDEO``, ...) and the English log texts
 are not translated, so logs read the same in both languages.
 
 A message that reads differently on a Mac has a second text under ``mac.`` and its key.
@@ -86,8 +86,20 @@ def t(key: str, /, **values: object) -> str:
     return key
 
 
+def _mac_languages() -> list[str]:
+    """The preferred languages of the macOS settings, such as "ja-JP", the first one first."""
+    try:
+        from CoreFoundation import CFLocaleCopyPreferredLanguages
+    except ImportError:
+        return []
+    return [str(name) for name in CFLocaleCopyPreferredLanguages() or ()]
+
+
 def system_language() -> str:
-    """``ja`` if Windows (or the locale) is set to Japanese, otherwise ``en``."""
+    """``ja`` if Windows, macOS (or the locale) is set to Japanese, otherwise ``en``.
+
+    On a Mac: the first of its preferred languages that recslot has, like other programs.
+    """
     if sys.platform == "win32":
         try:
             import ctypes
@@ -96,6 +108,11 @@ def system_language() -> str:
             return "ja" if langid & 0x3FF == _LANG_JAPANESE else "en"
         except (AttributeError, OSError):
             pass
+    if sys.platform == "darwin":
+        languages = _mac_languages()
+        if languages:
+            known = (name.split("-")[0].lower() for name in languages)
+            return next((code for code in known if code in LANGUAGES), FALLBACK_LANGUAGE)
     name = (locale.getlocale()[0] or "").lower()
     return "ja" if name.startswith(("ja", "japanese")) else "en"
 

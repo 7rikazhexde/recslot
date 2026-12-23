@@ -29,10 +29,10 @@ Linux の `~` と同じ考え方です。
 GUI、Discord の通知、CLI のメッセージは、日本語（`ja`）か英語（`en`）で表示します。
 両方の言語がインストールされ、recslot を起動するたびに次の順で言語を決めます。
 
-1. **CLI のオプション**：`--lang ja` か `--lang en`（例：`recslot --lang en gui`）
+1. **CLI のオプション**：`--lang ja` か `--lang en`（例：`recslot --lang en gui`、`recslot-gui --lang en`）
 2. **環境変数**：`RECSLOT_LANG`
 3. **設定ファイル**：`config.toml` の `language`（GUI の設定画面でも変えられます）
-4. **Windows の表示言語**：日本語なら `ja`、それ以外なら `en`
+4. **Windows の表示言語**：日本語なら `ja`、それ以外なら `en`。Mac では「言語と地域」の優先する言語のうち、recslot が対応する最初の言語
 
 GUI の設定画面で変えた言語は、GUI を開き直すと反映されます。
 値の確認で出るエラーメッセージ（config.toml、時刻、ホットキー、crop の値など）も、表示言語に合わせます。

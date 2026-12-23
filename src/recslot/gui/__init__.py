@@ -3,10 +3,15 @@
 import sys
 from pathlib import Path
 
+from recslot.i18n import peek_language
+
 INSTALL_HINT = "the GUI needs the optional 'gui' dependencies: pip install \"recslot[gui]\""
 
 
 def main(config_path: Path | None = None, language: str | None = None) -> int:
+    """Open the GUI. ``recslot-gui`` calls it without arguments, but takes ``--lang``."""
+    if language is None:
+        language = peek_language(sys.argv[1:])
     try:
         from recslot.gui.app import main as run_app
     except ImportError as exc:

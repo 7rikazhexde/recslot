@@ -27,7 +27,7 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
 - The × beside a reason shown in red removes it.
 - Closing the window during a recording sends the stop hotkey before the window closes.
 - The window is in Japanese or English (see [Display language](/recslot/settings/config-file/#display-language));
-  `recslot --lang en gui`, or `recslot-gui` with `RECSLOT_LANG=en`, opens it in English.
+  `recslot --lang en gui`, or `recslot-gui --lang en`, opens it in English.
 
 ## Start and end times
 
