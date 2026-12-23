@@ -190,7 +190,7 @@ class DiscordNotifier:
             except NotifyError as exc:
                 self.on_error(str(exc))
             except Exception as exc:  # keep the worker alive for later notifications
-                self.on_error(f"{type(exc).__name__}: {exc}")
+                self.on_error(self._clean(f"{type(exc).__name__}: {exc}"))
 
     def deliver(self, notification: Notification) -> None:
         """Send now, on the calling thread. Raises NotifyError (with the URL masked)."""
@@ -207,6 +207,8 @@ class DiscordNotifier:
                     self.sleep(network_waits.pop(0))
                     continue
                 raise NotifyError(self._clean(f"cannot reach Discord: {exc}")) from None
+            except Exception as exc:  # its text may hold the URL: never show it as it is
+                raise NotifyError(self._clean(f"{type(exc).__name__}: {exc}")) from None
             if 200 <= status < 300:
                 return
             if status == 429 and not rate_limited:
@@ -224,7 +226,11 @@ class DiscordNotifier:
         self._worker = None
 
     def _clean(self, message: str) -> str:
-        return message.replace(self.settings.webhook_url, self.settings.masked_url)
+        """The message without the URL, nor its id or token alone, as in the path of a request."""
+        message = message.replace(self.settings.webhook_url, self.settings.masked_url)
+        for part in urlsplit(self.settings.webhook_url).path.strip("/").split("/")[-2:]:
+            message = message.replace(part, "****")
+        return message
 
 
 @dataclass
