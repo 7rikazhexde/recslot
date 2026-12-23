@@ -71,13 +71,19 @@ default". Before saving, every value is checked; the previous file is kept as `c
 The file is rewritten, so comments in it are not kept.
 The file name at the top is a link that shows the file in Explorer on Windows, or in the Finder on macOS, and says when there is no file yet.
 
+**On Windows**:
+
 ![The settings screen: Display, Recording, Discord notifications, /status on Discord, and Crop and resize, from top to bottom.](../../../assets/screenshots/settings-en.png)
 
-This example, from Windows, sets the margin, the events to notify, the resize width and the preset "player":
-the VLC video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
+**On macOS**:
+
+![The settings screen on macOS. Recording has only the countdown and the margin, and the webhook URL is in the keychain.](../../../assets/screenshots/mac-settings-en.png)
+
+These examples set the margin, the events to notify, the resize width and the preset "player":
+the video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
 screen is taller than the window, so the lower sections (such as Crop and resize) appear when
 you scroll; the scrollbar on the right is always shown, so that you can see there is more. The
-picture joins two scrolled views to show the whole screen, without the scrollbar.
+pictures each join two scrolled views to show the whole screen, without the scrollbar.
 
 ### Display
 

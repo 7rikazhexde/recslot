@@ -6,9 +6,13 @@ title: Using the GUI
   uv or pip.
 - **On macOS**: open it with the `recslot-gui` command in Terminal.
 
-The pictures and the video on this page are from Windows.
+**On Windows**:
 
 ![The recslot window during a recording: the form on the left, the countdown and the list of videos on the right.](../../../assets/screenshots/gui-en.png)
+
+**On macOS**:
+
+![The recslot window on macOS during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/mac-gui-en.png)
 
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
   defaults. Some fields depend on the recorder.
@@ -131,9 +135,17 @@ GitHub repository.
 the system. **Copy** copies all of them as text, to paste into a
 [bug report](/recslot/reference/bug-report/).
 
+**On Windows**:
+
 ![The Versions window with the Copy and Close buttons.](../../../assets/screenshots/versions-en.png)
 
+**On macOS**:
+
+![Versions on macOS, with the version of macOS in the last line.](../../../assets/screenshots/mac-versions-en.png)
+
 ## Example: from the reservation to the processed video
+
+### On Windows
 
 In this video, NVIDIA App really records a screen where VLC plays a sample video.
 
@@ -148,3 +160,19 @@ The box that shows up at the top right for a moment is NVIDIA App's notice that 
 or stopped. The video shows only the VLC and recslot windows, cut out and placed side by side.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/reserve-flow-en.jpg" width="1280" height="674" src="/recslot/videos/reserve-flow-en.mp4"></video>
+
+### On macOS
+
+In this video, ScreenCaptureKit really records a window that plays a sample video.
+
+- **Reservation**: choose the window of the sample video as what to record. Start in 24 seconds and record
+  for 10 seconds, then move the recording to `$HOME/Movies/clips`.
+- **Processing**: crop with the preset "player" (`1280:720:0:64`, the video without the title bar), then
+  resize to a width of 640.
+- **What happens**: the countdown runs out and the recording starts, then stops at its time. The recording
+  is moved, cropped and resized, and the list says "done".
+
+While a window is recorded, macOS shows a button for screen sharing at its top left. The video shows only
+the windows of the sample video and of recslot, placed side by side.
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-reserve-flow-en.jpg" width="1280" height="666" src="/recslot/videos/mac-reserve-flow-en.mp4"></video>

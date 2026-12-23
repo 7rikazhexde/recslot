@@ -46,7 +46,13 @@ Discord の Webhook URL は書かないでください。
 2. 「バージョン情報」を押します。
 3. 「コピー」を押し、フォームの「バージョン」に貼り付けます。
 
+**Windows の場合**：
+
 ![「バージョン情報」のウィンドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
+
+**macOS の場合**：
+
+![macOS での「バージョン情報」。最後の行に macOS のバージョンがある。](../../../../assets/screenshots/mac-versions-ja.png)
 
 コピーする内容はバージョンだけで、フォルダ名や設定は含みません。
 

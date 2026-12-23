@@ -21,7 +21,9 @@ GUI では、「crop処理・resize処理」の欄で何をするかを指定し
 
   ![処理中の動画が 1 本と待機中の動画が 2 本ある一覧。それぞれの右端に「×」のボタンがある。](../../../../assets/screenshots/queue-ja.png)
 
-## 例：VLC の再生画面から映像の部分だけを切り出す
+## 例：再生画面から映像の部分だけを切り出す
+
+### Windows の場合
 
 VLC で再生している画面を録画すると、メニューバーと再生ボタンの列も映ります。
 ここでは、映像の部分の範囲をプリセット「VLC」（`1280:720:0:21`）として登録し、crop処理をしてから幅 640 に resize処理をします。
@@ -43,7 +45,6 @@ VLC で再生している画面を録画すると、メニューバーと再生�
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-ja.jpg" width="984" height="922" src="/recslot/videos/process-videos-ja.mp4"></video>
 
-この例は Windows のものです。
 Windows の GPU で処理するときは、範囲の左上を 4 の倍数に、右下を偶数に、範囲の内側へ寄せます（[処理の方式](/recslot/ja/cli/crop-and-resize/#処理の方式)を参照）。
 そのため、この例の出力は 640×360 ではなく 640×358 になります。
 処理の前後で、同じ時刻のフレームを比べると次のとおりです。
@@ -55,3 +56,25 @@ Windows の GPU で処理するときは、範囲の左上を 4 の倍数に、�
 **処理後**（640×358）：
 
 ![処理後のフレーム。映像の部分だけが残っている。](../../../../assets/screenshots/crop-after.png)
+
+### macOS の場合
+
+ウインドウを録画すると、タイトルバーと、録画中に macOS が左上に出す画面共有のボタンも映ります。
+ここでは、映像の部分の範囲をプリセット「player」（`1280:720:0:64`）として登録し、crop処理をしてから幅 640 に resize処理をします。
+Retina ディスプレイでは、動画の幅と高さは、ウインドウの大きさの 2 倍になります。
+
+「範囲を選ぶ」を押すと、プリセットの範囲が赤枠で表示されます。
+
+![macOS の crop範囲を選ぶ画面。タイトルバーを除いた映像の部分が赤枠で囲まれている。](../../../../assets/screenshots/mac-crop-select-ja.png)
+
+次の動画では、映像の部分の左上から右下までドラッグし、右の拡大表示で左上の角を確かめてから、「player」という名前でプリセットに保存しています。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-select-area-ja.jpg" width="1440" height="854" src="/recslot/videos/mac-select-area-ja.mp4"></video>
+
+次の動画は、「動画処理を開始」を押してから、一覧に完了と表示されるまでです。
+処理の様子が見えるように、ここでは約 2 分半の動画を使っています。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-process-videos-ja.jpg" width="1000" height="850" src="/recslot/videos/mac-process-videos-ja.mp4"></video>
+
+macOS では、範囲の端が奇数のときだけ、内側へ 1px 寄せて偶数にします。
+この例の範囲はすべて偶数なので、出力は 640×360 になります。

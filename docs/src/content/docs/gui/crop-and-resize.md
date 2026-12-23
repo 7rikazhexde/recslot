@@ -28,7 +28,9 @@ The "Crop and resize" group sets what is done:
 
   ![The list with one running and two waiting videos, each with an × button at its right end.](../../../assets/screenshots/queue-en.png)
 
-## Example: keep only the video of a VLC window
+## Example: keep only the video of a player's window
+
+### On Windows
 
 A recording of VLC playing a video also shows its menu bar and controls. Here the video area is
 saved as the preset "VLC" (`1280:720:0:21`), and the video is cropped to it, then resized to a
@@ -51,7 +53,7 @@ five minutes, so that the progress can be seen.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/process-videos-en.jpg" width="984" height="922" src="/recslot/videos/process-videos-en.mp4"></video>
 
-This example is from Windows. On its GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
+On the GPU the rectangle's top-left corner moves inward to a multiple of 4 and its bottom-right
 corner to an even position (see [Processing methods](/recslot/cli/crop-and-resize/#processing-methods)), so the
 output here is 640×358 rather than 640×360. The same frame before and after:
 
@@ -62,3 +64,26 @@ output here is 640×358 rather than 640×360. The same frame before and after:
 **After** (640×358):
 
 ![The frame after processing: only the video is left.](../../../assets/screenshots/crop-after.png)
+
+### On macOS
+
+A recording of a window also shows its title bar and the button for screen sharing that macOS puts at its
+top left. Here the video area is saved as the preset "player" (`1280:720:0:64`), and the video is cropped to
+it, then resized to a width of 640. On a Retina display, a recording is twice as wide and high as the window.
+
+"Select area" shows the preset's rectangle in red:
+
+![The crop area dialog on macOS. The video without the title bar is in a red frame.](../../../assets/screenshots/mac-crop-select-en.png)
+
+In the video below, the drag runs from the top-left to the bottom-right of the video area, the magnifier
+checks the top-left corner, and the area is saved as the preset "player".
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-select-area-en.jpg" width="1440" height="854" src="/recslot/videos/mac-select-area-en.mp4"></video>
+
+The next video runs from pressing "Process videos" until the list says "done". It uses a video of about
+two and a half minutes, so that the progress can be seen.
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/mac-process-videos-en.jpg" width="1000" height="850" src="/recslot/videos/mac-process-videos-en.mp4"></video>
+
+macOS only moves an odd edge of the rectangle inward by 1 px, to an even one. All edges are even here, so
+the output is 640×360.

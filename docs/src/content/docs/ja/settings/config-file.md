@@ -69,13 +69,19 @@ GUI の上部にある歯車のボタン（設定）を押すと、設定の画�
 保存する前にすべての値を確かめ、それまでのファイルは `config.toml.bak` として残します。
 ファイルを書き直すので、ファイル内のコメントは残りません。
 
+**Windows の場合**：
+
 ![設定の画面。上から表示、録画、Discord 通知、Discord の /status、crop処理・resize処理の欄が並ぶ。](../../../../assets/screenshots/settings-ja.png)
 
-上の画面は Windows のもので、マージン、通知するイベント、resize処理の幅、プリセット「player」を設定した例です。
-プリセット「player」は、[crop処理と resize処理の例](/recslot/ja/gui/crop-and-resize/)で選んだ VLC の映像の範囲です。
+**macOS の場合**：
+
+![macOS の設定の画面。「録画」の欄は秒読みとマージンだけで、Webhook URL はキーチェーンに保存されている。](../../../../assets/screenshots/mac-settings-ja.png)
+
+上の画面は、マージン、通知するイベント、resize処理の幅、プリセット「player」を設定した例です。
+プリセット「player」は、[crop処理と resize処理の例](/recslot/ja/gui/crop-and-resize/)で選んだ映像の範囲です。
 設定の画面はウィンドウより縦に長いため、下のほうの欄（crop処理・resize処理など）はスクロールすると表示されます。
 続きがあることが分かるように、画面の右端にはスクロールバーを常に表示します。
-上の画像は、スクロールした 2 枚をつなげて全体を写したもので、スクロールバーは省いています。
+上の画像はどちらも、スクロールした 2 枚をつなげて全体を写したもので、スクロールバーは省いています。
 
 ### 表示
 
