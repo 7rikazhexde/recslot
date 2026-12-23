@@ -14,6 +14,7 @@ from pathlib import Path
 import flet as ft
 
 from recslot import __version__, capture
+from recslot import config as config_module
 from recslot.config import (
     DEFAULT_HOTKEY,
     DEFAULT_LEAD,
@@ -33,6 +34,7 @@ from recslot.discord_bot import (
 )
 from recslot.gui import taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
+from recslot.gui.macpicker import MacPicker
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
 from recslot.gui.recorder_view import RecorderPanel
 from recslot.gui.session import (
@@ -257,7 +259,7 @@ class RecslotApp:
             on_finish=lambda outcome, error: self.finished.put((outcome, error)),
             prompter=GuiPrompter(ask=self.ask_queue.put, dismiss=self.dismiss_queue.put),
         )
-        self.picker = ft.FilePicker()
+        self.picker = MacPicker() if config_module.on_mac() else ft.FilePicker()
         self._build(defaults_from_config(config))
         if config_error:
             self._log(t("gui.log.config_unreadable", error=config_error), "warn")
