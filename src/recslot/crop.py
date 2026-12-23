@@ -62,6 +62,9 @@ NVDEC_EDGE_ALIGN = 2
 
 # The H.264 encoder of a Mac takes pictures up to this wide (measured on an M5).
 MAC_H264_MAX_WIDTH = 4096
+# Each frame at its own time (see _encode_args), in the time base of the input: the
+# usual one has the length of a frame, and moved the frames of real recordings by up to 9 ms.
+_MAC_FRAME_TIMES = ("-fps_mode", "passthrough", "-enc_time_base", "demux")
 
 PRESET_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 # The crop "preset" that detects the rectangle from the video itself.
@@ -375,8 +378,7 @@ def mac_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[s
         "0:a?",
         "-vf",
         filters,
-        "-fps_mode",  # see _encode_args
-        "passthrough",
+        *_MAC_FRAME_TIMES,
         "-c:v",
         # QuickTime plays H.265 only with this tag.
         *(["hevc_videotoolbox", "-tag:v", "hvc1"] if wide else ["h264_videotoolbox"]),
@@ -400,8 +402,7 @@ def mac_legacy_command(
         str(job.source),
         "-vf",
         _mac_filters(job, info)[0],
-        "-fps_mode",  # see _encode_args
-        "passthrough",
+        *_MAC_FRAME_TIMES,
         "-c:v",
         "libx264",
         "-preset",

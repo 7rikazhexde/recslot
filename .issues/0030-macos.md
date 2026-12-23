@@ -361,13 +361,18 @@ Found by this, and changed:
 Checked by Claude on 2026-12-23 with made-up videos and the real commands: a fixed area with
 odd edges, resizing in the same pass, `auto`, the CPU alone, a video 5120 wide, uneven frame
 times (the same in the result), sound and color tags; and in the queue that the GUI uses,
-progress and cancelling. Not checked: the GUI itself (the Mac was locked), a real recording,
-and processing after a recording.
+progress and cancelling. Then in the GUI, started by a script instead of the mouse: processing
+a video, and a reservation of 12 s with a crop preset and a width, processed after the
+recording. Two real recordings kept the time of every frame, after `-enc_time_base demux` was
+added: without it ffmpeg moved the frames by up to 9 ms. The commands on Windows do not have
+it. Not checked: how the results look, and choosing an area on the picture.
 
 `/status` on Discord, reported by the user on 2026-12-23: with recslot open on a Mac and on
 Windows, only Windows answers. Discord lets one bot connect twice. With made-up ids the Mac
 builds its answer; if another recslot was first, Discord refuses the second one (code 40060).
-That this is the cause is not confirmed yet.
+That this is the cause is not confirmed yet. During the reservation above, the report that
+`/status` sends said in turn: waiting, recording (with the size of the file), saving,
+processing, and nothing reserved with the last result. Nothing was sent to Discord.
 
 ## Handover to a session on the Mac
 
