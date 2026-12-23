@@ -3,8 +3,8 @@ name: CI
 # Runs on every pull request to main and on pushes to main.
 # - lint: the prek hooks (ruff format, ruff check, markdownlint, file checks)
 # - test: pytest for each OS and Python version in
-#   .github/json2vars-setter/matrix.json (read by json2vars-setter):
-#   Windows and macOS.
+#   .github/json2vars-setter/matrix.json (read by json2vars-setter),
+#   and once on macOS.
 # The tests need no ffmpeg, GPU, NVIDIA App or permission to record: they use fakes for
 # all of them.
 
@@ -75,6 +75,10 @@ jobs:
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
         python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
+        # One version only: runners with macOS can be long in coming.
+        include:
+          - os: macos-latest
+            python-version: "3.14"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

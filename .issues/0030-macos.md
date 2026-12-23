@@ -393,7 +393,8 @@ hand), headphones, a display with speakers, and the choice in the window.
 
 ### Step 7
 
-- **CI**: the tests run on `macos-latest` too, for the same versions of Python as on Windows.
+- **CI**: the tests run on `macos-latest` too, with Python 3.14 only, as runners with macOS can
+  be long in coming (decided by the user on 2026-12-23).
 - **Documentation**: a page "Using a Mac" in English and Japanese, with links from the pages on
   installation, recorders, crop and resize, and from both READMEs. The rest of the pages is
   still written for Windows. The site was built and its links were checked.
