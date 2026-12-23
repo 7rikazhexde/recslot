@@ -136,7 +136,7 @@ Each step is checked on the Mac before the next one starts.
 - [x] 5. **Crop and resize** with VideoToolbox; see [Step 5](#step-5)
 - [x] 6. Choice: mute the Mac while recording, and put the sound back afterwards (also
       after an error); see [Step 6](#step-6)
-- [ ] 7. CI on a macOS runner, and documentation (en/ja)
+- [x] 7. CI on a macOS runner, and documentation (en/ja). The job is not required for a merge
 
 ### Results of step 1
 
@@ -403,6 +403,10 @@ and the choice in the window.
 
 - **CI**: the tests run on `macos-latest` too, with Python 3.14 only, as runners with macOS can
   be long in coming (decided by the user on 2026-12-23). The first run passed: 1770 tests.
+  From the evening of 2026-12-23 no runner came, and the runs were cancelled after 15 minutes. The
+  user decided on 2026-12-24 to merge with the tests run on their Mac, and that the job on macOS is
+  not required: `test-macos` is not part of `ci-ok`. **The last changes were not tested on GitHub's
+  macOS**; look at that job before a release.
 - There is no installer for a Mac: it is installed with uv, from the release after 0.8.0.
 
 - **Documentation by feature**: the user did not want the Mac added as a page of its own. That
