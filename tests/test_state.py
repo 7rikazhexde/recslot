@@ -132,6 +132,52 @@ class TestStateFile:
         assert store.read() is None
 
 
+class TestBusyFiles:
+    def test_deleting_tries_again(self, store: StateStore, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: the stop request and the state file deleted while another process has each of
+            them open, so that the first try fails.
+        Expected: both are gone, without an error, and the stop request counts.
+        Notes: Windows only gives this error; a made-up one stands in for it (issue 31).
+        """
+        unlink, failed = Path.unlink, set[str]()
+
+        def busy_once(path: Path, missing_ok: bool = False) -> None:
+            if path.name not in failed:
+                failed.add(path.name)
+                raise PermissionError(13, "Access is denied")
+            unlink(path, missing_ok)
+
+        store.write(make_state())
+        store.request_stop()
+        monkeypatch.setattr(Path, "unlink", busy_once)
+        assert store.consume_stop_request()
+        store.remove()
+        assert failed == {store.stop_request_path.name, store.state_path.name}
+        assert not store.stop_requested() and store.read() is None
+
+    def test_stop_requests_while_another_thread_reads(self, store: StateStore) -> None:
+        """Checks: 300 stop requests taken while another thread keeps opening the file.
+        Expected: no error, and each request counts.
+        Notes: a real race on Windows, as between `recslot stop` and the run (issue 31).
+        """
+        done = threading.Event()
+
+        def read_until_done() -> None:
+            while not done.is_set():
+                with contextlib.suppress(OSError):
+                    store.stop_request_path.read_bytes()
+
+        reader = threading.Thread(target=read_until_done)
+        reader.start()
+        try:
+            for _ in range(300):
+                store.request_stop()
+                assert store.consume_stop_request()
+        finally:
+            done.set()
+            reader.join()
+
+
 class TestReplaceFile:
     def test_tries_again_while_a_reader_holds_the_file(self, tmp_path: Path) -> None:
         """Checks: replace_file when the replace fails with PermissionError twice.
