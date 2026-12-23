@@ -198,6 +198,14 @@ class TestLogLevels:
         assert "resize width 640" in lines
         assert lines[-1].startswith("notify Discord")
 
+    def test_describe_config_on_a_mac(self, mac: None, tmp_path: Path) -> None:
+        """Checks: describe_config on a Mac.
+        Expected: nothing about hotkeys or NVIDIA App; the recorder and its folder.
+        """
+        text = "\n".join(describe_config(Config(), tmp_path / "missing.toml", "off"))
+        assert "hotkey" not in text and "NVIDIA" not in text
+        assert "screencapturekit saves to" in text
+
     def test_describe_default_config(self, tmp_path: Path) -> None:
         """Checks: describe_config with no config.toml.
         Expected: the file marked as not found, with the defaults, no presets and no width.

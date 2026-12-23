@@ -14,8 +14,9 @@ Open recslot from the Start menu, or with `recslot-gui` if you installed it from
   open the folder in Explorer.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
-- Text that is no valid time or duration, such as `24:01` or full-width digits, turns the field red with "(invalid)" in its
+- Text that is no valid time or duration, such as `24:01`, turns the field red with "(invalid)" in its
   label. The reservation cannot start with it. Hover over the field to see the reason.
+  Full-width digits and signs (`１：００`) are read like plain ones.
 - When the recording would be shorter than 10 seconds, a warning below "Start reservation" says that it may
   not be captured accurately. The reservation can still be started.
 - **Stop** stops the reservation or the recording (the same as `recslot stop`). A run started

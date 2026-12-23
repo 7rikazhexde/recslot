@@ -48,6 +48,26 @@ def test_catalogs_have_the_same_placeholders(key: str) -> None:
     assert _fields(catalog("ja")[key]) == _fields(catalog("en")[key])
 
 
+def test_words_for_a_mac_replace_a_message() -> None:
+    """Checks: every key under "mac.".
+    Expected: the message it replaces exists, with the same {placeholders}.
+    """
+    texts = catalog("en")
+    for key in (key for key in texts if key.startswith("mac.")):
+        assert _fields(texts[key]) == _fields(texts[key.removeprefix("mac.")])
+
+
+def test_a_mac_uses_its_own_words(mac: None) -> None:
+    """Checks: on a Mac, a message with words of its own, in both languages, and one without.
+    Expected: its own words; the common message.
+    """
+    set_language("en")
+    assert t("recorder.sound.display") == "sound of the Mac"
+    assert t("recorder.sound.none") == "no sound"
+    set_language("ja")
+    assert t("recorder.sound.display") == "Mac 全体の音"
+
+
 def test_every_key_in_the_sources_exists() -> None:
     """Checks: every t("key") and t(f"prefix...") in src/recslot.
     Expected: each key, or each f-string prefix, is in the catalog.

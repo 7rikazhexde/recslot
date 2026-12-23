@@ -19,10 +19,8 @@ BAD_TIMES = [
     "-1:00",
     "8-00",
     "abc",
-    "１：００",
-    "１:００",
-    "1：00",
-    "１",
+    "２４：００",
+    "①",
     "1:00:60",
 ]
 
@@ -31,7 +29,7 @@ BAD_TIMES = [
 @pytest.mark.parametrize("text", BAD_TIMES)
 def test_no_time_is_an_error_even_while_typing(text: str, typing: bool) -> None:
     """Checks: each text in BAD_TIMES (hour 24, minute 60, too many digits, a sign, other
-        separators, full-width digits) as the start and the end, while typing and after leaving the
+        separators, a circled digit) as the start and the end, while typing and after leaving the
         field.
     Expected: an error mark in both cases, and the start's reason quotes the text.
     """
@@ -41,7 +39,7 @@ def test_no_time_is_an_error_even_while_typing(text: str, typing: bool) -> None:
     assert text in start.reason
 
 
-@pytest.mark.parametrize("text", ["2", "23", "23:", "23:5", "23:59:", "23:59:5"])
+@pytest.mark.parametrize("text", ["2", "２", "23", "23:", "２３：", "23:5", "23:59:", "23:59:5"])
 def test_the_beginning_of_a_time_is_an_error_only_after_leaving(text: str) -> None:
     """Checks: the beginnings of "23:59:59" (such as "23:" and "23:5") as the end.
     Expected: no mark while typing; an error after leaving the field.
@@ -82,14 +80,14 @@ def test_a_start_that_has_passed() -> None:
 
 
 def test_durations() -> None:
-    """Checks: valid durations, invalid ones (over 24 hours, zero, clock form, letters, full-width),
+    """Checks: valid durations, invalid ones (over 24 hours, zero, clock form, letters),
         and a bare number while typing and after leaving.
     Expected: no mark for the valid ones; an error for the invalid; a bare number is an error only
         after leaving the field.
     """
-    for text in ("1h30m", "90m", "24h", ""):
+    for text in ("1h30m", "90m", "９０ｍ", "24h", ""):
         assert check_duration(text, typing=False).mark is Mark.NONE
-    for text in ("25h", "0m", "1:30", "abc", "１ｈ", "９０m", "9" * 12 + "h"):
+    for text in ("25h", "0m", "1:30", "abc", "２５ｈ", "9" * 12 + "h"):
         assert check_duration(text, typing=True).mark is Mark.ERROR
     assert check_duration("90", typing=True).mark is Mark.NONE
     assert check_duration("90", typing=False).mark is Mark.ERROR

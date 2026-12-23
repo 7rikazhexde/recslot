@@ -695,7 +695,7 @@ def cmd_status(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     # A run without a hotkey records by itself: the check looks for NVIDIA App.
-    records_itself = state is not None and state.records_itself
+    records_itself = _on_a_mac() or (state is not None and state.records_itself)
     if watch_dir is not None and not records_itself:
         detection = detector(watch_dir)
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))

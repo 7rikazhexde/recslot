@@ -477,7 +477,8 @@ WITH_HOTKEY = sys.platform != "darwin"
 class TestEndToEnd:
     def test_stop_while_waiting_cancels(self, tmp_path: Path) -> None:
         """Checks: a reservation 20 seconds ahead in a subprocess, then status and stop in two more.
-        Expected: status shows waiting; stop says no key was sent; the run ends with exit code 3, a
+        Expected: status shows waiting; stop says it is cancelled, and
+            that no key was sent where one would be; the run ends with exit code 3, a
             cancel line and no start; afterwards no run is active.
         Notes: skipped near midnight; e2e. These tests read the state file while the run writes it
             (issue 31).
@@ -496,7 +497,8 @@ class TestEndToEnd:
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
-        assert "no hotkey was sent" in stop.stdout
+        assert "Reservation cancelled before recording" in stop.stdout
+        assert ("no hotkey was sent" in stop.stdout) is WITH_HOTKEY
         assert process.returncode == 3, output
         nothing = "no hotkey sent" if WITH_HOTKEY else "nothing recorded"
         assert f"CANCEL reservation cancelled; {nothing}" in output

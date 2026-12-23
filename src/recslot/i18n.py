@@ -8,6 +8,8 @@ The language is chosen once at start-up (``choose_language``): the command line,
 then ``RECSLOT_LANG``, then ``language`` in config.toml, then the Windows display
 language. Log line kinds (``CONFIG``, ``VIDEO``, ...) and the English log texts
 are not translated, so logs read the same in both languages.
+
+A message that reads differently on a Mac has a second text under ``mac.`` and its key.
 """
 
 import locale
@@ -73,12 +75,15 @@ def t(key: str, /, **values: object) -> str:
     A key missing in the current language falls back to English; a key missing
     everywhere is returned as it is, so a forgotten message never crashes.
     """
-    text = catalog(_current).get(key)
-    if text is None:
-        text = catalog(FALLBACK_LANGUAGE).get(key)
-    if text is None:
-        return key
-    return text.format(**values)
+    from recslot import config  # it imports this module
+
+    keys = (f"mac.{key}", key) if config.on_mac() else (key,)
+    for language in (_current, FALLBACK_LANGUAGE):
+        for name in keys:
+            text = catalog(language).get(name)
+            if text is not None:
+                return text.format(**values)
+    return key
 
 
 def system_language() -> str:

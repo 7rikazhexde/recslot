@@ -124,7 +124,6 @@ test_sent = "Test notification sent ({url})"
 videos_queued = "Accepted {count} video(s) for processing (one at a time)"
 folder_missing = "Folder not found: {path}"
 explorer_failed = "Could not open Explorer: {error}"
-finder_failed = "Could not open the Finder: {error}"
 error = "Error: {error}"
 closing_stop = "Stopping because the window is closing"
 close_after = "Closing when crop and resize are done"
@@ -153,7 +152,6 @@ failed = "failed"
 cancelled = "cancelled"
 cancel = "Cancels this video only (the unfinished file is removed)"
 show_file = "Show in Explorer: {name}"
-show_in_finder = "Show in Finder: {name}"
 file_gone = "The video was deleted or moved. Search for it by its file name."
 copy_name = "You can copy the file name"
 copied = "Copied the file name: {name}"
@@ -752,6 +750,31 @@ main_display = "Display {number} ({width}×{height}, main)"
 sound = "Sound"
 sound_program = "This program"
 sound_pc = "The whole PC"
-sound_mac = "The whole Mac"
 sound_hint = "The windows and tabs of one program cannot be recorded with separate sound.\nMute the other ones, or open them in a different program"
 no_sound = "None"
+
+# The words for a Mac: used there in place of the message with the same key.
+[mac.gui.about]
+description = "Schedules screen recordings with ScreenCaptureKit, then crops and resizes them."
+
+[mac.gui.log]
+explorer_failed = "Could not open the Finder: {error}"
+
+[mac.gui.queue]
+show_file = "Show in Finder: {name}"
+
+[mac.gui.recorder]
+sound_pc = "The whole Mac"
+
+[mac.gui.settings]
+language_auto = "Automatic (language of macOS)"
+
+[mac.recorder.sound]
+display = "sound of the Mac"
+
+[mac.cli.stop]
+cancelled = "Reservation cancelled before recording."
+
+[mac.notify.ended_early]
+direct = "The recording ended early at {time}: the window was closed, or macOS stopped it. What was recorded is saved"
+direct_body = "The window was closed, or macOS stopped the recording. What was recorded is saved."

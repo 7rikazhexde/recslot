@@ -309,5 +309,5 @@ class TestPanelOnAMac:
         Expected: it is called the Mac, not the PC; the name is not cut.
         """
         panel = Panel(RecorderConfig("screencapturekit")).panel
-        assert (panel.sound.options or [])[0].text == t("gui.recorder.sound_mac")
+        assert (panel.sound.options or [])[0].text == "Mac 全体の音"
         assert window_text(Window(1, "a", "Tool 2.0", 1, 9, 8)).startswith("Tool 2.0: a")
