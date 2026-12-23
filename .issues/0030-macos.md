@@ -203,13 +203,19 @@ Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows
 
 | Command | What recslot does |
 | --- | --- |
-| `--window` | Lists all windows and asks for a number |
+| `--window` | Shows a list of all windows to choose from |
 | `--window TITLE`, one window has it | Takes that window without asking |
-| `--window TITLE`, several have it | Lists only these and asks for a number |
+| `--window TITLE`, several have it | The list has only these |
 | `--window TITLE`, none has it yet | Looks for it again when the recording starts |
-| Several match and nobody can type (a script) | The only one on the screen, else an error |
-| Enter alone at the question | Records nothing |
+| Several match and nobody can choose (a script) | The only one on the screen, else an error |
+| Esc in the list | Records nothing |
 
+- The list fills the terminal and scrolls (`picker.py`), as the user wanted: arrows, Page Up and
+  Down, Home and End, Enter, Esc. The frame is 100 columns wide, or as wide as a narrower
+  terminal. Each column begins at a fixed place, which the terminal is told, as terminals do
+  not agree on the width of emoji and some signs. Long names and titles end with `...`. `*`
+  marks a window that is minimized or on another desktop.
+- Where the list cannot be shown (output into a file, `TERM=dumb`), a number is asked for.
 - A window whose whole title was given wins over those that only contain it.
 - The program that started recslot (the terminal) is left out when a part of a title is given,
   but is in the list of all windows.
@@ -225,6 +231,8 @@ Wanted by the user on 2026-12-23, for ScreenCaptureKit and for ffmpeg on Windows
 To check:
 
 - [x] On the Mac: the list, a number, a recording of the chosen window (2026-12-23)
+- [ ] On the Mac: the list that scrolls, also with the mouse wheel; the first list with
+      numbers was seen by the user
 - [ ] On a Windows PC with ffmpeg: the same, and that the terminal is left out, in Windows
       Terminal and in the older console. So far only the automatic tests cover Windows
 

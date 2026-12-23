@@ -78,9 +78,17 @@ class TestTable:
         """
         japanese = Window(5, "曲", "ミュージック", 1, 10, 20)
         lines = table([japanese, Window(6, "x" * 90, "Safari", 1, 30, 40)])
-        assert lines[0] == "   1  ミュージック  曲" + " " * 46 + "  10x20"
-        assert lines[1] == "   2  Safari        " + "x" * 47 + "…  30x40"
+        assert lines[0] == "   1  ミュージック" + " " * 10 + "曲" + " " * 46 + " " * 7 + "10x20  "
+        assert lines[1] == "   2  Safari" + " " * 16 + "x" * 45 + "..." + " " * 7 + "30x40  "
         assert "\x1b" not in table([Window(7, "a\x1b[2Jb\n", "Safari", 1, 1, 1)])[0]
+
+    def test_in_a_terminal(self) -> None:
+        """Checks: the list for a terminal of 80 places.
+        Expected: the terminal is told where the title and the size begin; both fit.
+        """
+        line = table([Window(6, "x" * 90, "Safari", 1, 30, 40)], 80)[0]
+        assert line.startswith("   1  Safari\x1b[29G" + "x" * 34 + "...\x1b[67G")
+        assert line.endswith("  30x40  ") and 66 + 13 < 80
 
 
 class TestChoose:
@@ -238,6 +246,6 @@ class TestCommands:
         monkeypatch.setattr(cli, "launchers", frozenset)
         assert cli.main(["--lang", "en", "windows"]) == 0
         assert capsys.readouterr().out.splitlines()[-2:] == [
-            "   1  Safari   demo - video  1470x858",
-            "   2  Browser  demo - away   minimized",
+            "   2  Browser               demo - away" + " " * 48 + "- *",
+            "      * minimized",
         ]
