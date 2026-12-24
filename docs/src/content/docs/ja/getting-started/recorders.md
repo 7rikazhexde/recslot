@@ -15,6 +15,10 @@ title: 録画ソフトの選び方
 
 録画後の crop処理と resize処理は、どれで録画しても使えます。
 
+ffmpeg での録画には、Windows 10 バージョン 1903 以降が必要です。
+音の録音に使う機能は、Microsoft の資料ではビルド 20348 以降、PC では Windows 11 が対象です。
+Windows から音を受け取れないときは、音なしで録画し、通知します。
+
 このあとの説明は、Windows の ffmpeg と、macOS の場合のものです。
 NVIDIA App については、[録画の保存先](/recslot/ja/settings/recording-folder/)と[注意事項](/recslot/ja/reference/notes/)を参照してください。
 

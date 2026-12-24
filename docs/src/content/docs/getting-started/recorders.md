@@ -15,6 +15,10 @@ title: Choose the recorder
 
 Crop and resize work on recordings from any of them.
 
+Recording with ffmpeg needs Windows 10 version 1903 or later. Microsoft promises the way recslot records
+the sound only from build 20348, which means Windows 11 on a PC. If Windows does not give the sound,
+recslot records without it and notifies you.
+
 The rest of this page is about ffmpeg on Windows, and about macOS. For NVIDIA App, see
 [Recording folder](/recslot/settings/recording-folder/) and [Important notes](/recslot/reference/notes/).
 
