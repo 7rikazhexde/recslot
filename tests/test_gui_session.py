@@ -385,6 +385,14 @@ class TestRunSession:
         )
         return session, finished
 
+    @staticmethod
+    def wait_until_recording(session: RunSession) -> None:
+        """A stop before the recording starts is a cancelled run, not a stopped one."""
+        deadline = time.monotonic() + 10
+        while session.progress().status is not Status.RECORDING and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert session.progress().status is Status.RECORDING
+
     def test_dry_run_completes(self, tmp_path: Path) -> None:
         """Checks: a one second dry run.
         Expected: it completes without an error and the session is no longer running.
@@ -416,24 +424,26 @@ class TestRunSession:
         assert error.startswith("録画を開始できませんでした")
         assert "Taskmgr.exe" in error and "\n" not in error
 
-    def test_stop_button_cancels_waiting(self, tmp_path: Path) -> None:
-        """Checks: the stop button while the run waits.
+    def test_stop_button_ends_the_recording(self, tmp_path: Path) -> None:
+        """Checks: the stop button while the run records.
         Expected: stopped, without an error.
         """
         session, finished = self.make(tmp_path)
         session.start(FormValues(duration="1h", dry_run=True))
+        self.wait_until_recording(session)
         session.stop()
         session.wait(15)
         assert finished == [(Outcome.STOPPED, None)]
 
     def test_reported_case_82m_with_margin_2(self, tmp_path: Path) -> None:
-        """Checks: a duration of 82m with a margin of "2", stopped while waiting.
+        """Checks: a duration of 82m with a margin of "2", stopped while recording.
         Expected: stopped, without an error.
         Notes: reported from the GUI: it failed with "invalid duration '2'".
         """
         # Reported from the GUI: "82m" with margin "2" failed with "invalid duration '2'".
         session, finished = self.make(tmp_path)
         session.start(FormValues(duration="82m", margin="2", dry_run=True))
+        self.wait_until_recording(session)
         session.stop()
         session.wait(15)
         assert finished == [(Outcome.STOPPED, None)]
