@@ -557,7 +557,7 @@ def choose_window(
     chosen = choose(
         found,
         words,
-        interactive=sys.stdin.isatty() if interactive is None else interactive,
+        interactive=ConsolePrompter().interactive if interactive is None else interactive,
         ask=ask,
         echo=functools.partial(_echo, file=stdout or sys.stdout),
         pick=functools.partial(picker.pick, renew=renewed)

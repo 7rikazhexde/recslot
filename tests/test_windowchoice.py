@@ -3,6 +3,8 @@ windows are made up, and nothing is recorded.
 """
 
 import io
+import os
+import sys
 from argparse import Namespace
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -155,6 +157,19 @@ class TestChoose:
             assert info.value.key == key
         _, args, _ = pick("demo", AWAY, VIDEO, interactive=False)
         assert args.window_target.handle == VIDEO.handle
+
+    def test_input_from_the_null_device(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: standard input from the null device, and two matches on the screen.
+        Expected: an error and no list, as in a script; not "nothing was chosen".
+        Notes: on Windows, isatty() is true for NUL, so only there can this fail.
+        """
+        out = io.StringIO()
+        args = Namespace(window="demo", window_target=None, dry_run=False)
+        with open(os.devnull) as null:
+            monkeypatch.setattr(sys, "stdin", null)
+            with pytest.raises(CaptureError) as info:
+                choose_window(args, stdout=out, look=lambda: ([VIDEO, MUSIC], frozenset()))
+        assert info.value.key == "window_ambiguous" and out.getvalue() == ""
 
     def test_a_window_that_opens_later(self) -> None:
         """Checks: words that no window has yet.
