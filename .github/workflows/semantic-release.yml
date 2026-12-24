@@ -12,8 +12,8 @@ name: semantic-release
 # installer.yml then builds the Windows installer and the Python packages, attests
 # and attaches them, and publishes the release.
 #
-# Publishing to PyPI stays a local step (scripts/publish_to_pypi.py), run after
-# this workflow with the packages of the release.
+# Last, installer.yml starts pypi.yml, which publishes the packages of the release to
+# PyPI after an approval.
 #
 # Run it by hand (Actions > semantic-release > Run workflow, or
 # `gh workflow run semantic-release.yml`).
@@ -117,6 +117,8 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
+      # To start pypi.yml.
+      actions: write
     uses: ./.github/workflows/installer.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

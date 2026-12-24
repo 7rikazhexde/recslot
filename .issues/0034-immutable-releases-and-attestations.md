@@ -36,6 +36,10 @@ published release (immutable releases) and sign where a file was built (attestat
   certificate.
 - Reusable workflows cannot use Trusted Publishing with the PyPI action, so step 3 needs
   its job in the top-level workflow.
+- That workflow is `pypi.yml`. `installer.yml` starts it with `workflow_dispatch`, the event
+  that also works with `GITHUB_TOKEN`, so a release finished by hand gets there too.
+- The environment `pypi` must exist with its reviewer before the first run. GitHub creates a
+  missing environment by itself, without any protection.
 
 ## Tasks
 
@@ -45,4 +49,6 @@ published release (immutable releases) and sign where a file was built (attestat
 - [x] Documentation (en/ja): how to verify, and the release steps
 - [x] Switch on immutable releases in the repository settings (after the merge)
 - [ ] Check the first release made this way with both commands
-- [ ] Trusted Publishing to PyPI
+- [x] Workflow for Trusted Publishing to PyPI (`pypi.yml`)
+- [ ] Publish the first version with it
+- [ ] Then revoke the PyPI token on the PC and remove `scripts/publish_to_pypi.py`

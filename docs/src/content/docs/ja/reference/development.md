@@ -107,44 +107,30 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    gh workflow run semantic-release.yml
    ```
 
-3. リリースのコミットを取り込みます。
+3. PyPI への公開を承認します。リリースが公開されると「Publish to PyPI」が自動で始まり、承認を待ちます。
+   [Actions の画面](https://github.com/7rikazhexde/recslot/actions/workflows/pypi.yml)で実行を開き、**Review deployments** から `pypi` を承認してください。
+
+4. リリースのコミットを取り込みます。
 
    ```sh
    git pull --ff-only
    ```
 
-4. 前の版のパッケージが残っている `dist` を消します。
-
-   - **Windows の場合**：
-
-     ```powershell
-     Remove-Item dist -Recurse
-     ```
-
-   - **macOS の場合**：
-
-     ```sh
-     rm -r dist
-     ```
-
-5. リリースのパッケージを `dist` にダウンロードします。
-
-   ```sh
-   gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
-   ```
-
-6. ダウンロードしたファイルを、作り直さずにそのまま PyPI に公開します。
-
-   ```sh
-   uv run python scripts/publish_to_pypi.py --skip-build
-   ```
-
 ファイルの作成に失敗した場合、リリースは下書きのままです。
-次のコマンドで、作り直して添付し、リリースを公開します。
+次のコマンドで、作り直して添付し、リリースを公開します。PyPI への公開も、上と同じように始まります。
 
 ```sh
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
+
+PyPI への公開だけが失敗した場合は、もう一度実行します。
+
+```sh
+gh workflow run pypi.yml -f tag=vX.Y.Z
+```
+
+PyPI のトークンは要りません。PyPI が、このワークフローからの公開を受け付けます
+（[Trusted Publishing](https://docs.pypi.org/trusted-publishers/)）。
 
 公開したリリースのファイルは差し替えられません。
 問題があれば、新しい版を出します。
