@@ -415,6 +415,11 @@ and the choice in the window.
   user decided on 2026-12-24 to merge with the tests run on their Mac, and that the job on macOS is
   not required: `test-macos` is not part of `ci-ok`. After the merge the tests on GitHub's macOS
   passed on `main` (`6a75902`), the code of version 0.9.0. Look at that job before a release.
+  From 2026-12-24 the job runs on `macos-26-intel`: GitHub is short of Apple silicon. In a trial
+  that day the Intel labels got a runner within a minute 9 times out of 9, `macos-latest` and
+  `macos-15` 2 times out of 5, one of them after 12 minutes. `continue-on-error` does not help:
+  the run still fails when no runner comes. Nothing is tested on Apple silicon by GitHub
+  meanwhile.
 - There is no installer for a Mac: it is installed with uv, from version 0.9.0.
 
 - **Documentation by feature**: the user did not want the Mac added as a page of its own. That

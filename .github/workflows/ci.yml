@@ -94,10 +94,13 @@ jobs:
       - name: Run tests
         run: uv run pytest -q
 
-  # Not part of ci-ok: runners with macOS can be long in coming, and a job that gets none is
-  # cancelled. One version only for the same reason. Look at the result before a release.
+  # An Intel Mac on purpose: macos-latest is Apple silicon, which GitHub is short of since
+  # November 2026. A job that gets no runner is cancelled after 15 minutes and fails the
+  # whole run, also with continue-on-error. The tests fake what differs between the two.
+  # Not part of ci-ok, and one version only, as a runner can still be long in coming.
+  # Look at the result before a release.
   test-macos:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
