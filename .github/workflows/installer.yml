@@ -8,6 +8,7 @@ name: Installer
 #   its SHA-256 and the Python packages are attested and attached to the draft
 #   release, which is published last: a published release is immutable. (A workflow
 #   on tag push would not start: GitHub ignores tags pushed with GITHUB_TOKEN.)
+#   Then it starts pypi.yml, which waits for an approval and publishes to PyPI.
 # - Run it by hand with a tag to finish a release that is still a draft, or
 #   without one to build only.
 
@@ -144,3 +145,18 @@ jobs:
         run: |
           gh release upload "${TAG}" recslot-Setup-* recslot-*.whl recslot-*.tar.gz --clobber
           gh release edit "${TAG}" --draft=false
+
+  # Unlike other events, workflow_dispatch does start a workflow with GITHUB_TOKEN.
+  pypi:
+    if: inputs.tag
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the upload to PyPI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh workflow run pypi.yml --ref main -f tag="${TAG}"

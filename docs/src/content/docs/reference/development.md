@@ -108,42 +108,30 @@ uv run python scripts/check_secrets.py --message PR_BODY.md
    gh workflow run semantic-release.yml
    ```
 
-3. Pull the release commit.
+3. Approve the upload to PyPI. The "Publish to PyPI" run starts by itself after the release is
+   published and waits: open it on the [Actions page](https://github.com/7rikazhexde/recslot/actions/workflows/pypi.yml),
+   select **Review deployments**, then approve `pypi`.
+
+4. Pull the release commit.
 
    ```sh
    git pull --ff-only
    ```
 
-4. Remove the packages of the last release from `dist`.
-
-   - **On Windows**:
-
-     ```powershell
-     Remove-Item dist -Recurse
-     ```
-
-   - **On macOS**:
-
-     ```sh
-     rm -r dist
-     ```
-
-5. Download the packages of the release to `dist`.
-
-   ```sh
-   gh release download vX.Y.Z --pattern "recslot-X.Y.Z*" --dir dist
-   ```
-
-6. Publish those files to PyPI, without building them again.
-
-   ```sh
-   uv run python scripts/publish_to_pypi.py --skip-build
-   ```
-
 If a build failed, the release is still a draft. Build and attach the files again, and publish the release.
+The upload to PyPI then starts as above.
 
 ```sh
 gh workflow run installer.yml -f tag=vX.Y.Z
 ```
+
+If only the upload to PyPI failed, run it again.
+
+```sh
+gh workflow run pypi.yml -f tag=vX.Y.Z
+```
+
+No PyPI token is needed: PyPI accepts the upload from this workflow
+([Trusted Publishing](https://docs.pypi.org/trusted-publishers/)).
 
 The files of a published release cannot be replaced. Release a new version instead.
