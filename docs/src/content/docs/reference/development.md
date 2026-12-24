@@ -68,6 +68,19 @@ def test_stop_request_while_waiting(self, harness: Harness) -> None:
 A commit hook and CI run `scripts/check_test_docstrings.py`, which stops a file or a test without
 them.
 
+## Tests on macOS in CI
+
+:::note[A temporary measure, as GitHub is short of Macs]
+GitHub Actions has been short of Macs with Apple silicon since November 2026. Tests were
+cancelled while they waited for one, and CI failed again and again. They run on an Intel Mac
+instead, which is easier to get. This does not mean that recslot supports Intel Macs.
+:::
+
+- CI runs the macOS tests on an Intel Mac (`macos-26-intel`). They use a fake recorder, so no real
+  recording is checked.
+- Apple silicon is checked on a real Mac. After a change to the macOS parts, run `uv run pytest`
+  and make a short recording on a Mac with Apple silicon before a release.
+
 ## Checks for secrets and personal data
 
 `scripts/check_secrets.py` reads the files and the message of every commit, and CI reads every

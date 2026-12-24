@@ -69,6 +69,17 @@ def test_stop_request_while_waiting(self, harness: Harness) -> None:
 docstring は英語で書きます。
 コミット時の hook と CI で `scripts/check_test_docstrings.py` が動き、docstring のないファイルとテストを止めます。
 
+## CI での macOS のテスト
+
+:::note[Mac の割り当て不足による一時的な対応です]
+GitHub Actions では、2026 年 11 月から Apple シリコンの Mac が不足しています。
+割り当てを待ったままテストが打ち切られ、CI が失敗になることが続いたため、割り当てられやすい Intel の Mac でテストしています。
+recslot が Intel の Mac に対応しているという意味ではありません。
+:::
+
+- CI の macOS のテストは、Intel の Mac（`macos-26-intel`）で動きます。録画は模擬なので、実際の録画は確かめていません。
+- Apple シリコンでの動作は、実機で確認します。macOS 向けの処理を変えたら、リリースの前に Apple シリコンの Mac で `uv run pytest` を実行し、短い録画を試してください。
+
 ## 秘密の情報と個人の情報の検査
 
 コミットのたびに `scripts/check_secrets.py` が、ファイルとコミットメッセージを調べます。
