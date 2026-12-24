@@ -18,6 +18,8 @@ from recslot.cropdetect import CommandRunner, DetectError, run_capture
 from recslot.i18n import t
 
 DEFAULT_FPS = 30.0
+MIN_SIZE = 2  # the smallest width and height of a frame
+GRAB_DISTANCE = 8  # how close to an edge counts as on it, in pixels of the display
 
 
 @dataclass(frozen=True)
@@ -64,7 +66,7 @@ def rect_between(a: tuple[int, int], b: tuple[int, int]) -> CropRect | None:
     """The rectangle with corners ``a`` and ``b`` (any order), or None if it is empty."""
     left, right = sorted((a[0], b[0]))
     top, bottom = sorted((a[1], b[1]))
-    if right - left < 2 or bottom - top < 2:
+    if right - left < MIN_SIZE or bottom - top < MIN_SIZE:
         return None
     return CropRect(right - left, bottom - top, left, top)
 
@@ -76,6 +78,89 @@ def clamp_rect(rect: CropRect, width: int, height: int) -> CropRect | None:
     right = min(rect.x + rect.width, width)
     bottom = min(rect.y + rect.height, height)
     return rect_between((left, top), (right, bottom))
+
+
+@dataclass(frozen=True)
+class Grip:
+    """What a drag or an arrow key moves: one edge, the two at a corner, or the whole frame.
+
+    ``horizontal`` is -1 for the left edge and 1 for the right one, ``vertical`` -1 for the top
+    and 1 for the bottom one; 0 is neither.
+    """
+
+    horizontal: int = 0
+    vertical: int = 0
+
+
+WHOLE = Grip()
+
+
+def _side(position: float, start: float, size: float) -> int:
+    # A small frame keeps room in its middle, so that it can still be moved.
+    reach = min(GRAB_DISTANCE, size / 4)
+    if position <= start + reach:
+        return -1
+    return 1 if position >= start + size - reach else 0
+
+
+def grip_at(
+    scale: Scale, rect: CropRect, x: float, y: float, adjust_only: bool = False
+) -> Grip | None:
+    """What a drag from the display position (x, y) moves, or None if it draws a new frame.
+
+    With ``adjust_only`` it never draws: outside the frame it takes the edge or corner on that
+    side. Without it, a frame that fills the video cannot be moved, so a drag inside it draws.
+    """
+    left, top, width, height = scale.to_display(rect)
+    grip = Grip(_side(x, left, width), _side(y, top, height))
+    if adjust_only:
+        return grip
+    if not (
+        left - GRAB_DISTANCE <= x <= left + width + GRAB_DISTANCE
+        and top - GRAB_DISTANCE <= y <= top + height + GRAB_DISTANCE
+    ):
+        return None
+    fills = (rect.width, rect.height) == (scale.video_width, scale.video_height)
+    return None if fills and grip == WHOLE else grip
+
+
+def _move_side(side: int, start: int, size: int, by: int, limit: int) -> tuple[int, int]:
+    """The new start and size along one axis of a video that is ``limit`` long."""
+    end = start + size
+    if side < 0:
+        start = min(max(start + by, 0), end - MIN_SIZE)
+    elif side > 0:
+        end = max(min(end + by, limit), start + MIN_SIZE)
+    return start, end - start
+
+
+def move_rect(rect: CropRect, grip: Grip, by: tuple[int, int], width: int, height: int) -> CropRect:
+    """``rect`` with ``grip`` moved by video pixels, inside a video of this size.
+
+    An edge stops before the opposite one; the whole frame keeps its size.
+    """
+    if grip == WHOLE:
+        x = min(max(rect.x + by[0], 0), width - rect.width)
+        y = min(max(rect.y + by[1], 0), height - rect.height)
+        return CropRect(rect.width, rect.height, x, y)
+    x, new_width = _move_side(grip.horizontal, rect.x, rect.width, by[0], width)
+    y, new_height = _move_side(grip.vertical, rect.y, rect.height, by[1], height)
+    return CropRect(new_width, new_height, x, y)
+
+
+def grip_point(rect: CropRect, grip: Grip, near: tuple[int, int]) -> tuple[int, int]:
+    """The pixel to look at while ``grip`` moves: on that edge, as close to ``near`` as it gets."""
+
+    def along(side: int, start: int, size: int, position: int) -> int:
+        last = start + size - 1
+        if side:
+            return start if side < 0 else last
+        return min(max(position, start), last)
+
+    return (
+        along(grip.horizontal, rect.x, rect.width, near[0]),
+        along(grip.vertical, rect.y, rect.height, near[1]),
+    )
 
 
 def rect_text(rect: CropRect) -> str:

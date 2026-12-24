@@ -1,4 +1,4 @@
-"""The crop selection dialog: drag a rectangle on a frame of the video.
+"""The crop selection dialog: draw a rectangle on a frame of the video and adjust it.
 
 The geometry and the frame extraction live in recslot.cropselect; this module
 only builds the Flet controls and wires them together.
@@ -15,11 +15,16 @@ from recslot.config import Config
 from recslot.crop import CropError, CropRect, check_preset_name, parse_crop
 from recslot.cropdetect import CropDetector, DetectError
 from recslot.cropselect import (
+    WHOLE,
     FrameSource,
+    Grip,
     Lens,
     Scale,
     VideoFacts,
     clamp_rect,
+    grip_at,
+    grip_point,
+    move_rect,
     rect_between,
     rect_text,
 )
@@ -45,8 +50,52 @@ OUTER_HEIGHT = 230
 MIN_CONTENT_WIDTH = 856
 LENS = Lens(zoom=4, size=176)
 SELECTION_COLOR = ft.Colors.RED
+CHOSEN_COLOR = ft.Colors.AMBER  # the edges that the arrow keys move
 CROSSHAIR_COLOR = ft.Colors.YELLOW
 FIELD_KEYS = ("w", "h", "x", "y")
+# A shorter drag is a click, which must not change the frame.
+MIN_DRAG = 3
+ARROWS = {
+    "Arrow Left": (-1, 0),
+    "Arrow Right": (1, 0),
+    "Arrow Up": (0, -1),
+    "Arrow Down": (0, 1),
+}
+
+
+def is_adjust_key(key: str) -> bool:
+    """Whether ``key`` keeps a drag from drawing: Ctrl, or Command on a Mac."""
+    # On a Mac, Ctrl and a click are a right click.
+    return key.startswith("Meta" if config_file.on_mac() else "Control")
+
+
+def pointer_for(grip: Grip | None) -> ft.MouseCursor:
+    """The mouse pointer that shows what a drag will do; None draws a new frame."""
+    if grip is None:
+        return ft.MouseCursor.PRECISE
+    if grip == WHOLE:
+        return ft.MouseCursor.MOVE
+    if not grip.vertical:
+        return ft.MouseCursor.RESIZE_LEFT_RIGHT
+    if not grip.horizontal:
+        return ft.MouseCursor.RESIZE_UP_DOWN
+    if grip.horizontal == grip.vertical:
+        return ft.MouseCursor.RESIZE_UP_LEFT_DOWN_RIGHT
+    return ft.MouseCursor.RESIZE_UP_RIGHT_DOWN_LEFT
+
+
+def box_border(grip: Grip) -> ft.Border:
+    """The frame's border, with the edges in ``grip`` in another color."""
+
+    def side(chosen: bool) -> ft.BorderSide:
+        return ft.BorderSide(2, CHOSEN_COLOR if chosen else SELECTION_COLOR)
+
+    return ft.Border(
+        left=side(grip.horizontal < 0),
+        right=side(grip.horizontal > 0),
+        top=side(grip.vertical < 0),
+        bottom=side(grip.vertical > 0),
+    )
 
 
 def frame_size(
@@ -111,7 +160,17 @@ class CropSelectDialog:
         self.facts: VideoFacts | None = None
         self.scale: Scale | None = None
         self.rect = initial
-        self.anchor: tuple[int, int] | None = None
+        self.grip = WHOLE  # what the arrow keys move
+        self.pressed: ft.Offset | None = None  # where the mouse button went down
+        self.dragged: Grip | None = None  # what the drag moves, if there is a frame there
+        self.draws = False  # whether the drag draws a new frame
+        self.dragging = False
+        self.before: CropRect | None = None  # the frame when the drag or the key began
+        self.adjust_only = False
+        self.typing = False
+        self.keys_ready = False
+        self.pointer: ft.Offset | None = None
+        self.lens_center = (0, 0)
         self.position = 0.0
         self.overwrite_name = ""  # a preset name the user was warned about
         self.loading = False
@@ -125,19 +184,37 @@ class CropSelectDialog:
     def open(self) -> None:
         # Hidden until the first frame arrives: an Image needs a source to show.
         self.frame = ft.Image(src=b"", fit=ft.BoxFit.FILL, gapless_playback=True, visible=False)
-        self.box = ft.Container(
-            border=ft.Border.all(2, SELECTION_COLOR), visible=False, left=0, top=0
-        )
+        self.box = ft.Container(border=box_border(WHOLE), visible=False, left=0, top=0)
         self.stack = ft.Stack([self.frame, self.box], width=DISPLAY_WIDTH, height=450)
         self.surface = ft.GestureDetector(
             content=self.stack,
             mouse_cursor=ft.MouseCursor.PRECISE,
             drag_interval=30,
             hover_interval=40,
-            on_pan_start=self._on_pan_start,
+            on_pan_down=self._on_pan_down,
             on_pan_update=self._on_pan_update,
             on_pan_end=self._on_pan_end,
+            on_enter=self._on_enter,
             on_hover=self._on_hover,
+        )
+        # An unseen field has the focus while the frame is adjusted, so the arrow keys of the other
+        # fields and of the slider stay theirs. A plain listener loses it to the next control at
+        # the first arrow key, as Flutter moves the focus with them; a text field keeps them.
+        self.key_field = ft.TextField(
+            read_only=True,
+            show_cursor=False,
+            ignore_pointers=True,
+            width=1,
+            height=1,
+            opacity=0,
+            on_focus=self._on_keys_ready,
+            on_blur=self._on_keys_gone,
+        )
+        self.arrow_keys = ft.KeyboardListener(
+            content=ft.Stack([self.key_field, self.surface]),
+            on_key_down=self._on_arrow,
+            on_key_repeat=self._on_arrow,
+            on_key_up=self._on_arrow_up,
         )
         self.lens_frame = ft.Image(
             src=b"",
@@ -187,14 +264,20 @@ class CropSelectDialog:
                 dense=True,
                 width=96,
                 text_size=13,
-                on_blur=self._on_field,
+                on_focus=self._on_typing,
+                on_blur=self._on_field_left,
                 on_submit=self._on_field,
             )
             for key in FIELD_KEYS
         }
         self.rect_text = ft.Text("", size=12, font_family="Consolas", selectable=True)
         self.name = ft.TextField(
-            label=t("select.preset_name"), hint_text="game", dense=True, width=180
+            label=t("select.preset_name"),
+            hint_text="game",
+            dense=True,
+            width=180,
+            on_focus=self._on_typing,
+            on_blur=self._on_typing_ended,
         )
         self.status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.error = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
@@ -245,28 +328,36 @@ class CropSelectDialog:
             title=ft.Text(t("select.title")),
             content=ft.Container(
                 width=DISPLAY_WIDTH + CONTENT_WIDTH,
-                content=ft.Column(
-                    [
-                        ft.Text(
-                            hide_home(str(self.video)),
-                            size=12,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                            selectable=True,
-                        ),
-                        ft.Text(t("select.help"), size=12),
-                        *([self.note] if self.note is not None else []),
-                        ft.Row(
-                            [self.surface, side],
-                            spacing=16,
-                            vertical_alignment=ft.CrossAxisAlignment.START,
-                        ),
-                        controls,
-                        ft.Row([self.name, self.status], spacing=12),
-                        self.error,
-                    ],
-                    spacing=10,
-                    tight=True,
-                    scroll=ft.ScrollMode.AUTO,
+                content=ft.KeyboardListener(
+                    autofocus=True,
+                    on_key_down=lambda e: self._on_adjust_key(e.key, held=True),
+                    on_key_up=lambda e: self._on_adjust_key(e.key, held=False),
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                hide_home(str(self.video)),
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                                selectable=True,
+                            ),
+                            ft.Text(
+                                t("select.help", key="⌘" if config_file.on_mac() else "Ctrl"),
+                                size=12,
+                            ),
+                            *([self.note] if self.note is not None else []),
+                            ft.Row(
+                                [self.arrow_keys, side],
+                                spacing=16,
+                                vertical_alignment=ft.CrossAxisAlignment.START,
+                            ),
+                            controls,
+                            ft.Row([self.name, self.status], spacing=12),
+                            self.error,
+                        ],
+                        spacing=10,
+                        tight=True,
+                        scroll=ft.ScrollMode.AUTO,
+                    ),
                 ),
             ),
             actions=[
@@ -359,33 +450,96 @@ class CropSelectDialog:
             return None
         return self.scale.to_video(position.x, position.y)
 
-    def _on_pan_start(self, e: ft.DragStartEvent[ft.GestureDetector]) -> None:
-        self.anchor = self._video_point(e.local_position)
+    def _on_pan_down(self, e: ft.DragDownEvent[ft.GestureDetector]) -> None:
+        if self.scale is None:
+            return
+        if any(field.value for field in self.fields.values()):
+            self._on_field()  # numbers typed just now count before the frame moves
+        self.pressed = e.local_position
+        self.dragging = False
+        self.before = self.rect
+        self.dragged = self._grip_at(e.local_position)
+        self.draws = self.dragged is None and not self.adjust_only
+        self.grip = self.dragged or WHOLE
+        self._show_rect()
+        self.page.run_task(self.key_field.focus)
 
     def _on_pan_update(self, e: ft.DragUpdateEvent[ft.GestureDetector]) -> None:
-        point = self._video_point(e.local_position)
-        if self.anchor is None or point is None:
+        start, now = self.pressed, e.local_position
+        if self.scale is None or self.facts is None or start is None:
             return
-        rect = rect_between(self.anchor, point)
-        if rect is not None:
-            self.rect = rect
+        moved = now.x - start.x, now.y - start.y
+        if not self.dragging and max(abs(moved[0]), abs(moved[1])) < MIN_DRAG:
+            return
+        self.dragging = True
+        point = self.scale.to_video(now.x, now.y)
+        if self.dragged is not None and self.before is not None:
+            by = round(moved[0] / self.scale.factor), round(moved[1] / self.scale.factor)
+            size = self.facts.width, self.facts.height
+            self.rect = move_rect(self.before, self.dragged, by, *size)
+            point = grip_point(self.rect, self.dragged, point)
+        elif self.draws:
+            self.rect = rect_between(self.scale.to_video(start.x, start.y), point) or self.rect
         self._move_lens(point)
         self._show_rect()
 
     def _on_pan_end(self, e: ft.DragEndEvent[ft.GestureDetector]) -> None:
-        self.anchor = None
-        if self.rect is not None:
+        self.pressed = None
+        if self.rect is not None and self.rect != self.before:
             self.log(f"select crop: drag {self.rect}")
 
+    def _grip_at(self, position: ft.Offset) -> Grip | None:
+        if self.scale is None or self.rect is None:
+            return None
+        return grip_at(self.scale, self.rect, position.x, position.y, self.adjust_only)
+
+    def _on_adjust_key(self, key: str, held: bool) -> None:
+        if is_adjust_key(key):
+            self.adjust_only = held
+            self._show_pointer()
+            self.page.update()
+
+    def release_keys(self) -> None:
+        """Forget a held key: its release is not reported while another window is in front."""
+        self.adjust_only = False
+
+    def _on_arrow(self, e: ft.KeyDownEvent | ft.KeyRepeatEvent) -> None:
+        # The listener can keep the focus without its field, after a click on the slider.
+        if e.key not in ARROWS or not self.keys_ready:
+            return
+        if self.rect is None or self.facts is None:
+            return
+        size = self.facts.width, self.facts.height
+        self.rect = move_rect(self.rect, self.grip, ARROWS[e.key], *size)
+        self._move_lens(grip_point(self.rect, self.grip, self.lens_center))
+        self._show_rect()
+
+    def _on_arrow_up(self, e: ft.KeyUpEvent) -> None:
+        if e.key in ARROWS and self.keys_ready and self.rect is not None:
+            self.log(f"select crop: arrow keys {self.rect}")
+
+    def _show_pointer(self) -> None:
+        if self.pointer is not None:
+            self.surface.mouse_cursor = pointer_for(self._grip_at(self.pointer))
+
+    def _on_enter(self, e: ft.HoverEvent[ft.GestureDetector]) -> None:
+        # Without the focus, Ctrl would not be noticed. A text field in use keeps it: the dialog
+        # notices Ctrl there too.
+        if not self.typing:
+            self.page.run_task(self.key_field.focus)
+
     def _on_hover(self, e: ft.HoverEvent[ft.GestureDetector]) -> None:
+        self.pointer = e.local_position
         point = self._video_point(e.local_position)
         if point is not None:
+            self._show_pointer()
             self._move_lens(point)
             self.page.update()
 
     def _move_lens(self, point: tuple[int, int]) -> None:
         if self.facts is None:
             return
+        self.lens_center = point
         left, top, width, height = LENS.placement(point, self.facts.width, self.facts.height)
         self.lens_frame.left, self.lens_frame.top = left, top
         self.lens_frame.width, self.lens_frame.height = width, height
@@ -397,7 +551,23 @@ class CropSelectDialog:
             self.lens_box.visible = True
         self.cursor_text.value = t("select.cursor", x=point[0], y=point[1])
 
-    def _on_field(self, e: ft.Event[ft.TextField]) -> None:
+    def _on_keys_ready(self, e: ft.Event[ft.TextField]) -> None:
+        self.keys_ready = True
+
+    def _on_keys_gone(self, e: ft.Event[ft.TextField]) -> None:
+        self.keys_ready = False
+
+    def _on_typing(self, e: ft.Event[ft.TextField]) -> None:
+        self.typing = True
+
+    def _on_typing_ended(self, e: ft.Event[ft.TextField]) -> None:
+        self.typing = False
+
+    def _on_field_left(self, e: ft.Event[ft.TextField]) -> None:
+        self.typing = False
+        self._on_field()
+
+    def _on_field(self, e: ft.Event[ft.TextField] | None = None) -> None:
         if self.facts is None:
             return
         values = [(self.fields[key].value or "").strip() for key in ("w", "h", "x", "y")]
@@ -424,6 +594,7 @@ class CropSelectDialog:
             return
         left, top, width, height = self.scale.to_display(rect)
         self.box.left, self.box.top, self.box.width, self.box.height = left, top, width, height
+        self.box.border = box_border(self.grip)
         self.box.visible = True
         for key, value in zip("whxy", (rect.width, rect.height, rect.x, rect.y), strict=True):
             self.fields[key].value = str(value)

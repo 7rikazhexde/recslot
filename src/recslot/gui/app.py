@@ -286,6 +286,7 @@ class RecslotApp:
         page.window.prevent_close = True
         if ICON.is_file():
             page.window.icon = str(ICON)
+        self.crop_select: CropSelectDialog | None = None
         page.window.on_event = self._on_window_event
 
         self.start_mode = ft.SegmentedButton(
@@ -1451,7 +1452,7 @@ class RecslotApp:
                 return
             target = Path(files[0].path)
         self._event(f"select crop video: {target}")
-        CropSelectDialog(
+        self.crop_select = CropSelectDialog(
             self.page,
             target,
             self.config,
@@ -1459,7 +1460,8 @@ class RecslotApp:
             on_saved=self._on_preset_saved,
             log=self._event,
             initial=self.config.crop.presets.get(self.crop_preset.value or ""),
-        ).open()
+        )
+        self.crop_select.open()
 
     def _on_preset_saved(self, config: Config, name: str) -> None:
         self._announce(t("gui.log.preset_saved", name=name, path=self.config_path))
@@ -2054,6 +2056,8 @@ class RecslotApp:
         self.countdown.size = 28 if self.short else 44
 
     async def _on_window_event(self, e: ft.WindowEvent) -> None:
+        if e.type is ft.WindowEventType.BLUR and self.crop_select is not None:
+            self.crop_select.release_keys()
         if e.type is not ft.WindowEventType.CLOSE or self.closing:
             return
         self.closing = True
