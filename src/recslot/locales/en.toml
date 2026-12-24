@@ -719,6 +719,10 @@ title = "Recording without sound"
 title = "The window being recorded is not on the screen"
 body = "It is minimized or on another desktop. Its picture may stand still until it is shown again. The sound is recorded."
 
+[notify.black_part]
+title = "A part of the picture is black"
+body = "About {percent}% of the picture is black in one place. A protected video cannot be recorded and shows up as black. It can also be a dark scene or a black background. The recording goes on."
+
 [notify.minimized]
 title = "The window being recorded is minimized"
 body = "Its picture stands still until the window is restored. The sound is recorded."

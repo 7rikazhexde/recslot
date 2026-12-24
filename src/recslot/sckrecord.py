@@ -13,9 +13,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from recslot import blackpart
 from recslot.captureerror import CaptureError
 from recslot.crop import CropRect
-from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, CaptureOptions
+from recslot.ffrecord import BLACK_EDGE, BLACK_SECONDS, PART_LOOKS, PART_PAUSE, CaptureOptions
 from recslot.macmute import Mute
 from recslot.mover import unique_destination
 from recslot.screens import Display, Window
@@ -40,12 +41,7 @@ class Picture:
 
     def is_black(self, region: CropRect | None = None) -> bool:
         """Whether ``region``, or all of it, is black. The very edge is not looked at."""
-        left, top, right, bottom = 0, 0, self.width, self.height
-        if region is not None:
-            inside = region.x + region.width <= right and region.y + region.height <= bottom
-            if inside and min(region.width, region.height) > 4 * BLACK_EDGE:
-                left, top = region.x, region.y
-                right, bottom = left + region.width, top + region.height
+        left, top, right, bottom = self._area(region)
         view = memoryview(self.data)
         for y in range(top + BLACK_EDGE, bottom - BLACK_EDGE):
             begin = y * self.row_bytes + (left + BLACK_EDGE) * 4
@@ -53,6 +49,22 @@ class Picture:
             if any(max(row[color::4], default=0) > BLACK_LEVEL for color in range(3)):
                 return False
         return True
+
+    def black_cells(self, region: CropRect | None = None) -> blackpart.Cells:
+        """The black cells of ``region``, or of all of it."""
+        left, top, right, bottom = self._area(region)
+        return blackpart.black_cells(
+            self.data, self.row_bytes, left, top, right - left, bottom - top
+        )
+
+    def _area(self, region: CropRect | None) -> tuple[int, int, int, int]:
+        """Left, top, right and bottom of ``region`` if it fits in, else of the whole picture."""
+        if region is not None:
+            right, bottom = region.x + region.width, region.y + region.height
+            inside = right <= self.width and bottom <= self.height
+            if inside and min(region.width, region.height) > 4 * BLACK_EDGE:
+                return region.x, region.y, right, bottom
+        return 0, 0, self.width, self.height
 
 
 class Stream(Protocol):
@@ -139,6 +151,7 @@ class ScreenCaptureKitRecorder:
         self.chosen = ""
         # What went wrong with the speakers, for the log.
         self.speaker_problem: str | None = None
+        self.black_part: int | None = None  # percent of the picture, once a part of it is black
         self._speakers = mute() if options.mute else None
         self._make_screen = screen
         self._sleep = sleep
@@ -184,7 +197,9 @@ class ScreenCaptureKitRecorder:
             for attempt in range(round(BLACK_SECONDS / LOOK_AGAIN)):
                 if attempt:
                     self._sleep(LOOK_AGAIN)
-                if not self._screen.picture(source).is_black(self.options.region):
+                picture = self._screen.picture(source)
+                if not picture.is_black(self.options.region):
+                    self._look_for_black_part(source, picture)
                     return
         except CaptureError as exc:
             if exc.key == "no_answer":
@@ -194,6 +209,25 @@ class ScreenCaptureKitRecorder:
                 raise CaptureError("window_hidden") from None
             raise
         raise CaptureError("window_hidden" if hidden else "black")
+
+    def _look_for_black_part(self, source: Window | Display, picture: Picture) -> None:
+        """Set ``black_part`` if the same part is black in several pictures.
+
+        Only before the recording: asking the helper for pictures meanwhile could disturb it.
+        """
+        black = picture.black_cells(self.options.region)
+        share = blackpart.black_share(black)
+        for _ in range(PART_LOOKS - 1):
+            if share is None:
+                return
+            self._sleep(PART_PAUSE)
+            try:
+                picture = self._screen.picture(source)
+            except CaptureError:
+                return  # there was a picture before, so it can be recorded
+            black = blackpart.in_both(black, picture.black_cells(self.options.region))
+            share = blackpart.black_share(black)
+        self.black_part = share
 
     def _source(self) -> Window | Display:
         target = self.options.window

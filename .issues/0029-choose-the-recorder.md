@@ -115,9 +115,8 @@ From the documentation of Microsoft and the source of ffmpeg; nothing was tried 
 
 ## Open
 
-- A protected video inside a browser window is black only in its own area, so the look
-  before the start does not notice it unless a crop preset names that area (issue 33).
-- A picture that turns black later is not noticed (issue 33).
+- A protected video inside a browser window, and a picture that turns black later, only give a
+  warning (issue 33).
 - Not tried: a recording of an hour or more.
 
 ## Tasks

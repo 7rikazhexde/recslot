@@ -21,7 +21,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from recslot import config
+from recslot import blackpart, config
+from recslot.blackpart import Cells
 from recslot.captureerror import CaptureError
 from recslot.childjob import end_with_recslot
 from recslot.crop import CropRect
@@ -48,6 +49,12 @@ BLACK_SECONDS = 3.0
 BLACK_LEVEL = 17
 # Not looked at: the round corners of a black window show a few dots of what is behind it.
 BLACK_EDGE = 8
+# A black part counts when it is there in this many pictures, a second apart.
+PART_LOOKS = 3
+PART_PAUSE = 1.0
+PART_TIMEOUT = 2.0  # for one of these pictures; a still window may give none
+# While recording, a part must be black in two pictures in a row, this far apart.
+PART_INTERVAL = 30.0
 FIRST_PICTURE_TIMEOUT = 8.0
 QUIT_TIMEOUT = 1.5  # for ffmpeg to end by itself, before it is ended by force
 TOOL_TIMEOUT = 20.0
@@ -234,6 +241,7 @@ class FfmpegRecorder:
         self.sound_problem: str | None = None  # why there is no sound
         self.unchecked: str | None = None  # ffmpeg always gives a picture or an error
         self.speaker_problem: str | None = None  # only a Mac mutes them
+        self.black_part: int | None = None  # percent of the picture, once a part of it is black
         self._ffmpeg = ffmpeg
         self._windows = windows
         self._displays = displays
@@ -252,6 +260,7 @@ class FfmpegRecorder:
         self._origin: float | None = None
         self._last_picture = 0.0  # seconds from the start
         self._errors: deque[str] = deque(maxlen=3)
+        self._over = threading.Event()  # no more looks for a black part
 
     @property
     def source(self) -> str:
@@ -278,9 +287,7 @@ class FfmpegRecorder:
         """
         assert self._ffmpeg is not None
         source = self._source()
-        region = self.options.region
-        if region is not None and not _fits(region, source):
-            region = None  # the crop reports that itself; the recording is still good
+        region = self._region(source)
         crop = f"{region}," if region is not None else ""
         inner = f"crop=iw-{2 * BLACK_EDGE}:ih-{2 * BLACK_EDGE},"
         # The pointer would be a bright dot on a black picture.
@@ -329,6 +336,7 @@ class FfmpegRecorder:
             _, errors = process.communicate()
             reader.join(5)
         if bright.is_set():
+            self._look_for_black_part(source, PART_LOOKS, PART_PAUSE)
             return
         if seen.is_set():
             raise CaptureError("black")
@@ -336,6 +344,66 @@ class FfmpegRecorder:
         if detail:
             raise CaptureError("ffmpeg_failed", error=detail[-1])
         raise CaptureError("no_picture")
+
+    def _region(self, source: _Source) -> CropRect | None:
+        region = self.options.region
+        if region is not None and not _fits(region, source):
+            return None  # the crop reports that itself; the recording is still good
+        return region
+
+    def _look_for_black_part(self, source: _Source, looks: int, pause: float) -> None:
+        """Set ``black_part`` if the same part is black in all of the pictures."""
+        black: Cells | None = None
+        for look in range(looks):
+            if look and self._over.wait(pause):
+                return
+            cells = self._look(source)
+            if cells is None:
+                return
+            black = cells if black is None else blackpart.in_both(black, cells)
+            share = blackpart.black_share(black)
+            if share is None:
+                return
+        self.black_part = share
+
+    def _look(self, source: _Source) -> Cells | None:
+        """The black cells of one picture, or None if there is none in time."""
+        assert self._ffmpeg is not None
+        region = self._region(source)
+        crop = f"{region}," if region is not None else ""
+        width, height = blackpart.COLUMNS, blackpart.ROWS
+        # Averages: a cell with something bright in it is not black.
+        graph = (
+            f"{source.text}:capture_cursor=0,hwdownload,format=bgra,{crop}"
+            f"scale={width}:{height}:flags=area,format=bgra"
+        )
+        command = [self._ffmpeg, "-hide_banner", "-loglevel", "error", "-filter_complex", graph]
+        try:
+            process = subprocess.Popen(
+                [*command, "-frames:v", "1", "-f", "rawvideo", "pipe:1"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                creationflags=_NO_WINDOW,
+            )
+        except OSError:
+            return None
+        end_with_recslot(process)
+        try:
+            data, _ = process.communicate(timeout=PART_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            return None
+        if len(data) != width * height * 4:
+            return None
+        return blackpart.black_cells(data, width * 4, 0, 0, width, height)
+
+    def _keep_looking(self, source: _Source) -> None:
+        """While recording, in a thread of its own: the stop must never wait for a look."""
+        while self.black_part is None and not self._over.wait(PART_INTERVAL):
+            if not self.paused():
+                self._look_for_black_part(source, 2, PART_INTERVAL)
 
     def _source(self) -> _Source:
         target = self.options.window
@@ -398,6 +466,9 @@ class FfmpegRecorder:
             if self._errors:
                 raise CaptureError("ffmpeg_failed", error=self._errors[-1])
             raise CaptureError("no_picture")
+        threading.Thread(
+            target=self._keep_looking, args=(source,), name="recslot-black-part", daemon=True
+        ).start()
 
     def _start_sound(self, source: _Source) -> None:
         """A recording without sound is better than none, so a problem here is only noted."""
@@ -472,6 +543,7 @@ class FfmpegRecorder:
     def stop(self) -> Path:
         """End the recording and save it as an MP4; raises CaptureError if that fails."""
         ended_at = time.perf_counter()
+        self._over.set()
         if self._track is not None:
             self._track.end(ended_at)  # first: ending the picture can take a while
         self._end_video()

@@ -3,12 +3,14 @@ recorder does when something is wrong. No ffmpeg runs: a small Python program st
 the commands are only looked at.
 """
 
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from recslot.blackpart import COLUMNS, ROWS, Cells
 from recslot.captureerror import CaptureError
 from recslot.crop import CropRect
 from recslot.ffrecord import (
@@ -244,7 +246,103 @@ def fake_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> object:
     return use
 
 
+def looks(monkeypatch: pytest.MonkeyPatch, *pictures: Cells | None) -> list[object]:
+    """Let these be the black cells of the next looks; the list grows with each look."""
+    asked: list[object] = []
+    left = list(pictures)
+
+    def look(self: FfmpegRecorder, source: object) -> Cells | None:
+        asked.append(source)
+        return left.pop(0)
+
+    monkeypatch.setattr(FfmpegRecorder, "_look", look)
+    monkeypatch.setattr("recslot.ffrecord.PART_PAUSE", 0)
+    monkeypatch.setattr("recslot.ffrecord.PART_INTERVAL", 0.01)
+    return asked
+
+
+LIGHT: Cells = ((False,) * COLUMNS,) * ROWS
+# The middle half of the height is black, over the left half of the width.
+PART: Cells = tuple(
+    tuple(30 <= r < 75 and 20 <= c < 100 for c in range(COLUMNS)) for r in range(ROWS)
+)
+
+
+class TestBlackPart:
+    def test_before_the_start(self, tmp_path: Path, fake_ffmpeg, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+        """Checks: a part that is black in every look, only in the first, and no more pictures.
+        Expected: its share in percent for the first, and nothing for the others.
+        """
+        fake_ffmpeg(["lavfi.signalstats.YMAX=180"])
+        for pictures, expected in (((PART,) * 3, 25), ((PART, LIGHT), None), ((PART, None), None)):
+            asked = looks(monkeypatch, *pictures)
+            made = recorder(tmp_path, CaptureOptions())
+            made.check()
+            assert (made.black_part, len(asked)) == (expected, len(pictures))
+
+    def test_while_recording(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: a dark moment, then a part that stays black.
+        Expected: only the second counts, and nobody looks after it.
+        """
+        asked = looks(monkeypatch, LIGHT, PART, LIGHT, PART, PART)
+        made = recorder(tmp_path, CaptureOptions())
+        made._keep_looking(made._source())
+        assert made.black_part == 25 and len(asked) == 5
+
+    def test_no_look_after_the_stop_or_while_minimized(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Checks: the recording was stopped; and the window is minimized until the stop.
+        Expected: nobody looks, and the thread ends.
+        """
+        asked = looks(monkeypatch)
+        made = recorder(tmp_path, CaptureOptions(WindowTarget("demo")))
+        source = made._source()
+        made._handle = 1
+
+        def minimized(handle: int) -> bool:
+            made._over.set()
+            return True
+
+        made._minimized = minimized
+        made._keep_looking(source)
+        made._keep_looking(source)
+        assert asked == []
+
+    def test_a_picture_of_ffmpeg(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks: _look with a program in place of ffmpeg that writes a whole picture, half of
+            one, and nothing for too long; with a crop region.
+        Expected: the cells of the first, None for the others; the region is cut out.
+        """
+        real = subprocess.Popen
+        commands: list[list[str]] = []
+        code = ""
+
+        def popen(command: list[str], **kwargs: object) -> object:
+            commands.append(command)
+            return real([sys.executable, "-c", code], **kwargs)  # type: ignore[call-overload]
+
+        monkeypatch.setattr("recslot.ffrecord.subprocess.Popen", popen)
+        options = CaptureOptions(WindowTarget("demo"), region=CropRect(640, 360, 10, 20))
+        made = recorder(tmp_path, options)
+        size = COLUMNS * ROWS * 4
+        write = "import sys; sys.stdout.buffer.write(bytes({}))"
+        code = write.format(size)
+        assert made._look(made._source()) == ((True,) * COLUMNS,) * ROWS
+        code = write.format(size // 2)
+        assert made._look(made._source()) is None
+        code = "import time; time.sleep(30)"
+        monkeypatch.setattr("recslot.ffrecord.PART_TIMEOUT", 0.2)
+        assert made._look(made._source()) is None
+        assert "crop=640:360:10:20," in commands[0][commands[0].index("-filter_complex") + 1]
+
+
 class TestCheck:
+    @pytest.fixture(autouse=True)
+    def no_black_part(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """No look for a black part, which has tests of its own."""
+        monkeypatch.setattr(FfmpegRecorder, "_look", lambda self, source: None)
+
     def test_a_bright_picture_is_accepted_at_once(self, tmp_path: Path, fake_ffmpeg) -> None:  # type: ignore[no-untyped-def]
         """Checks: a black picture, then one that is not black.
         Expected: no error, long before the 3 seconds a black one takes.

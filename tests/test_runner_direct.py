@@ -31,6 +31,7 @@ class FakeRecorder:
         self.sound_problem: str | None = None
         self.unchecked: str | None = None
         self.speaker_problem: str | None = None
+        self.black_part: int | None = None
         self.calls: list[tuple[str, datetime]] = []
         self.fail: dict[str, str] = {}
         self.over = False
@@ -170,6 +171,23 @@ def test_a_minimized_window_is_reported_once_and_goes_on(direct: Direct) -> None
         direct.at(minutes, lambda value=value: setattr(direct.recorder, "minimized", value))
     assert direct.runner().run() is Outcome.COMPLETED
     assert direct.harness.log.count("the window is minimized") == 2
+
+
+@pytest.mark.parametrize("minutes", [None, 5])
+def test_a_black_part_is_reported_once_and_goes_on(direct: Direct, minutes: int | None) -> None:
+    """Checks: a part of the picture is black before the start, or turns black while recording.
+    Expected: one warning in the log and one for Discord, which those who chose only the start or
+        the end get too; the recording goes on to its end.
+    """
+    if minutes is None:
+        direct.recorder.black_part = 25
+    else:
+        direct.at(minutes, lambda: setattr(direct.recorder, "black_part", 25))
+    assert direct.runner().run() is Outcome.COMPLETED
+    assert direct.harness.log.count("about 25% of the picture is black") == 1
+    sent = [n for n in direct.notices.sent if n.kind == "warn"]
+    assert len(sent) == 1 and "25%" in sent[0].description
+    assert sent[0].wanted(frozenset({"start"})) and sent[0].wanted(frozenset({"complete"}))
 
 
 def test_a_picture_nobody_looked_at(direct: Direct) -> None:
