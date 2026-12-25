@@ -712,6 +712,12 @@ summary = "{title}: {reason}"
 [notify.not_saved]
 title = "The recording was not saved"
 
+[notify.space]
+before_title = "The disk may be too small for the recording"
+before_body = "{free} are free in the recording folder. A recording of {length} needs roughly {need}. The reservation goes on."
+title = "The disk may be full before the recording ends"
+body = "{free} are free in the recording folder. About {need} are needed until the planned stop. Free some space or stop earlier. The recording goes on."
+
 [notify.no_sound]
 title = "Recording without sound"
 

@@ -75,6 +75,9 @@ In the same way, a recording that stopped early is reported when `complete` is c
 on Windows, a missing recording file when `start` is chosen (see
 [When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early)).
 
+A warning that the [disk may be too small](/recslot/reference/notes/#free-disk-space) is posted with `warn`.
+While recording, it is posted also when only `start` or `complete` is chosen.
+
 ## Try it
 
 Send a test message to check the settings:
