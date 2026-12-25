@@ -6,6 +6,7 @@ import shutil
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,7 +14,7 @@ from recslot import space
 from recslot.notify import Notification
 from recslot.runner import Outcome
 from recslot.schedule import Schedule
-from recslot.watch import RecordingWatch
+from recslot.watch import RecordingWatch, Watched
 from tests.conftest import Harness
 from tests.test_runner_direct import START, Direct
 
@@ -43,18 +44,25 @@ def direct(harness: Harness, tmp_path: Path) -> Direct:
 
 
 class Growing:
-    """A file that grows by ``rate`` bytes a second from the start of the recording."""
+    """Stands in for the path of a file that grows by ``rate`` bytes a second from the start.
 
-    def __init__(self, direct: Direct, rate: int) -> None:
-        self.path = direct.folder / "recording.recslot-video"
-        self.path.touch()
-        direct.recorder.writing = self.path
-        for minute in range(30):
-            direct.at(minute, lambda size=minute * 60 * rate: self.grow(size))
+    Not a real file: on Windows even an empty one of this size takes the room on the disk.
+    """
 
-    def grow(self, size: int) -> None:
-        with self.path.open("r+b") as file:
-            file.truncate(size)  # sparse: takes no room
+    def __init__(self, harness: Harness, rate: int) -> None:
+        self.harness = harness
+        self.rate = rate
+
+    @property
+    def size(self) -> int:
+        return round((self.harness.clock.now() - START).total_seconds() * self.rate)
+
+    def stat(self) -> SimpleNamespace:
+        return SimpleNamespace(st_size=self.size)
+
+
+def record(direct: Direct, rate: int) -> None:
+    direct.recorder.writing = Growing(direct.harness, rate)  # type: ignore[assignment]
 
 
 def warnings(direct: Direct) -> list[Notification]:
@@ -115,7 +123,7 @@ def test_enough_space(direct: Direct) -> None:
     """Checks: a large disk.
     Expected: no warning.
     """
-    Growing(direct, 3_500_000)
+    record(direct, 3_500_000)
     assert direct.runner().run() is Outcome.COMPLETED
     assert warnings(direct) == []
     assert "disk" not in direct.harness.log
@@ -155,7 +163,7 @@ def test_the_disk_fills_up_while_recording(
     Expected: one warning soon after, also for those who chose only start or complete, and the
         recording goes on to its end.
     """
-    Growing(direct, 3_500_000)
+    record(direct, 3_500_000)
     direct.at(10, lambda: disk(3 * GB))
     assert direct.runner().run() is Outcome.COMPLETED
     assert direct.harness.log.count(DURING) == 1
@@ -174,7 +182,7 @@ def test_the_real_size_counts(
     Expected: a warning only for the larger one.
     """
     disk(16 * GB)
-    Growing(direct, rate)
+    record(direct, rate)
     assert direct.runner().run() is Outcome.COMPLETED
     assert BEFORE not in direct.harness.log
     assert (DURING in direct.harness.log) is warned
@@ -185,21 +193,32 @@ def test_nvidia_app(harness: Harness, tmp_path: Path, disk: Callable[[int | None
     Expected: no warning before the start, one while recording.
     """
     disk(12 * GB)
-    path = tmp_path / "Desktop 2026.12.11 - 21.00.00.01.mp4"
+    file = Growing(harness, 12_000_000)
 
-    def grow(size: int) -> None:
-        with path.open("ab") as file:
-            file.truncate(size)
+    class Watch:
+        @property
+        def written(self) -> int:
+            return file.size
 
-    for minute in range(30):
-        harness.clock.at(START + minute * MINUTE, lambda size=minute * 60 * 12_000_000: grow(size))
+        def check(self) -> Watched:
+            return Watched.ONGOING
+
     runner = harness.runner(
         Schedule(start_at=START, duration=30 * MINUTE),
         watch_dir=tmp_path,
-        watcher=lambda folder, before: RecordingWatch(
-            folder, before, holders=lambda path: ["nvcontainer.exe"]
-        ),
+        watcher=lambda folder, before: Watch(),
     )
     assert runner.run() is Outcome.COMPLETED
     assert BEFORE not in harness.log
     assert harness.log.count(DURING) == 1
+
+
+def test_size_seen_by_the_watch(tmp_path: Path) -> None:
+    """Checks: the size that the watch reports, before and after it looked at a new video.
+    Expected: 0, then the size of the video.
+    """
+    watch = RecordingWatch(tmp_path, set(), holders=lambda path: ["nvcontainer.exe"])
+    assert watch.written == 0
+    (tmp_path / "Desktop 2026.12.11 - 21.00.00.01.mp4").write_bytes(b"x" * 10)
+    assert watch.check() is Watched.ONGOING
+    assert watch.written == 10
