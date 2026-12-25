@@ -7,6 +7,7 @@ Which of these notes matter depends on the recorder.
 | Note | Windows: NVIDIA App | Windows: ffmpeg | macOS |
 | --- | --- | --- | --- |
 | [Sleep during a recording](#sleep-during-a-recording) | Yes | Yes | Yes |
+| [Free disk space](#free-disk-space) | Yes | Yes | Yes |
 | [When a recording stops early](#when-a-recording-stops-early) | Yes | Yes | Yes |
 | [Automatic crop detection](#automatic-crop-detection) | Yes | Yes | Yes |
 | [How the hotkey works](#how-the-hotkey-works) | Yes | No | No |
@@ -27,6 +28,26 @@ While recslot waits and records, it keeps the computer and its display awake.
 If you close the terminal window running `recslot run` during a recording, the recording is not stopped
 properly.
 :::
+
+## Free disk space
+
+recslot compares the free space in the recording folder with what the recording needs. If it may not be
+enough, a warning is shown in the GUI and the log. The reservation and the recording go on either way.
+
+| When | How the size is estimated |
+| --- | --- |
+| When you reserve | About 12.6 GB an hour. The real size depends on the picture and on the settings of the recorder |
+| While recording (from 1 minute after the start, about every 30 seconds) | From the size of the recording so far |
+
+- **ffmpeg on Windows needs twice the space**: when the recording stops, recslot joins the picture and the
+  sound into a new MP4 and deletes them only afterwards. The estimate includes this.
+- **1 GB is kept free**: the warning comes when less than this would be left.
+- **Not included**: crop and resize after the recording, and the folder that finished recordings are moved to
+  if it is on another drive.
+- **Discord**: the warning while recording is posted once for each recording (see
+  [Discord notifications](/recslot/settings/notifications/)).
+
+When the warning comes while recording, delete files you do not need, or stop the recording earlier.
 
 ## How the hotkey works
 
