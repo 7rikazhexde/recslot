@@ -82,6 +82,11 @@ class RecordingWatch:
         return bool(self._recorder.processes & {name.lower() for name in writers})
 
     @property
+    def written(self) -> int:
+        """The size of the recording in bytes, as seen by the last check."""
+        return sum(self._sizes.values())
+
+    @property
     def stopped_at(self) -> datetime | None:
         """When the recording was last written, as seen by the last check."""
         if self._last_written is None:

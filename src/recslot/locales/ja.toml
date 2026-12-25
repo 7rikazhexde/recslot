@@ -711,6 +711,12 @@ summary = "{title}：{reason}"
 [notify.not_saved]
 title = "録画を保存できませんでした"
 
+[notify.space]
+before_title = "録画の空き容量が足りない可能性があります"
+before_body = "録画の保存先の空きは {free} です。{length} の録画には、およそ {need} が必要です。予約は続けます。"
+title = "録画が終わる前に空き容量がなくなりそうです"
+body = "録画の保存先の空きは {free} です。停止予定までに、約 {need} が必要です。空きを増やすか、早めに停止してください。録画は続けます。"
+
 [notify.no_sound]
 title = "音なしで録画しています"
 

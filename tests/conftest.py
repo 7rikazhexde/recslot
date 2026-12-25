@@ -178,6 +178,12 @@ def not_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("recslot.config.on_mac", lambda: False)
 
 
+@pytest.fixture(autouse=True)
+def _large_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Room for every recording, however full the disk of the machine running the tests is."""
+    monkeypatch.setattr("recslot.space.free_space", lambda folder: 10**15)
+
+
 @pytest.fixture
 def mac(not_on_a_mac: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """The recorder and folders of a Mac, on every system."""

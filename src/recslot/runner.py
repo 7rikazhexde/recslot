@@ -9,6 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
+from recslot import space
 from recslot.captureerror import CaptureError
 from recslot.clock import Clock
 from recslot.crop import CropPlan, CropQueue, CropResult, preset_label
@@ -46,6 +47,8 @@ FIRST_WATCH = timedelta(seconds=10)
 WATCH_CONFIRM = timedelta(seconds=5)
 # The same right before the stop hotkey, where a recording that goes on must not wait long.
 STOP_CONFIRM_SECONDS = 2.0
+# While recording, compare the free space with what the rest of the recording needs this often.
+SPACE_INTERVAL = timedelta(seconds=30)
 # How long to wait for notifications still being sent when the run ends.
 # Long enough for a notification that is sent again after network errors.
 NOTIFY_FLUSH_TIMEOUT = 30.0
@@ -196,6 +199,8 @@ class Runner:
         self._next_watch: datetime | None = None
         self._last_watched: Watched | None = None
         self._missing_reported = False
+        self._next_space: datetime | None = None
+        self._space_reported = False
         self._ended_early = False
         self._direct = direct
         self._check_lead = timedelta(seconds=check_lead)
@@ -322,6 +327,7 @@ class Runner:
             )
         elif opts.crop_skipped:
             self._log.event("CROP", opts.crop_skipped)
+        self._check_space()
 
         if self._direct is not None:
             return self._run_direct(self._direct)
@@ -366,6 +372,7 @@ class Runner:
         def tick(remaining: float) -> None:
             self._recording_status(stop_at)
             self._watch_recording(remaining)
+            self._watch_space(remaining)
 
         reached = self._wait_until(stop_at, tick, lambda: self._ended_early)
         self._update_state(status=Status.STOPPING)
@@ -450,6 +457,7 @@ class Runner:
             self._recording_status(stop_at)
             if not opts.dry_run:
                 self._watch_direct(recorder)
+                self._watch_space(remaining)
 
         reached = self._wait_until(stop_at, tick, lambda: self._ended_early)
         self._update_state(status=Status.STOPPING)
@@ -820,6 +828,84 @@ class Runner:
                 description=t("notify.no_recording.body"),
                 also_for=frozenset({"start"}),
             )
+
+    @property
+    def _joined(self) -> bool:
+        """Whether the recording needs its space twice when it is saved."""
+        return self._direct is not None and self._direct.name == "ffmpeg"
+
+    def _check_space(self) -> None:
+        """Warn when the reservation is made. Only an estimate, so it is not cancelled."""
+        folder, schedule = self.options.watch_dir, self.options.schedule
+        free = space.free_space(folder) if folder is not None else None
+        if free is None:
+            return
+        begin = max(schedule.start_key_at, self._clock.now())
+        length = schedule.stop_at_for(begin) - begin
+        need = space.space_needed(length, joined=self._joined)
+        if free >= need:
+            return
+        self._warn(
+            f"the disk may be too small for this recording: {format_bytes(free)} free in the "
+            f"recording folder, roughly {format_bytes(need)} needed for "
+            f"{format_timedelta(length)}; the reservation goes on",
+            t("notify.space.before_title"),
+            t(
+                "notify.space.before_body",
+                free=format_bytes(free),
+                need=format_bytes(need),
+                length=format_timedelta(length),
+            ),
+        )
+
+    def _watch_space(self, remaining: float) -> None:
+        """Warn once while recording if the disk will be full before the planned stop."""
+        folder, now = self.options.watch_dir, self._clock.now()
+        if folder is None or self._started_at is None:
+            return
+        if self._space_reported or self._ended_early:
+            return
+        if self._next_space is None:
+            self._next_space = self._started_at + space.MEASURE_AFTER
+        if now < self._next_space or remaining <= FIRST_WATCH.total_seconds():
+            return  # too early to tell, or the stop must not be late
+        self._next_space = now + SPACE_INTERVAL
+        free = space.free_space(folder)
+        if free is None:
+            return
+        written = self._written()
+        need = space.space_needed(
+            timedelta(seconds=remaining),
+            joined=self._joined,
+            rate=space.rate_of(written, now - self._started_at),
+            written=written,
+        )
+        if free >= need:
+            return
+        self._space_reported = True
+        self._log.clear_status()
+        self._log.event(
+            "WARN",
+            f"the disk may be full before the recording ends: {format_bytes(free)} free in the "
+            f"recording folder, about {format_bytes(need)} needed until the planned stop; "
+            "free some space or stop earlier. The recording goes on",
+        )
+        # Also for those who chose no warnings: the recording may be lost.
+        self._notify(
+            "warn",
+            t("notify.space.title"),
+            description=t("notify.space.body", free=format_bytes(free), need=format_bytes(need)),
+            also_for=frozenset({"start", "complete"}),
+        )
+
+    def _written(self) -> int:
+        """The size of the recording so far, or 0 if it is not known."""
+        if self._direct is None:
+            return self._watch.written if self._watch is not None else 0
+        try:
+            return self._direct.writing.stat().st_size if self._direct.writing else 0
+        except OSError:
+            return 0
 
     def _already_stopped(self) -> bool:
         """Whether the recording is surely over, so that the stop hotkey would start a new one."""
