@@ -76,7 +76,8 @@ the title bar and the desktop around it.
 
 ![The screen after "Auto detect". Only the video on the desktop is in a red frame, and below it says "Put in the detected area (interval)".](../../../assets/screenshots/linux-crop-auto-en.png)
 
-This video runs from pressing "Auto detect" until the rectangle is there.
+This video runs from pressing "Auto detect" until the rectangle is there. You only press the button; recslot puts
+in the rectangle.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/linux-auto-detect-en.jpg" width="1240" height="936" src="/recslot/videos/linux-auto-detect-en.mp4"></video>
 
