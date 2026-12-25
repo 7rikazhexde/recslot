@@ -63,6 +63,11 @@ recslot --version
 ```
 
 あわせて、OS の種類とバージョンも書いてください。
+Linux の場合は、デスクトップが `wayland` か `x11` かも書いてください。
+
+```sh
+echo $XDG_SESSION_TYPE
+```
 
 ## ログをコピーする
 
@@ -73,5 +78,5 @@ GUI では、「ログを表示」を押し、左のドロップダウンで「�
 CLI では、ターミナルに表示された内容をコピーします。
 `--log-file` を付けて実行していた場合は、そのファイルにも同じログがあります。
 
-ログでは、ホームフォルダを Windows では `%USERPROFILE%`、macOS では `$HOME` と表示し、Webhook URL を伏せ字にします。
+ログでは、ホームフォルダを Windows では `%USERPROFILE%`、macOS と Linux では `$HOME` と表示し、Webhook URL を伏せ字にします。
 それ以外のフォルダ名や動画のファイル名はそのまま残るので、貼り付ける前に確かめてください。

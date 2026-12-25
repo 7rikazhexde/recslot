@@ -8,6 +8,7 @@ title: 予約録画（recslot run）
 - **Windows の場合**：NVIDIA App に録画のホットキー（既定は `Alt+F9`）を送って始め、もう一度送って止めます。
   `--recorder ffmpeg` を付けるか、`--window` か `--display` で範囲を指定すると、ffmpeg で録画します。
 - **macOS の場合**：ScreenCaptureKit で録画します。ホットキーは使いません。
+- **Linux の場合**：ffmpeg で録画します。ホットキーは使いません。
 
 録画する範囲と音の指定は、[録画ソフトの選び方](/recslot/ja/getting-started/recorders/#cli-で録画する範囲を選ぶ)を参照してください。
 
@@ -20,7 +21,7 @@ recslot は NVIDIA App の状態を読み取れません。
 
 ## 使い方の例
 
-特に書いていない例は、Windows と macOS で同じように使えます。
+特に書いていない例は、Windows、macOS、Linux で同じように使えます。
 
 ### 開始時刻と停止時刻を指定する
 
@@ -104,7 +105,7 @@ recslot run --start 21:00 --end 22:30 --margin 1s
   recslot run --start 21:00 --duration 30m --output D:\recordings --crop ip --resize-width 640
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
   recslot run --start 21:00 --duration 30m --output "$HOME/recordings" --crop ip --resize-width 640
@@ -123,7 +124,7 @@ recslot run --start 21:00 --end 22:30 --margin 1s
   recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.log"
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
   recslot run --start 21:00 --duration 30m --log-file "$HOME/recslot.log"
@@ -167,6 +168,14 @@ recslot run --start 21:00 --end 22:30 --margin 1s
 | --- | --- |
 | `--mute`、`--no-mute` | 録画中に Mac のスピーカーの音を消すかどうか。録画には音が入る（省略時は設定ファイルの値、なければ消さない） |
 
+### Linux だけのオプション
+
+| オプション | 説明 |
+| --- | --- |
+| `--choose-screen` | 前回選んだ画面を使わず、録画する画面を選び直す。Wayland 用 |
+
+Wayland では、`--window` に題名を付けることと `--display` はできません（[CLI で録画する範囲を選ぶ](/recslot/ja/getting-started/recorders/#cli-で録画する範囲を選ぶ)を参照）。
+
 ## 時刻の扱い
 
 - `--start` が現在時刻より過去ならエラーになります。
@@ -180,7 +189,7 @@ recslot run --start 21:00 --end 22:30 --margin 1s
 :::caution[PC とターミナルは起動したままにしてください]
 録画中に `recslot run` のターミナルを閉じないでください。
 NVIDIA App の場合は、停止キーが送られず、録画が続きます。
-Windows の ffmpeg と macOS の場合は、録画が正しく保存されないことがあります。
+Windows の ffmpeg、macOS、Linux の場合は、録画が正しく保存されないことがあります。
 予約の途中で止めたいときは、[`recslot stop`](/recslot/ja/cli/stop-and-status/) を使います。
 :::
 
@@ -196,7 +205,7 @@ Windows の ffmpeg と macOS の場合は、録画が正しく保存されない
 
 待機中はカウントダウンを、録画中は残り時間を 1 行で上書き表示します。
 `run` の実行中は、PC のスリープと画面の消灯を抑止します。
-ただし、ノート型の Mac は、ふたを閉じるとスリープします。
+ただし、ノート型は、ふたを閉じるとスリープします。
 
 ログがファイルに残るのは、`--log-file` を付けたときだけです。
 付けなければ、ターミナルを閉じるとログは残りません。
@@ -211,7 +220,7 @@ recslot は `--log-file` のファイルを読み返さず、消したり大き�
 ## 終了コード
 
 - **0**：録画を終えた（録画中に `recslot stop` で止めた場合を含む）
-- **1**：エラー。NVIDIA App にキーを送れずに止めた場合（[キーを送れないとき](/recslot/ja/reference/notes/#キーを送れないとき)を参照）と、Windows の ffmpeg か macOS で録画できなかった場合（[録画できないとき](/recslot/ja/getting-started/recorders/#録画できないとき)を参照）を含む
+- **1**：エラー。NVIDIA App にキーを送れずに止めた場合（[キーを送れないとき](/recslot/ja/reference/notes/#キーを送れないとき)を参照）と、recslot 自身が録画できなかった場合（[録画できないとき](/recslot/ja/getting-started/recorders/#録画できないとき)を参照）を含む
 - **2**：引数の誤り
 - **3**：録画開始前に取り消した。録画を始める前に終了時刻を過ぎた場合を含む
 - **4**：recslot が止める前に、録画が止まっていた（[録画が途中で止まったとき](/recslot/ja/reference/notes/#録画が途中で止まったとき)を参照）

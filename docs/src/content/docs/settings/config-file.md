@@ -5,7 +5,7 @@ title: Configuration file
 The configuration file is optional. It is here:
 
 - **On Windows**: `%APPDATA%\recslot\config.toml`
-- **On macOS**: `$HOME/.config/recslot/config.toml`
+- **On macOS and Linux**: `$HOME/.config/recslot/config.toml`
 
 CLI options take precedence. Installing recslot does not
 create it: the first **Save** in the GUI settings does.
@@ -39,7 +39,7 @@ A folder may contain environment variables. Everything recslot prints (the conso
 and Discord notifications) shows the home folder as a variable too, so a pasted log does not reveal your user
 name.
 
-| | On Windows | On macOS |
+| | On Windows | On macOS and Linux |
 | --- | --- | --- |
 | Home folder | `%USERPROFILE%` | `$HOME` |
 | Example | `%USERPROFILE%\Videos` | `$HOME/Movies` |
@@ -57,6 +57,7 @@ starts, in this order:
 4. The language of the system
    - **On Windows**: `ja` if the display language is Japanese, otherwise `en`
    - **On macOS**: the first of the preferred languages in "Language & Region" that recslot has
+   - **On Linux**: `ja` if the language of the system is Japanese, otherwise `en`
 
 A language changed in the GUI settings applies when the GUI is opened again.
 Error messages from checking values (config.toml, times, hotkeys, crop values) follow the
@@ -69,7 +70,7 @@ The gear button (Settings) at the top of the GUI opens a settings screen. It sho
 `config.toml` (if the file exists) and saves your changes to it. Empty fields mean "use the
 default". Before saving, every value is checked; the previous file is kept as `config.toml.bak`.
 The file is rewritten, so comments in it are not kept.
-The file name at the top is a link that shows the file in Explorer on Windows, or in the Finder on macOS, and says when there is no file yet.
+The file name at the top is a link that shows the file in Explorer on Windows, in the Finder on macOS, or its folder on Linux, and says when there is no file yet.
 
 **On Windows**:
 
@@ -107,7 +108,8 @@ On Windows there are also these fields, for NVIDIA App:
 ### Discord notifications
 
 The webhook URL is saved in the `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable on Windows, and in the
-keychain on macOS.
+keychain on macOS. On Linux it cannot be saved here: set that variable yourself (see
+[Discord notifications](/recslot/settings/notifications/#set-the-webhook-url)).
 
 - **Environment variable** (Windows) or **Keychain** (macOS): the current webhook URL, masked. If `config.toml` also has a
   `webhook_url`, that line is shown too.
@@ -128,7 +130,8 @@ as it is.
 
 - **State**: whether the bot is connected to Discord.
 - **Bot token**: fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
-  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS.
+  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS. On Linux it cannot be
+  saved here: set that variable yourself.
 - **Discord user ID**: the ID of your own Discord account, which sends `/status` (`user_id` in
   `[discord_bot]`). Fill it in only to change it. It always shows as `XXXX`.
 - **Delete the saved bot token and user ID**: tick it and press **Save** to delete both and turn the bot
@@ -153,12 +156,12 @@ You can also pick an area while watching the video, in the
 
 The `[recorder]` table sets the recorder to use. In the GUI, these are the values the form starts with.
 
-| Key | What it sets | On Windows | On macOS |
-| --- | --- | --- | --- |
-| `name` | The recorder | `"nvidia"` (default) or `"ffmpeg"` | Only `"screencapturekit"`; can be left out |
-| `folder` | Where recslot saves what it records | Default `%USERPROFILE%\Videos\recslot`. Not used with NVIDIA App | Default `$HOME/Movies/recslot` |
-| `sound` | Whether the sound is recorded | Default `true`. Not used with NVIDIA App | Default `true` |
-| `mute` | Whether the speakers are silent while recording | No effect | Default `false` |
+| Key | What it sets | On Windows | On macOS | On Linux |
+| --- | --- | --- | --- | --- |
+| `name` | The recorder | `"nvidia"` (default) or `"ffmpeg"` | Only `"screencapturekit"`; can be left out | Only `"ffmpeg"`; can be left out |
+| `folder` | Where recslot saves what it records | Default `%USERPROFILE%\Videos\recslot`. Not used with NVIDIA App | Default `$HOME/Movies/recslot` | Default `recslot` in your videos folder |
+| `sound` | Whether the sound is recorded | Default `true`. Not used with NVIDIA App | Default `true` | Default `true` |
+| `mute` | Whether the speakers are silent while recording | No effect | Default `false` | No effect |
 
 ### On Windows
 
@@ -184,7 +187,7 @@ mute = true
 
 ## Which files the recording check counts
 
-This is only for recorders used with a hotkey, such as NVIDIA App on Windows. It is not used on macOS.
+This is only for recorders used with a hotkey, such as NVIDIA App on Windows. It is not used on macOS and Linux.
 
 When recslot estimates whether a recording is in progress before the start, it counts only NVIDIA
 App recordings by default (see [Important notes](/recslot/reference/notes/)). For another recorder,
@@ -222,7 +225,9 @@ The files recslot makes, grouped by whether you can delete them:
 - **`state.json`** and **`stop.request`**: the state of a reservation. `recslot run` normally removes
   them itself
   - **On Windows**: `%LOCALAPPDATA%\recslot`
-  - **On macOS**: `$HOME/.local/state/recslot`
+  - **On macOS and Linux**: `$HOME/.local/state/recslot`
+- **`$HOME/.local/state/recslot/screen-token`** (Linux with Wayland): the key to the screen you chose. Without it,
+  the system asks again which screen to record
 - **`$HOME/Library/Caches/recslot`** (macOS): the app of the GUI's window. Close the GUI before deleting it.
   It is made again when needed
 

@@ -4,7 +4,7 @@ title: Using the GUI
 
 - **On Windows**: open recslot from the Start menu, or with the `recslot-gui` command if you installed it with
   uv or pip.
-- **On macOS**: open it with the `recslot-gui` command in Terminal.
+- **On macOS and Linux**: open it with the `recslot-gui` command in a terminal.
 
 **On Windows**:
 
@@ -18,10 +18,11 @@ title: Using the GUI
   defaults. Some fields depend on the recorder.
   - **NVIDIA App on Windows**: there are fields for the hotkeys. The
     [recording folder](/recslot/settings/recording-folder/) is read from NVIDIA App.
-  - **ffmpeg on Windows, and macOS**: there are fields for what to record, the sound and the folder (see
+  - **ffmpeg on Windows, macOS and Linux**: there are fields for what to record, the sound and the folder (see
     [Choose what to record in the GUI](/recslot/getting-started/recorders/#choose-what-to-record-in-the-gui)).
     On macOS you can also mute the Mac while recording.
-- Click the recording folder to open it in Explorer on Windows, or in the Finder on macOS.
+- Click the recording folder to open it in Explorer on Windows, in the Finder on macOS, or in the file
+  manager on Linux.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
 - Text that is no valid time or duration, such as `24:01`, turns the field red with "(invalid)" in its
@@ -92,7 +93,7 @@ The "Videos" list shows, from top to bottom:
 From the start, a video to process is listed under the name of the processed file, such as one ending in
 `_crop_resize`.
 
-The file button opens the folder with the file selected, in Explorer on Windows and in the Finder on macOS. It does not play the video.
+The file button opens the folder with the file selected, in Explorer on Windows and in the Finder on macOS. On Linux it opens the folder. It does not play the video.
 
 Click a file name to copy it. This works for every video in the list, also when its file is gone.
 

@@ -15,7 +15,7 @@ during a long recording.
 | Item | Content |
 | --- | --- |
 | Reservation | None, waiting to record, recording, or saving the recording |
-| Recorder | NVIDIA App or ffmpeg on Windows, ScreenCaptureKit on macOS. Except with NVIDIA App, also whether a window or the whole screen is recorded, and the sound. The title of the window is not included |
+| Recorder | NVIDIA App or ffmpeg on Windows, ScreenCaptureKit on macOS, ffmpeg on Linux. Except with NVIDIA App, also whether a window or the whole screen is recorded, and the sound. The title of the window is not included |
 | Times | Start, planned stop, time left |
 | Recording file | Whether it is still being written, and its size |
 | Video processing | How many are running and waiting, progress and about how long is left |
@@ -59,6 +59,8 @@ Where the token is saved depends on the system.
 
 - **On Windows**: the user environment variable `RECSLOT_DISCORD_BOT_TOKEN`
 - **On macOS**: the keychain, under the name `recslot`
+- **On Linux**: it cannot be saved from here. Set the environment variable `RECSLOT_DISCORD_BOT_TOKEN` before you
+  start recslot
 
 The token and
 the user ID always show as `XXXX` and are never logged. The user ID is saved under `[discord_bot]` in `config.toml`:

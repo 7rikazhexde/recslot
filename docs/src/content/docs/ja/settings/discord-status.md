@@ -15,7 +15,7 @@ Discord で `/status` と送ると、録画と動画処理の状態を返しま�
 | 項目 | 内容 |
 | --- | --- |
 | 予約の状態 | 予約なし、録画の開始待ち、録画中、録画を保存中 |
-| 録画ソフト | Windows では NVIDIA App か ffmpeg、macOS では ScreenCaptureKit。NVIDIA App 以外では、録画する範囲（ウインドウか全画面）と音も返す。ウインドウの題名は含まない |
+| 録画ソフト | Windows では NVIDIA App か ffmpeg、macOS では ScreenCaptureKit、Linux では ffmpeg。NVIDIA App 以外では、録画する範囲（ウインドウか全画面）と音も返す。ウインドウの題名は含まない |
 | 時刻 | 開始、停止予定、残り時間 |
 | 録画ファイル | 書き込み中か、止まっているか。ファイルのサイズ |
 | 動画処理 | 処理中と待機中の本数、進み具合と残り時間の目安 |
@@ -61,6 +61,7 @@ Discord に自分専用の bot を作り、そのトークンを recslot に設�
 
 - **Windows の場合**：ユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`
 - **macOS の場合**：キーチェーンの `recslot` という項目
+- **Linux の場合**：ここからは保存できません。recslot を起動する前に、環境変数 `RECSLOT_DISCORD_BOT_TOKEN` を設定してください
 
 トークンとユーザー ID は、入力中も保存後も `XXXX` のように表示し、ログにも出しません。
 ユーザー ID は、`config.toml` の `[discord_bot]` に保存します。

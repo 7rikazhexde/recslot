@@ -11,7 +11,7 @@
 <p align="center">
 <a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
 <a href="https://pypi.org/project/recslot/"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
-<img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6" alt="Platform: Windows and macOS"/>
+<img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6" alt="Platform: Windows, macOS and Linux"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
 <img src="https://img.shields.io/badge/i18n-ja%20%7C%20en-informational" alt="i18n: ja | en"/>
 <a href="https://7rikazhexde.github.io/recslot/"><img src="https://img.shields.io/badge/docs-Starlight-8B5CF6?logo=astro&logoColor=white" alt="Docs: Starlight"/></a>
@@ -25,16 +25,17 @@
 
 [日本語版 README](https://github.com/7rikazhexde/recslot/blob/main/README.ja.md)
 
-A Python tool for Windows and macOS that schedules screen recordings, then crops and resizes them with ffmpeg.
+A Python tool for Windows, macOS and Linux that schedules screen recordings, then crops and resizes them with ffmpeg.
 
 <a href="https://7rikazhexde.github.io/recslot/gui/overview/">
 <img alt="recslot counts down to a reserved recording, records, then crops and resizes the video" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-en.webp" width="960">
 </a>
 
 - **Features**: scheduled recording, crop, resize, Discord notifications (GUI / CLI), `/status` on Discord (GUI)
-- **Workflow**: record with NVIDIA App or ffmpeg (Windows), or ScreenCaptureKit (macOS) → crop and resize with ffmpeg
+- **Workflow**: record with NVIDIA App or ffmpeg (Windows), ScreenCaptureKit (macOS), or ffmpeg (Linux) → crop and resize with ffmpeg
 - **Requirements (Windows)**: Windows 10 / 11, an NVIDIA GPU, ffmpeg, NVIDIA App (not needed to record with ffmpeg 8.1 or later; see [Choose the recorder](https://7rikazhexde.github.io/recslot/getting-started/recorders/))
 - **Requirements (macOS)**: Apple silicon, macOS 15 or later, ffmpeg to crop and resize; from version 0.9.0 (see [Overview](https://7rikazhexde.github.io/recslot/getting-started/overview/#on-macos))
+- **Requirements (Linux)**: Ubuntu 24.04 or later, ffmpeg, GStreamer on Wayland; from version 0.11.0 (see [Overview](https://7rikazhexde.github.io/recslot/getting-started/overview/#on-linux))
 
 ## 📦 Installation
 
@@ -43,7 +44,7 @@ A Python tool for Windows and macOS that schedules screen recordings, then crops
 On Windows, run `recslot-Setup-X.Y.Z.exe` from the
 [latest release](https://github.com/7rikazhexde/recslot/releases/latest) (recommended).
 
-On macOS, or instead of the installer, use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
+On macOS and Linux, or instead of the installer, use [uv](https://docs.astral.sh/uv/). This installs both the GUI and the CLI.
 
 ```sh
 uv tool install "recslot[gui]"
@@ -82,6 +83,8 @@ See [Installation](https://7rikazhexde.github.io/recslot/getting-started/install
    - **On Windows**: from the Start menu (`recslot-gui` if you installed it with uv).
    - **On macOS**: run `recslot-gui` in Terminal. The first time,
      [allow the recording](https://7rikazhexde.github.io/recslot/getting-started/installation/#permission-to-record-the-screen).
+   - **On Linux**: install [ffmpeg and GStreamer](https://7rikazhexde.github.io/recslot/getting-started/installation/#ffmpeg)
+     first, then run `recslot-gui` in a terminal.
 2. Set the start, and the end time or the duration.
 3. Press **Start reservation**. The recording starts and stops at the times you set.
 

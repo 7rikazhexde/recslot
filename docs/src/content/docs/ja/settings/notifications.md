@@ -15,7 +15,7 @@ URL を知っている人は誰でも、そのチャンネルに投稿できま�
 
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
-| | Windows の場合 | macOS の場合 |
+| | Windows、Linux の場合 | macOS の場合 |
 | --- | --- | --- |
 | 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
 | 2 | 設定ファイルの `[notify.discord]` にある `webhook_url` | キーチェーンの `recslot` という項目 |
@@ -25,6 +25,7 @@ recslot は、次の場所から URL を読み取ります（先に見つかっ�
 
 - **Windows の場合**：ユーザー環境変数に保存します。
 - **macOS の場合**：キーチェーンに保存します。
+- **Linux の場合**：GUI からは保存できません。recslot を起動する前に環境変数を設定するか、設定ファイルに `webhook_url` を書き、そのファイルを自分だけが読めるようにしてください。
 
 ### コマンドで設定する（Windows の場合）
 

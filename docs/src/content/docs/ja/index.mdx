@@ -1,6 +1,6 @@
 ---
 title: recslot
-description: Windows と macOS で画面の録画を予約し、録画した動画をクロップ、リサイズします。
+description: Windows、macOS、Linux で画面の録画を予約し、録画した動画をクロップ、リサイズします。
 template: doc
 # Not in the sidebar, so the footer link to the first page is set here.
 next:
@@ -28,6 +28,7 @@ recslot は、開始時刻に録画を始め、停止時刻（または指定し
 
 - **Windows の場合**：[NVIDIA App](https://www.nvidia.com/ja-jp/software/nvidia-app/) か ffmpeg で録画します。
 - **macOS の場合**：macOS の機能である ScreenCaptureKit で録画します。
+- **Linux（Ubuntu）の場合**：ffmpeg で録画します。
 
 詳細は[録画ソフトの選び方](/recslot/ja/getting-started/recorders/)を参照してください。
 
@@ -37,7 +38,7 @@ recslot は、開始時刻に録画を始め、停止時刻（または指定し
   </IconLinkCard>
   <IconLinkCard title="クロップとリサイズ" icon="seti:image" href="/recslot/ja/gui/crop-and-resize/">
     プリセット、フレームを見ながら選んだ範囲、自動で解析した範囲のどれかでクロップし、リサイズします。
-    Windows では NVIDIA GPU、macOS では VideoToolbox を使います。
+    Windows では NVIDIA GPU、macOS では VideoToolbox、Linux では NVIDIA GPU か CPU を使います。
   </IconLinkCard>
   <IconLinkCard title="CLI" icon="laptop" href="/recslot/ja/cli/run/">
     ウィンドウでできることは、recslot コマンドでもできます。

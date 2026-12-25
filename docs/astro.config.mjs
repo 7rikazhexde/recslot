@@ -21,7 +21,7 @@ export default defineConfig({
       // Adds the privacy links, the consent banner and the analytics behind it.
       components: { Footer: "./src/components/Footer.astro" },
       description:
-        "Schedule screen recordings on Windows and macOS, then crop and resize them.",
+        "Schedule screen recordings on Windows, macOS and Linux, then crop and resize them.",
       logo: { src: "./src/assets/recslot.png" },
       favicon: "/favicon.ico",
       customCss: ["./src/styles/tables.css", "./src/styles/images.css"],

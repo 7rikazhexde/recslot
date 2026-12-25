@@ -3,7 +3,7 @@ title: 概要
 ---
 
 recslot は、画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする Python ツールです。
-Windows と macOS で使えます（macOS は 0.9.0 以降）。
+Windows、macOS（0.9.0 以降）、Linux（Ubuntu、0.11.0 以降）で使えます。
 
 ## 機能
 
@@ -14,11 +14,11 @@ Windows と macOS で使えます（macOS は 0.9.0 以降）。
 
 OS によって違うのは、主に次の点です。
 
-| | Windows の場合 | macOS の場合 |
-| --- | --- | --- |
-| 録画ソフト（[選び方](/recslot/ja/getting-started/recorders/)） | NVIDIA App か ffmpeg | ScreenCaptureKit（macOS の機能） |
-| [録画中の消音](/recslot/ja/getting-started/recorders/#録画中にスピーカーの音を消す) | なし | あり |
-| crop処理と resize処理に使うもの | NVIDIA GPU | Mac の動画処理機能（VideoToolbox） |
+| | Windows の場合 | macOS の場合 | Linux の場合 |
+| --- | --- | --- | --- |
+| 録画ソフト（[選び方](/recslot/ja/getting-started/recorders/)） | NVIDIA App か ffmpeg | ScreenCaptureKit（macOS の機能） | ffmpeg |
+| [録画中の消音](/recslot/ja/getting-started/recorders/#録画中にスピーカーの音を消す) | なし | あり | なし |
+| crop処理と resize処理に使うもの | NVIDIA GPU | Mac の動画処理機能（VideoToolbox） | NVIDIA GPU（なければ CPU） |
 
 ## 動作環境
 
@@ -40,9 +40,26 @@ OS によって違うのは、主に次の点です。
 | `ffmpeg` と `ffprobe`（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | crop処理、resize処理 |
 | Python 3.12 以上 | recslot の実行 |
 
+### Linux の場合
+
+| 必要なもの | 用途 |
+| --- | --- |
+| Ubuntu 24.04 以降（64 ビットの PC）と、その標準のデスクトップ | recslot の実行、録画 |
+| `ffmpeg` と `ffprobe`、Wayland では GStreamer も（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | 録画、crop処理、resize処理 |
+| Python 3.12 以上 | recslot の実行 |
+
+NVIDIA GPU は不要です。
+NVIDIA GPU があれば 1 秒に 60 コマ、なければ CPU で処理し、1 秒に 30 コマで録画します。
+
+:::note[Linux への対応は新しい機能です]
+録画は、Ubuntu 24.04 の GNOME（Wayland）と X11 で確かめました。実際の画面がないテスト用の環境での確認です。
+ほかのディストリビューションやデスクトップでも動く可能性はありますが、試していません。
+Windows Subsystem for Linux（WSL）には、録画の対象になる Ubuntu のデスクトップがありません。
+:::
+
 ## 提供形態
 
-| | Windows の場合 | macOS の場合 |
+| | Windows の場合 | macOS、Linux の場合 |
 | --- | --- | --- |
 | GUI の配布 | [インストーラー](https://github.com/7rikazhexde/recslot/releases/latest)（exe）、[PyPI](https://pypi.org/project/recslot/) のパッケージ | [PyPI](https://pypi.org/project/recslot/) のパッケージ |
 | GUI の起動 | スタートメニュー、または `recslot-gui` コマンド | `recslot-gui` コマンド |
@@ -76,7 +93,7 @@ GUI と CLI の設定は共通です。
 
 ## 処理の流れ
 
-| | Windows の NVIDIA App の場合 | Windows の ffmpeg、macOS の場合 |
+| | Windows の NVIDIA App の場合 | Windows の ffmpeg、macOS、Linux の場合 |
 | --- | --- | --- |
 | 1. 確認 | [すでに録画中でないか](/recslot/ja/reference/notes/#録画中かどうかの推定)を調べる | [画面を録画できるか](/recslot/ja/getting-started/recorders/#録画できないとき)を調べる |
 | 2. 開始 | 開始時刻に、録画のホットキーを送る | 開始時刻に、recslot が録画を始める |

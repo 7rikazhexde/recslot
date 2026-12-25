@@ -7,10 +7,11 @@ recslot で録画した動画に限らず、どの動画にも使えます。
 対象は動画 1 本、またはフォルダ直下の mp4/mov すべてです。
 
 :::note[必要なもの]
-どちらの OS でも、`ffmpeg` と `ffprobe` を使います（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）。
+どの OS でも、`ffmpeg` と `ffprobe` を使います（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）。
 
 - **Windows の場合**：NVIDIA GPU と、NVENC と CUDA に対応した ffmpeg 5.1 以降が必要です。
 - **macOS の場合**：Mac の動画処理機能（VideoToolbox）を使うため、NVIDIA GPU は不要です。
+- **Linux の場合**：NVIDIA GPU があれば使い、なければ CPU で処理します。
 
 :::
 
@@ -62,7 +63,7 @@ recslot crop video.mp4 -c auto
   recslot resize "C:\Videos\today" -w 640
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
   recslot resize "$HOME/Movies/today" -w 640
@@ -80,7 +81,7 @@ recslot crop video.mp4 -c auto
   recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
   recslot crop video.mp4 -c ip -o "$HOME/clips/video-ip.mp4"
@@ -113,12 +114,12 @@ recslot crop video.mp4 -c auto
 `--method` で選べる方式は次のとおりです。
 既定の `auto` は `gpu` で処理し、できないときは `legacy` でやり直します。
 
-| | Windows の場合 | macOS の場合 |
-| --- | --- | --- |
-| `gpu` | すべて NVIDIA GPU で処理する | 読み込みと書き出しを VideoToolbox、クロップとリサイズを CPU で処理する |
-| `legacy` | クロップとリサイズだけを CPU で処理する | すべて CPU で処理する |
+| | Windows の場合 | macOS の場合 | Linux の場合 |
+| --- | --- | --- | --- |
+| `gpu` | すべて NVIDIA GPU で処理する | 読み込みと書き出しを VideoToolbox、クロップとリサイズを CPU で処理する | すべて NVIDIA GPU で処理する |
+| `legacy` | クロップとリサイズだけを CPU で処理する | すべて CPU で処理する | すべて CPU で処理する |
 
-どちらの OS でも、各フレームのタイムスタンプをそのまま保ちます（`-fps_mode passthrough`）。
+どの OS でも、各フレームのタイムスタンプをそのまま保ちます（`-fps_mode passthrough`）。
 録画は可変フレームレートなので、長い録画を固定フレームレートにすると、1 秒あたり最大 90000 フレームまで複製してしまうことがあるためです。
 
 ### Windows の場合
@@ -134,6 +135,11 @@ ffprobe で入力を読めない場合、GPU でデコードできないコー�
 
 音声はそのままコピーします。
 出力の幅が 4096 ピクセルを超える動画は、H.265 で保存します。
+
+### Linux の場合
+
+`gpu` は Windows の場合と同じです。
+NVIDIA GPU がなければすぐに失敗し、`legacy` で処理します。このときログに「falling back to the legacy method」と出ます。
 
 ## プリセットとリサイズの幅
 

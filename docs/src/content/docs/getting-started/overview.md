@@ -3,7 +3,7 @@ title: Overview
 ---
 
 recslot is a Python tool that schedules screen recordings, then crops and resizes them with ffmpeg.
-It runs on Windows and macOS (macOS from version 0.9.0).
+It runs on Windows, macOS (from version 0.9.0) and Linux (Ubuntu, from version 0.11.0).
 
 ## Features
 
@@ -14,11 +14,11 @@ It runs on Windows and macOS (macOS from version 0.9.0).
 
 These are the main differences between the systems.
 
-| | On Windows | On macOS |
-| --- | --- | --- |
-| Recorder ([how to choose](/recslot/getting-started/recorders/)) | NVIDIA App or ffmpeg | ScreenCaptureKit, a part of macOS |
-| [Silent speakers while recording](/recslot/getting-started/recorders/#silence-the-speakers-while-recording) | No | Yes |
-| Crop and resize use | An NVIDIA GPU | The media engine of the Mac (VideoToolbox) |
+| | On Windows | On macOS | On Linux |
+| --- | --- | --- | --- |
+| Recorder ([how to choose](/recslot/getting-started/recorders/)) | NVIDIA App or ffmpeg | ScreenCaptureKit, a part of macOS | ffmpeg |
+| [Silent speakers while recording](/recslot/getting-started/recorders/#silence-the-speakers-while-recording) | No | Yes | No |
+| Crop and resize use | An NVIDIA GPU | The media engine of the Mac (VideoToolbox) | An NVIDIA GPU if there is one, else the CPU |
 
 ## Requirements
 
@@ -40,9 +40,26 @@ These are the main differences between the systems.
 | `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Crop and resize |
 | Python 3.12 or later | Running recslot |
 
+### On Linux
+
+| What you need | What for |
+| --- | --- |
+| Ubuntu 24.04 or later (64-bit PC), with its standard desktop | Running recslot, recording |
+| `ffmpeg` and `ffprobe`, and GStreamer on Wayland ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Recording, crop and resize |
+| Python 3.12 or later | Running recslot |
+
+An NVIDIA GPU is not needed. With one, recslot records 60 pictures a second; without one, the CPU does
+the work, at 30 pictures a second.
+
+:::note[Linux is new]
+Recording was checked on Ubuntu 24.04 with GNOME (Wayland) and with X11, in a test environment without a real
+screen. Other distributions and desktops may work, but have not been tried. Windows Subsystem for Linux (WSL)
+has no Ubuntu desktop to record.
+:::
+
 ## Distribution
 
-| | On Windows | On macOS |
+| | On Windows | On macOS and Linux |
 | --- | --- | --- |
 | GUI package | [Installer](https://github.com/7rikazhexde/recslot/releases/latest) (exe), or [PyPI](https://pypi.org/project/recslot/) package | [PyPI](https://pypi.org/project/recslot/) package |
 | Open the GUI | Start menu, or the `recslot-gui` command | `recslot-gui` command |
@@ -75,7 +92,7 @@ See [Schedule a recording](/recslot/cli/run/) for details.
 
 ## Workflow
 
-| | NVIDIA App on Windows | ffmpeg on Windows, and macOS |
+| | NVIDIA App on Windows | ffmpeg on Windows, macOS and Linux |
 | --- | --- | --- |
 | 1. Check | Checks whether [a recording is already running](/recslot/reference/notes/#estimating-whether-a-recording-is-in-progress) | Checks whether [the screen can be recorded](/recslot/getting-started/recorders/#when-it-cannot-record) |
 | 2. Start | Sends the recording hotkey at the start time | recslot starts recording at the start time |

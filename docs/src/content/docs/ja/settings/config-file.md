@@ -5,7 +5,7 @@ title: 設定ファイル
 設定ファイルは次の場所に置きます（なくても動きます）。
 
 - **Windows の場合**：`%APPDATA%\recslot\config.toml`
-- **macOS の場合**：`$HOME/.config/recslot/config.toml`
+- **macOS、Linux の場合**：`$HOME/.config/recslot/config.toml`
 
 インストールしただけでは作られず、GUI の設定画面で初めて「保存」を押したときに作られます。
 CLI のオプションが設定ファイルより優先されます。
@@ -37,7 +37,7 @@ watch_dir = "%USERPROFILE%\\Videos"   # NVIDIA App の設定を読めない場�
 recslot が出力するもの（コンソール、`--log-file`、GUI のログ、Discord の通知）でも、ホームフォルダを変数で表示します。
 ログを貼り付けても、OS のユーザー名は出ません。
 
-| | Windows の場合 | macOS の場合 |
+| | Windows の場合 | macOS、Linux の場合 |
 | --- | --- | --- |
 | ホームフォルダ | `%USERPROFILE%` | `$HOME` |
 | 表示の例 | `%USERPROFILE%\Videos` | `$HOME/Movies` |
@@ -53,6 +53,7 @@ GUI、Discord の通知、CLI のメッセージは、日本語（`ja`）か英�
 4. **OS の言語**：
    - **Windows の場合**：表示言語が日本語なら `ja`、それ以外なら `en`
    - **macOS の場合**：「言語と地域」の優先する言語のうち、recslot が対応する最初の言語
+   - **Linux の場合**：システムの言語が日本語なら `ja`、それ以外は `en`
 
 GUI の設定画面で変えた言語は、GUI を開き直すと反映されます。
 値の確認で出るエラーメッセージ（config.toml、時刻、ホットキー、crop の値など）も、表示言語に合わせます。
@@ -63,7 +64,7 @@ GUI の設定画面で変えた言語は、GUI を開き直すと反映されま
 
 GUI の上部にある歯車のボタン（設定）を押すと、設定の画面が開きます。
 `config.toml` があればその値を表示し、変更した値を `config.toml` に保存します。
-画面の上の「保存先」はリンクで、押すと Windows ではエクスプローラー、macOS では Finder でファイルを表示します。
+画面の上の「保存先」はリンクで、押すと Windows ではエクスプローラー、macOS では Finder でファイルを表示します。Linux ではフォルダを開きます。
 まだファイルがないときは、その旨を表示します。
 空欄の項目は既定値を使います。
 保存する前にすべての値を確かめ、それまでのファイルは `config.toml.bak` として残します。
@@ -108,6 +109,7 @@ Windows の場合は、NVIDIA App 用に次の欄もあります。
 ### Discord 通知
 
 Webhook URL は、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`、macOS の場合はキーチェーンに保存します。
+Linux の場合は、ここからは保存できません。環境変数を自分で設定してください（[Discord への通知](/recslot/ja/settings/notifications/)を参照）。
 
 - **環境変数**（Windows）、**キーチェーン**（macOS）：今の Webhook URL を伏せ字で表示します。
   `config.toml` にも `webhook_url` がある場合は、その行も表示します。
@@ -132,6 +134,7 @@ Webhook URL そのものは、この画面のどこにも表示しません。
 - **bot トークン**：トークンを変えるときだけ入力します。
   設定済みなら `XXXX` のように表示します。
   保存すると、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`、macOS の場合はキーチェーンに書き込みます。
+  Linux の場合は、ここからは保存できません。環境変数を自分で設定してください。
 - **Discord ユーザー ID**：`/status` を送る自分の Discord アカウントの ID です（`[discord_bot]` の `user_id`）。
   変えるときだけ入力します。
   入力した ID も、設定済みの ID も、`XXXX` のように表示します。
@@ -157,12 +160,12 @@ Webhook URL そのものは、この画面のどこにも表示しません。
 使う録画ソフトは、`[recorder]` の表で決めます。
 GUI では、フォームに最初に表示する値になります。
 
-| 項目 | 内容 | Windows の場合 | macOS の場合 |
-| --- | --- | --- | --- |
-| `name` | 録画ソフト | `"nvidia"`（省略時）か `"ffmpeg"` | `"screencapturekit"` だけ（省略できる） |
-| `folder` | recslot が録画する動画の保存先 | 省略時は `%USERPROFILE%\Videos\recslot`。NVIDIA App では使わない | 省略時は `$HOME/Movies/recslot` |
-| `sound` | 音を録るかどうか | 省略時は録る。NVIDIA App では使わない | 省略時は録る |
-| `mute` | 録画中にスピーカーの音を消すかどうか | 効かない | 省略時は消さない |
+| 項目 | 内容 | Windows の場合 | macOS の場合 | Linux の場合 |
+| --- | --- | --- | --- | --- |
+| `name` | 録画ソフト | `"nvidia"`（省略時）か `"ffmpeg"` | `"screencapturekit"` だけ（省略できる） | `"ffmpeg"` だけ（省略できる） |
+| `folder` | recslot が録画する動画の保存先 | 省略時は `%USERPROFILE%\Videos\recslot`。NVIDIA App では使わない | 省略時は `$HOME/Movies/recslot` | 省略時はビデオのフォルダの中の `recslot` |
+| `sound` | 音を録るかどうか | 省略時は録る。NVIDIA App では使わない | 省略時は録る | 省略時は録る |
+| `mute` | 録画中にスピーカーの音を消すかどうか | 効かない | 省略時は消さない | 効かない |
 
 ### Windows の場合
 
@@ -189,7 +192,7 @@ mute = true
 ## 録画中の判定の対象
 
 この設定は、Windows の NVIDIA App など、ホットキーで録画する場合だけに使います。
-macOS の場合は使いません。
+macOS と Linux の場合は使いません。
 
 開始の前に録画中かどうかを推定するとき、recslot は既定で NVIDIA App の録画だけを数えます（[注意事項](/recslot/ja/reference/notes/)を参照）。
 ほかの録画ソフトを使う場合は、`[detect]` の表で対象を変えます。
@@ -227,7 +230,8 @@ recslot が作るファイルを、消してよいかどうかで分けると次
 - **ログファイル**：`--log-file` で指定したファイル
 - **`state.json`** と **`stop.request`**：予約の状態です。ふだんは `recslot run` が自分で消します
   - **Windows の場合**：`%LOCALAPPDATA%\recslot`
-  - **macOS の場合**：`$HOME/.local/state/recslot`
+  - **macOS、Linux の場合**：`$HOME/.local/state/recslot`
+- **`$HOME/.local/state/recslot/screen-token`**（Linux の Wayland の場合）：選んだ画面を使うための鍵です。消すと、録画する画面をもう一度尋ねます
 - **`$HOME/Library/Caches/recslot`**（macOS の場合）：GUI のウインドウ用のアプリです。GUI を閉じてから消してください。必要になると作り直します
 
 ### 消すと設定が既定値に戻るもの

@@ -63,7 +63,11 @@ with this command and write the result:
 recslot --version
 ```
 
-Also write the name and version of your system.
+Also write the name and version of your system. On Linux, also write whether the desktop is `wayland` or `x11`:
+
+```sh
+echo $XDG_SESSION_TYPE
+```
 
 ## Copy the log
 
@@ -74,5 +78,5 @@ to the problem. The log is gone once the window is closed, so copy it before tha
 With the CLI, copy what the terminal shows. If you ran recslot with `--log-file`, that file
 has the same log.
 
-The log shows your home folder as `%USERPROFILE%` on Windows and `$HOME` on macOS, and masks the webhook URL. Other folder names and
+The log shows your home folder as `%USERPROFILE%` on Windows and `$HOME` on macOS and Linux, and masks the webhook URL. Other folder names and
 video file names stay as they are, so check them before you paste.
