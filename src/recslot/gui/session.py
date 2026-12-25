@@ -7,6 +7,8 @@ import argparse
 import os
 import queue
 import re
+import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -300,16 +302,51 @@ def reveal_command(shown_path: str) -> str | list[str] | None:
         if config_module.on_mac():
             return ["/usr/bin/open", "-R", str(path)]
         if config_module.on_linux():
-            return ["xdg-open", str(path.parent)]
+            return ["xdg-open", str(path.parent.absolute())]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer /select,"{path}"'
     if path.parent.is_dir():
         if config_module.on_mac():
             return [*_FINDER, str(path.parent)]
         if config_module.on_linux():
-            return ["xdg-open", str(path.parent)]
+            return ["xdg-open", str(path.parent.absolute())]
         return f'explorer "{path.parent}"'
     return None
+
+
+def _on_wsl() -> bool:
+    try:
+        release = Path("/proc/sys/kernel/osrelease").read_text(encoding="ascii")
+    except (OSError, ValueError):
+        return False
+    return "microsoft" in release.lower()
+
+
+# Where WSL finds Explorer when the folders of Windows are not on PATH.
+_WSL_EXPLORER = "/mnt/c/Windows/explorer.exe"
+
+
+def start_file_manager(command: str | list[str]) -> None:
+    """Run what ``reveal_command`` or ``open_folder_command`` returned; no shell is involved.
+
+    In WSL the folder opens in Explorer. It is passed as the working directory, so that no name
+    has to be written for a Windows command line; WSL translates it. Raises OSError with a text
+    for the user if nothing can open the folder.
+    """
+    if config_module.on_linux() and _on_wsl():
+        try:
+            explorer = shutil.which("explorer.exe") or _WSL_EXPLORER
+            subprocess.Popen([explorer, "."], cwd=command[-1])
+            return
+        except OSError:  # starting Windows programs is switched off: like any other Linux
+            pass
+    try:
+        subprocess.Popen(command)  # on Windows a string: explorer parses /select, itself
+    except FileNotFoundError:
+        if config_module.on_linux():
+            wsl = "_wsl" if _on_wsl() else ""
+            raise OSError(t(f"gui.log.no_file_manager{wsl}")) from None
+        raise
 
 
 def typed_path(text: str) -> str:
@@ -329,7 +366,7 @@ def open_folder_command(shown_path: str) -> str | list[str] | None:
         if config_module.on_mac():
             return [*_FINDER, str(path)]
         if config_module.on_linux():
-            return ["xdg-open", str(path)]
+            return ["xdg-open", str(path.absolute())]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer "{path}"'
     return None

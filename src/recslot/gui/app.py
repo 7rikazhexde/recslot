@@ -4,7 +4,6 @@ import asyncio
 import os
 import queue
 import re
-import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -63,6 +62,7 @@ from recslot.gui.session import (
     shows,
     shows_source,
     split_link,
+    start_file_manager,
     typed_path,
 )
 from recslot.gui.timecheck import Check, Mark, check_duration, check_end, check_start
@@ -1748,7 +1748,7 @@ class RecslotApp:
             self.page.update()
             return
         try:
-            subprocess.Popen(command)  # on Windows a string: explorer parses /select, itself
+            start_file_manager(command)
         except OSError as exc:
             self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()
@@ -1762,7 +1762,7 @@ class RecslotApp:
             self.page.update()
             return
         try:
-            subprocess.Popen(command)  # on Windows a string, quoted like the one of _reveal
+            start_file_manager(command)
         except OSError as exc:
             self._log(t("gui.log.explorer_failed", error=exc), "warn")
             self.page.update()

@@ -20,8 +20,9 @@ from recslot.cli import build_parser, choose_window, cmd_windows, main, resolve_
 from recslot.config import Config, RecorderConfig, recorders, videos_folder
 from recslot.crop import CropJob, Cropper, CropRect, VideoInfo
 from recslot.ffrecord import CaptureOptions
+from recslot.gui import session
 from recslot.gui.linuxpicker import LinuxPicker
-from recslot.gui.session import open_folder_command, reveal_command
+from recslot.gui.session import open_folder_command, reveal_command, start_file_manager
 from recslot.i18n import set_language, t
 from recslot.portal import SCREEN, WINDOW, Cast, TokenStore, on_wayland, open_cast
 from recslot.screens import Display, Window, WindowTarget
@@ -96,6 +97,65 @@ class TestSystem:
         video.write_bytes(b"v")
         opened = ["xdg-open", str(tmp_path)]
         assert reveal_command(str(video)) == open_folder_command(str(tmp_path)) == opened
+
+    @pytest.mark.parametrize(
+        ("wsl", "missing", "expected"),
+        [
+            (True, (), ["explorer.exe"]),
+            (True, ("explorer.exe",), ["explorer.exe", "xdg-open"]),
+            (False, (), ["xdg-open"]),
+        ],
+    )
+    def test_which_file_manager(
+        self,
+        linux: None,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        wsl: bool,
+        missing: tuple[str, ...],
+        expected: list[str],
+    ) -> None:
+        """Checks: a folder with quotes and spaces in its name in WSL, in WSL without programs of
+            Windows, and on Ubuntu.
+        Expected: Explorer, with the folder as its working directory only; then xdg-open, with the
+            name as one argument.
+        """
+        folder = tmp_path / "a 'b' $(c); d"
+        folder.mkdir()
+        calls: list[tuple[list[str], Any]] = []
+
+        def popen(command: list[str], cwd: str | None = None) -> None:
+            calls.append((command, cwd))
+            if Path(command[0]).name in missing:
+                raise PermissionError
+
+        monkeypatch.setattr(session, "_on_wsl", lambda: wsl)
+        monkeypatch.setattr(session.shutil, "which", lambda name: None)
+        monkeypatch.setattr(session.subprocess, "Popen", popen)
+        command = open_folder_command(str(folder))
+        assert command is not None
+        start_file_manager(command)
+        known = {"explorer.exe": (["."], str(folder)), "xdg-open": ([str(folder)], None)}
+        assert [(Path(c[0]).name, c[1:], cwd) for c, cwd in calls] == [
+            (name, *known[name]) for name in expected
+        ]
+
+    @pytest.mark.parametrize(("wsl", "word"), [(True, "wsl.conf"), (False, "xdg-utils")])
+    def test_no_file_manager(
+        self, linux: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wsl: bool, word: str
+    ) -> None:
+        """Checks: opening a folder where neither Explorer nor xdg-open can be started.
+        Expected: the error says what to change in WSL, and what to install on Ubuntu.
+        Notes: seen on Ubuntu 26.04 in WSL, which has no xdg-open.
+        """
+
+        def popen(command: list[str], cwd: str | None = None) -> None:
+            raise FileNotFoundError(command[0])
+
+        monkeypatch.setattr(session, "_on_wsl", lambda: wsl)
+        monkeypatch.setattr(session.subprocess, "Popen", popen)
+        with pytest.raises(OSError, match=word):
+            start_file_manager(["xdg-open", str(tmp_path)])
 
     def test_crop_without_a_gpu(self, linux: None, tmp_path: Path) -> None:
         """Checks: a crop where the GPU does not work.
