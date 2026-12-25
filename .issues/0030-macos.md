@@ -273,7 +273,7 @@ To check:
       prompt). Done by the user, 2026-12-24
 - [x] On Windows: `--window TITLE` with input from `NUL` and several matches was taken as cancelled
       (exit code 3), not as an error: `choose_window` asked `sys.stdin.isatty()`, which is true for
-      `NUL`. A known issue of 0.9.0. Fixed after it: `choose_window` asks `ConsolePrompter`, which
+      `NUL`. A known issue of 0.9.0. Fixed in 0.10.0: `choose_window` asks `ConsolePrompter`, which
       knows `NUL`. Tried by Claude on a Windows PC, 2026-12-24: two matches on the screen end with
       the error; with one of them minimized, the other is recorded
 - [ ] On Windows, not tried before 0.9.0: `recslot stop` while waiting, a recording with NVIDIA
