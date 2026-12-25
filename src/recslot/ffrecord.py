@@ -64,6 +64,8 @@ H264_MAX_WIDTH = 4096
 SOUND_TOLERANCE = 0.05
 # Sound kept until the first picture tells where the recording begins.
 SOUND_KEPT_SECONDS = 10.0
+# The times of so many pictures are kept, more than can come while the recording ends.
+PICTURES_KEPT = 20 * FPS
 # Not extensions of videos, so nothing takes the parts for finished recordings.
 VIDEO_PART = ".recslot-video"
 SOUND_PART = ".recslot-sound"
@@ -258,7 +260,7 @@ class FfmpegRecorder:
         self._reader: threading.Thread | None = None
         self._first = threading.Event()
         self._origin: float | None = None
-        self._last_picture = 0.0  # seconds from the start
+        self._pictures: deque[float] = deque(maxlen=PICTURES_KEPT)  # seconds from the start
         self._errors: deque[str] = deque(maxlen=3)
         self._over = threading.Event()  # no more looks for a black part
 
@@ -528,7 +530,7 @@ class FfmpegRecorder:
                     self._errors.append(line)
                 continue
             at = float(match[1])
-            self._last_picture = at
+            self._pictures.append(at)
             if self._origin is None:
                 self._origin = now - at
                 if self._track is not None:
@@ -560,7 +562,7 @@ class FfmpegRecorder:
         if self._capture is not None:
             self._capture.stop()
         self._end_encoder()
-        length = ended_at - self._origin if self._origin is not None else self._last_picture
+        length = ended_at - self._origin if self._origin is not None else 0.0
         self.path = self._join(length)
         return self.path
 
@@ -607,10 +609,10 @@ class FfmpegRecorder:
         with_sound = self._capture is not None and _size(sound) > 0
         if with_sound:
             command += ["-f", "matroska", "-i", str(sound), "-map", "0:v:0", "-map", "1:a:0"]
-        # The last picture stays until the end of the recording.
-        last = self._last_picture
-        hold = max(0.0, length - last)
-        still = f"if(gte(PTS*TB,{last - 0.002:.4f}),{hold:.4f}/TB,DURATION)"
+        # The last picture stays until the end of the recording. That is not always the last one
+        # that came: ffmpeg takes a moment to end, and a window can change meanwhile.
+        last = max((at for at in list(self._pictures) if at < length - 0.002), default=0.0)
+        still = f"if(gte(PTS*TB,{last - 0.002:.4f}),max(1,{length:.4f}/TB-PTS),DURATION)"
         command += ["-c", "copy", "-bsf:v", f"setts=duration='{still}'"]
         command += ["-t", f"{length:.3f}"]  # without the pictures that came while ending
         # No time limit: a long recording takes as long as copying the file.

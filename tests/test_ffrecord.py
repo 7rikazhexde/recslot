@@ -417,6 +417,46 @@ class TestStart:
         assert made._stem == "recslot 2026-12-22 21.00.00 (1)"
 
 
+class TestJoin:
+    @pytest.mark.parametrize(
+        ("pictures", "last"),
+        [
+            ([0.0, 0.1, 1.0], 1.0),
+            ([0.0, 0.1, 1.0, 5.4, 5.5], 1.0),
+            ([0.0, 0.1, 1.0, 4.9995], 1.0),
+            ([0.0, 5.3], 0.0),
+        ],
+    )
+    def test_the_last_picture_is_held(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        pictures: list[float],
+        last: float,
+    ) -> None:
+        """Checks: a still picture until the stop after 5 s, also when others came while ffmpeg
+            ended or right at the stop.
+        Expected: the last picture before the stop is held until 5 s, not one that came later;
+            otherwise the recording would end where the picture began to stand still.
+        """
+        commands: list[list[str]] = []
+
+        def run(command: list[str], timeout: float | None) -> "subprocess.CompletedProcess[str]":
+            commands.append(command)
+            Path(command[-1]).write_bytes(b"mp4")
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        monkeypatch.setattr("recslot.ffrecord._run", run)
+        made = recorder(tmp_path, CaptureOptions(sound=False))
+        made._stem = "demo"
+        made._pictures.extend(pictures)
+        assert made._join(5.0) == tmp_path / "demo.mp4"
+        [command] = commands
+        held = command[command.index("-bsf:v") + 1]
+        assert f"gte(PTS*TB,{last - 0.002:.4f}),max(1,5.0000/TB-PTS)" in held
+        assert command[command.index("-t") + 1] == "5.000"
+
+
 class TestTools:
     def test_no_ffmpeg(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Checks: no ffmpeg on the PC.
