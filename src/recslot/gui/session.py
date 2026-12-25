@@ -516,6 +516,7 @@ class RunSession:
         self._thread: threading.Thread | None = None
         # The file of the current or last recording, for display only.
         self.recording_file: Path | None = None
+        self._growing: Path | None = None
         # Those of the reservations before it, until the list is cleared.
         self.earlier_recordings: list[Path] = []
         # How the reservation of each of these files ended.
@@ -529,6 +530,15 @@ class RunSession:
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def growing(self) -> Path | None:
+        """The file recslot itself records into, until the run has ended; for display only."""
+        if not self.running or self._runner is None or self.recording_file is not None:
+            return None
+        # None again once it is saved, while it is still being moved.
+        self._growing = self._runner.writing or self._growing
+        return self._growing
 
     def start(self, form: FormValues) -> None:
         """Validate the form and start the run thread. Raises FormError on bad input."""
@@ -557,6 +567,7 @@ class RunSession:
         if self.recording_file is not None:
             self.earlier_recordings.append(self.recording_file)
         self.recording_file = None
+        self._growing = None
         self._finder = None
         self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir
         self._runner = runner if form.recorder != NVIDIA else None

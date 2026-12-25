@@ -100,6 +100,7 @@ class FakeSession:
         self.calls: list[str] = []
         self.shown = Progress(None, None, None, None)
         self.recording_file: Path | None = None
+        self.growing: Path | None = None
         self.earlier_recordings: list[Path] = []
         self.recording_outcomes: dict[Path, Outcome] = {}
 
@@ -618,6 +619,34 @@ class TestRecordingFile:
 
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
+
+    def test_a_recording_of_recslot_itself_is_listed(self, app: App, tmp_path: Path) -> None:
+        """Checks: a file that recslot itself records into, then the saved recording.
+        Expected: listed under the name it is saved with and the size so far; one line, with a file
+            button, once it is saved.
+        Notes: ffmpeg writes the picture to a file with another ending first.
+        """
+        gui = app.app
+        growing, video = (
+            tmp_path / "recslot 21.00.00.recslot-video",
+            tmp_path / "recslot 21.00.00.mp4",
+        )
+        growing.write_bytes(b"x" * 2048)
+        app.session.running = True
+        app.session.growing = growing
+        gui._drain()
+        row = gui.queue_view._rows[video]
+        assert row.name == video.name
+        assert row.state.value == t("gui.queue.recording", size="2.0 KB")
+        assert not row.file_button.visible
+
+        growing.rename(video)
+        app.session.running, app.session.growing = False, None
+        app.session.recording_file = video
+        gui._drain()
+        assert gui.queue_view._rows == {video: row}
+        assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
+        assert row.file_button.visible
 
     def test_earlier_recordings_stay_until_cleared(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path

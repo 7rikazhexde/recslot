@@ -464,9 +464,9 @@ class TestPanel:
 
     def test_wayland(self, wayland: None, tmp_path: Path) -> None:
         """Checks: the form on Wayland: a screen, the same after one was chosen before, chosen
-            anew, and a window.
+            anew and recorded, and a window.
         Expected: no lists, but what the dialog will ask; the button only where a choice is kept,
-            and pressing it forgets that.
+            also right after the first recording, and pressing it forgets that.
         """
         from recslot.gui.session import FormValues
 
@@ -479,6 +479,9 @@ class TestPanel:
         assert tokens.read() == "" and not panel.choose_again.visible
         assert panel.dialog_note.value == t("gui.recorder.dialog_screen")
         assert panel.fill(FormValues()).window is None
+        assert not panel.refresh()
+        tokens.write("chosen while reserving")
+        assert panel.refresh() and panel.choose_again.visible
         panel.kind.selected = ["window"]
         panel._select_kind(None)
         assert not panel.window.visible

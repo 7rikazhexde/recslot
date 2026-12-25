@@ -59,6 +59,7 @@ class Recording:
 
     path: Path
     state: RecordingState
+    growing: Path | None = None  # while it is not yet saved under its name
 
 
 def box_height(jobs: list[JobStatus], limit: int, recordings: int = 0) -> int:
@@ -220,8 +221,10 @@ class _Row:
     def show_recording(self, recording: Recording) -> None:
         self.icon.icon, self.icon.color = _RECORDING_ICONS[recording.state]
         exists = recording.path.is_file()
-        if exists:  # --output moves it away, possibly before the run ends
-            self.size = format_size(recording.path)
+        file = recording.path if exists else recording.growing
+        if file is not None and file.is_file():
+            # --output moves it away, possibly before the run ends
+            self.size = format_size(file)
         if self.size:
             self.state.value = t(f"gui.queue.{recording.state.value}", size=self.size)
         self._show_file(exists, recording.state.finished)

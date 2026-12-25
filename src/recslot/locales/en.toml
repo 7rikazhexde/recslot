@@ -803,13 +803,12 @@ sound_hint = "The windows and tabs of one program cannot be recorded with separa
 no_sound = "None"
 mute = "Mute the Mac while recording"
 mute_hint = "Only the speakers or headphones are silent: the recording has the sound. It comes back when the recording ends"
-
-# The words for a Mac: used there in place of the message with the same key.
 dialog_screen = "A dialog of the system asks which screen to record when you make the reservation."
 dialog_same_screen = "The screen chosen last is recorded."
 dialog_window = "A dialog of the system asks which window to record when you make the reservation."
 choose_again = "Choose another screen"
 
+# The words for a Mac: used there in place of the message with the same key.
 [mac.gui.about]
 description = "Schedules screen recordings with ScreenCaptureKit, then crops and resizes them."
 

@@ -268,7 +268,11 @@ class RecorderPanel:
 
     def refresh(self, force: bool = False) -> bool:
         """Follow windows being opened and closed; True if the list changed."""
-        if not self.records_itself or not self._with_window or self._by_dialog:
+        if self._by_dialog:  # a screen may have been chosen since
+            before_note = self.dialog_note.value
+            self._show_dialog_note()
+            return self.dialog_note.value != before_note
+        if not self.records_itself or not self._with_window:
             return False
         now = self._monotonic()
         if not force and now < self._next_refresh:

@@ -1662,6 +1662,10 @@ class RecslotApp:
         if self.session.recording_file is not None:
             paths.append(self.session.recording_file)
         recordings = [Recording(path, self._recording_state(path)) for path in paths]
+        growing = self.session.growing
+        if growing is not None:  # recslot records itself
+            state = RecordingState.SAVING if self.saving else RecordingState.RECORDING
+            recordings.append(Recording(growing.with_suffix(".mp4"), state, growing))
         self.queue_view.show(
             self.session.crop_queue.snapshot(), recordings, self.log_open and self.short
         )

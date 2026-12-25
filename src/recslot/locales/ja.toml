@@ -802,13 +802,12 @@ sound_hint = "同じアプリのウインドウやタブの音は、分けて録
 no_sound = "なし"
 mute = "録画中は Mac の音を消す"
 mute_hint = "スピーカーやイヤホンの音だけを消します。録画には音が入ります。録画が終わると元に戻します"
-
-# The words for a Mac: used there in place of the message with the same key.
 dialog_screen = "予約すると、録画する画面を選ぶダイアログが開きます。"
 dialog_same_screen = "前回選んだ画面を録画します。"
 dialog_window = "予約すると、録画するウインドウを選ぶダイアログが開きます。"
 choose_again = "画面を選び直す"
 
+# The words for a Mac: used there in place of the message with the same key.
 [mac.gui.about]
 description = "ScreenCaptureKit で画面の録画を予約し、録画のあとに crop処理と resize処理をするツールです。"
 
