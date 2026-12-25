@@ -52,6 +52,7 @@ An NVIDIA GPU is not needed. With one, recslot records 60 pictures a second; wit
 the work, at 30 pictures a second.
 
 :::note[Linux support is experimental]
+
 - **Supported**: the standard desktop of Ubuntu (GNOME), with Wayland or X11. Other distributions and desktops
   are not supported.
 - **Possible problems**: recslot has not been verified on a physical Ubuntu PC yet. Make a short recording before
