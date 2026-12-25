@@ -54,12 +54,19 @@ video area already makes recslot look at that area only.
 - One warning for each recording. Discord gets it also when only `start` or `complete` is
   chosen, as `warn` is off by default.
 - Tried by Claude with ffmpeg on Linux and made-up pictures, 2026-12-25: a black area in a
-  page, a page in `#0f0f0f`, bars of a film. Not tried: a real window on Windows, a real
-  protected video, and what the second ffmpeg costs while recording.
+  page, a page in `#0f0f0f`, bars of a film.
+- Tried by Claude on a Windows PC with ffmpeg, 2026-12-25, on pages in a browser window:
+  - One warning for a black part in a moving page, and for one that came 10 s after the start
+    (61 s after the start). None for a bright and for a dark page.
+  - A video protected with Widevine in Edge: black, with the warning. One with PlayReady turned
+    black about 2 s after the start; the recording of 12 s was over before the next look.
+  - The looks did not slow the recording: 59.4 pictures a second, at most 33 ms apart.
+  - A still page gave no warning: ffmpeg sends its only picture and then does not end, and the
+    picture was thrown away. The picture is taken as soon as it is complete now.
 
 ## Tasks
 
 - [x] Decide how to judge
 - [x] Look again during the recording (Windows)
 - [x] Warning, tests and documentation
-- [ ] Try it with real protected videos and with dark programs
+- [x] Try it with real protected videos and with a dark page

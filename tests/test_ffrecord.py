@@ -5,6 +5,7 @@ the commands are only looked at.
 
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -310,9 +311,10 @@ class TestBlackPart:
         assert asked == []
 
     def test_a_picture_of_ffmpeg(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Checks: _look with a program in place of ffmpeg that writes a whole picture, half of
-            one, and nothing for too long; with a crop region.
-        Expected: the cells of the first, None for the others; the region is cut out.
+        """Checks: _look with a program in place of ffmpeg that writes a whole picture, one and
+            then does not end, half of one, and nothing for too long; with a crop region.
+        Expected: the cells of the first two, None for the others; the region is cut out.
+        Notes: ffmpeg does not end after the picture of a still window (seen on Windows).
         """
         real = subprocess.Popen
         commands: list[list[str]] = []
@@ -329,6 +331,10 @@ class TestBlackPart:
         write = "import sys; sys.stdout.buffer.write(bytes({}))"
         code = write.format(size)
         assert made._look(made._source()) == ((True,) * COLUMNS,) * ROWS
+        code = write.format(size) + "; sys.stdout.flush(); import time; time.sleep(30)"
+        began = time.monotonic()
+        assert made._look(made._source()) == ((True,) * COLUMNS,) * ROWS
+        assert time.monotonic() - began < 10
         code = write.format(size // 2)
         assert made._look(made._source()) is None
         code = "import time; time.sleep(30)"

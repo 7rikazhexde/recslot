@@ -58,7 +58,9 @@ possible to draw a frame once and then move its edges, as in OBS.
   field after the first one. An unseen read-only text field inside it has the focus instead.
 - A held key is noticed while the mouse drags. Tried by Claude in the real Flet window on Linux
   with a made-up video, 2026-12-24: every row of the table, Ctrl, held arrow keys, typing in the
-  fields, and the slider. Not tried: Windows, and ⌘ on a Mac.
+  fields, and the slider.
+- Tried by Claude on a Windows PC, 2026-12-25, with the same result. The help text fits at the
+  smallest size of the window. Not tried: ⌘ on a Mac.
 
 ## Notes
 

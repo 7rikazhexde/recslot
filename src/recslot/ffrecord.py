@@ -389,15 +389,25 @@ class FfmpegRecorder:
         except OSError:
             return None
         end_with_recslot(process)
-        try:
-            data, _ = process.communicate(timeout=PART_TIMEOUT)
-        except subprocess.TimeoutExpired:
+        size = width * height * 4
+        pictures: list[bytes] = []
+        output = process.stdout
+        assert output is not None
+        # A still window gives one picture, and ffmpeg then waits for the next one before it ends.
+        # So it is not waited for: the picture is complete once all its bytes are there.
+        reader = threading.Thread(
+            target=lambda: pictures.append(output.read(size)), name="recslot-part", daemon=True
+        )
+        reader.start()
+        reader.join(PART_TIMEOUT)
+        with contextlib.suppress(OSError):
             process.kill()
-            process.communicate()
+        process.wait()
+        reader.join(5)
+        output.close()
+        if not pictures or len(pictures[0]) != size:
             return None
-        if len(data) != width * height * 4:
-            return None
-        return blackpart.black_cells(data, width * 4, 0, 0, width, height)
+        return blackpart.black_cells(pictures[0], width * 4, 0, 0, width, height)
 
     def _keep_looking(self, source: _Source) -> None:
         """While recording, in a thread of its own: the stop must never wait for a look."""
