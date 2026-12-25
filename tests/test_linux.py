@@ -23,7 +23,7 @@ from recslot.gui.session import open_folder_command, reveal_command
 from recslot.i18n import set_language, t
 from recslot.portal import SCREEN, WINDOW, Cast, TokenStore, on_wayland, open_cast
 from recslot.screens import Display, Window, WindowTarget
-from recslot.waylandrecord import Area, WaylandRecorder, filled
+from recslot.waylandrecord import Area, WaylandRecorder, filled, window_area
 from recslot.x11record import X11Recorder
 
 PLAYER = Window(10, "demo.mp4 - Player", "player", 100, 1281, 721)
@@ -325,6 +325,21 @@ class TestWayland:
         self.recorder(tmp_path, desktop)._open_cast()
         assert desktop.asked[2:] == [(SCREEN, "token2")]
 
+    def test_a_used_token_is_not_kept(self, tmp_path: Path) -> None:
+        """Checks: a kept screen that the desktop does not open again, with nothing chosen instead.
+        Expected: an error; the token, which works once, is gone.
+        """
+        desktop = Desktop()
+        self.recorder(tmp_path, desktop)._open_cast()
+
+        def refuse(kind: int, token: str) -> Cast:
+            raise CaptureError("not_chosen")
+
+        desktop.choose = refuse  # type: ignore[method-assign]
+        with pytest.raises(CaptureError):
+            self.recorder(tmp_path, desktop)._open_cast()
+        assert TokenStore(tmp_path / "state").read() == ""
+
     def test_a_window_is_chosen_each_time(self, tmp_path: Path) -> None:
         """Checks: two reservations for a window.
         Expected: the dialog comes both times, and no token is kept.
@@ -349,6 +364,54 @@ class TestWayland:
         assert filled(bytes(data), width, height) == Area(2, 1, 5, 3, 8, 6)
         assert filled(bytes(len(data)), width, height) is None
 
+    def test_the_shadow_of_a_window(self) -> None:
+        """Checks: a window with a half-transparent shadow around it, and one that is itself half
+            transparent but for a small part.
+        Expected: the window without the shadow; all of the second one.
+        """
+        width, height = 1000, 600
+
+        def picture(window: int, solid: tuple[int, int, int, int]) -> bytes:
+            rows = []
+            for y in range(height):
+                line = bytearray(width)
+                if 90 <= y < 510:
+                    line[90:910] = bytes([40]) * 820
+                if 100 <= y < 500:
+                    line[100:900] = bytes([window]) * 800
+                left, top, right, bottom = solid
+                if top <= y < bottom:
+                    line[left:right] = b"\xff" * (right - left)
+                rows.append(b"".join(bytes((9, 9, 9, a)) for a in line))
+            return b"".join(rows)
+
+        shadowed = picture(255, (100, 100, 900, 500))
+        assert window_area(shadowed, width, height) == Area(100, 100, 800, 400, width, height)
+        terminal = picture(200, (100, 100, 900, 130))
+        assert window_area(terminal, width, height) == Area(90, 90, 820, 420, width, height)
+
+    def test_the_desktop_ends_it(self, tmp_path: Path) -> None:
+        """Checks: a recording whose window is closed: the desktop ends the sharing, while GStreamer
+            repeats the last picture.
+        Expected: ended.
+        """
+        recorder = self.recorder(tmp_path, Desktop(), window=True)
+
+        class Running:
+            def poll(self) -> None: ...
+
+        class Shared:
+            over = False
+
+            def closed(self) -> bool:
+                return self.over
+
+        shared = Shared()
+        recorder._video, recorder._cast = Running(), shared
+        assert not recorder.ended()
+        shared.over = True
+        assert recorder.ended()
+
     @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
     def test_the_rest_is_cut_off(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """Checks: the command for GStreamer for a window of 5 x 3 in a picture of 8 x 6.
@@ -371,6 +434,9 @@ class TestWayland:
         source = waylandrecord._Source("", 5, 3)
         pipe = Path(recorder._send_pictures(source))
         assert {"left=2", "top=1", "right=2", "bottom=3"} <= set(made[0])
+        # 4 dots wide, but a line ends at a multiple of 8.
+        assert "right=-4" in made[0]
+        assert recorder._picture_args(source, None)[1].startswith("[0:v]crop=4:2:0:0,")
         assert pipe.stat().st_mode & 0o777 == 0o600
         assert pipe.parent.stat().st_mode & 0o777 == 0o700
         recorder.release()

@@ -26,11 +26,17 @@ from recslot.portal import SCREEN, WINDOW, Cast, TokenStore, open_cast
 from recslot.pulse import PulseCapture
 from recslot.x11record import encode_args, find_encoder, picture_rate
 
-ELEMENTS = ("pipewiresrc", "videoconvert", "videoscale", "videocrop", "matroskamux")
+ELEMENTS = ("pipewiresrc", "videoconvert", "videoscale", "videocrop", "videobox", "matroskamux")
 REPEAT_MS = 200  # how long a picture may stand still before it is sent again
 SIZE_TIMEOUT = 8.0
 END_TIMEOUT = 2.0  # for GStreamer to end by itself
+# GStreamer ends each line of a picture at a multiple of this, and ffmpeg does not know of the gap.
+WIDTH_STEP = 8
 _SIZE = re.compile(r"caps = video/x-raw.*?width=\(int\)(\d+).*?height=\(int\)(\d+)")
+
+
+_SOLID_ONLY = bytes(255 * [0] + [255])
+SHADOW = 200  # dots on both sides together, on a display with a scale of 2
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,21 @@ class Area:
     height: int
     whole_width: int
     whole_height: int
+
+
+def window_area(data: bytes, width: int, height: int) -> Area | None:
+    """Where the window is in a BGRA picture, or None if there is none.
+
+    Its shadow is in the picture too, half transparent. A window may be that itself, such as a
+    terminal: then the shadow stays.
+    """
+    everything = filled(data, width, height)
+    solid = filled(data.translate(_SOLID_ONLY), width, height)
+    if everything is None or solid is None:
+        return everything
+    most = solid.width * 4 > everything.width * 3 and solid.height * 4 > everything.height * 3
+    small = max(everything.width - solid.width, everything.height - solid.height) <= SHADOW
+    return solid if most or small else everything
 
 
 def filled(data: bytes, width: int, height: int) -> Area | None:
@@ -61,6 +82,11 @@ def filled(data: bytes, width: int, height: int) -> Area | None:
     if not rows:
         return None
     return Area(left, rows[0], right - left, rows[-1] + 1 - rows[0], width, height)
+
+
+def _unboxed(source: _Source) -> str:
+    """The filter that takes off again what ``videobox`` added to the width."""
+    return f"crop={source.width // 2 * 2}:{source.height // 2 * 2}:0:0"
 
 
 class WaylandRecorder(FfmpegRecorder):
@@ -131,7 +157,13 @@ class WaylandRecorder(FfmpegRecorder):
         token = cast.token if cast is not None else "" if windows else self._tokens.read()
         if cast is not None:
             cast.close()
-        self._cast = cast = self._choose(WINDOW if windows else SCREEN, token)
+        try:
+            self._cast = cast = self._choose(WINDOW if windows else SCREEN, token)
+        except CaptureError:
+            self._cast = None
+            if token and not windows:
+                self._tokens.forget()  # it works once, and was used
+            raise
         if not windows and cast.token:
             self._tokens.write(cast.token)
         return cast
@@ -170,9 +202,13 @@ class WaylandRecorder(FfmpegRecorder):
             raise CaptureError("no_picture")
         width, height = int(found[1]), int(found[2])
         whole = Area(0, 0, width, height, width, height)
-        return (filled(data, width, height) or whole) if cast.kind == WINDOW else whole
+        return (window_area(data, width, height) or whole) if cast.kind == WINDOW else whole
 
     # ------------------------------------------------------------- pictures
+
+    def ended(self) -> bool:
+        """Also when the desktop ended it: the window was closed, or the sharing was stopped."""
+        return super().ended() or (self._cast is not None and self._cast.closed())
 
     def _send_pictures(self, source: _Source) -> str:
         """Have GStreamer send the picture; returns the named pipe that ffmpeg is to read."""
@@ -194,6 +230,7 @@ class WaylandRecorder(FfmpegRecorder):
             *("videoconvert", "!", "videoscale", "add-borders=true", "!"),
             f"video/x-raw,format=I420,colorimetry=bt709,width={width},height={height},"
             "pixel-aspect-ratio=1/1",
+            *("!", "videobox", f"right=-{-width % WIDTH_STEP}"),
             *("!", "matroskamux", "streamable=true", "!"),
             *("filesink", f"location={pipe}", "buffer-mode=unbuffered"),
         )
@@ -244,7 +281,7 @@ class WaylandRecorder(FfmpegRecorder):
             sender.wait()
 
     def _picture_args(self, source: _Source, rate: int | None) -> tuple[list[str], str]:
-        return self._read(self._send_pictures(source)), "[0:v]format=bgra"
+        return self._read(self._send_pictures(source)), f"[0:v]{_unboxed(source)},format=bgra"
 
     @staticmethod
     def _read(pipe: str) -> list[str]:
@@ -255,7 +292,7 @@ class WaylandRecorder(FfmpegRecorder):
         # The desktop may give more pictures than are wanted. Those too close to the last one go.
         apart = 0.9 / picture_rate(self._gpu)
         graph = (
-            f"[0:v]select='isnan(prev_selected_t)+gte(t-prev_selected_t,{apart:.4f})',"
+            f"[0:v]{_unboxed(source)},select='isnan(prev_selected_t)+gte(t-prev_selected_t,{apart:.4f})',"
             "showinfo=checksum=0"
         )
         return [
