@@ -212,7 +212,7 @@ processes = ["obs64.exe"]
   省略すると、`nvcontainer.exe`（NVIDIA App）を使います。
 
 上の例は、名前の形が NVIDIA App と違う録画ソフトとして、OBS Studio（`obs64.exe`）を想定した設定です。
-OBS Studio での動作は確かめていません。
+OBS Studio には正式に対応していません。
 ほかの録画ソフトを使う場合は、ホットキー（`hotkey`）と録画の保存先（`watch_dir`）も、その録画ソフトに合わせてください。
 
 ## recslot が作るファイル

@@ -205,8 +205,8 @@ processes = ["obs64.exe"]
 - **`processes`**: the programs that keep a recording open while they write it, case-insensitive.
   An empty list skips this check. Left out, `nvcontainer.exe` (NVIDIA App) is used.
 
-The example above is meant for OBS Studio (`obs64.exe`), whose file names differ from NVIDIA App's;
-it has not been tried with OBS Studio. With another recorder, also set the hotkey (`hotkey`) and
+The example above is for OBS Studio (`obs64.exe`), whose file names differ from NVIDIA App's.
+OBS Studio is not officially supported. With another recorder, also set the hotkey (`hotkey`) and
 the recording folder (`watch_dir`) to match it.
 
 ## Files recslot makes

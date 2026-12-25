@@ -51,10 +51,13 @@ These are the main differences between the systems.
 An NVIDIA GPU is not needed. With one, recslot records 60 pictures a second; without one, the CPU does
 the work, at 30 pictures a second.
 
-:::note[Linux is new]
-Recording was checked on Ubuntu 24.04 with GNOME (Wayland) and with X11, in a test environment without a real
-screen. Other distributions and desktops may work, but have not been tried. Windows Subsystem for Linux (WSL)
-has no Ubuntu desktop to record.
+:::note[Linux support is experimental]
+- **Supported**: the standard desktop of Ubuntu (GNOME), with Wayland or X11. Other distributions and desktops
+  are not supported.
+- **Possible problems**: recslot has not been verified on a physical Ubuntu PC yet. Make a short recording before
+  an important one.
+- **WSL**: Windows Subsystem for Linux cannot be used for recording, as it has no Ubuntu desktop.
+
 :::
 
 ## Distribution

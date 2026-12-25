@@ -104,7 +104,7 @@ GUI でも CLI でも、次の処理に `ffmpeg` と `ffprobe` を使います�
 ### Windows の場合
 
 [ffmpeg のダウンロードページ](https://ffmpeg.org/download.html)から入手し、`bin` フォルダを `PATH` に追加してください。
-動作は、[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の release full build 9.1 で確かめています。
+[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の release full build 9.1 で動作します。
 
 `ffmpeg` が GPU でのエンコードに対応しているかを確かめます。
 `h264_nvenc` が表示されれば、対応しています。
@@ -123,7 +123,7 @@ ffmpeg -hide_banner -filters | Select-String gfxcapture
 ### macOS の場合
 
 [Homebrew](https://brew.sh/ja/) でインストールします。
-動作は、ffmpeg 9.1 で確かめています。
+ffmpeg 9.1 で動作します。
 
 ```sh
 brew install ffmpeg

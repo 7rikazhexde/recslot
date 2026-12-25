@@ -175,7 +175,7 @@ On Linux, two things are different:
   rectangle and windows on macOS have rounded corners. This is how macOS works. Leave them out with a
   [crop area a little inside](/recslot/gui/crop-and-resize/#why-the-corners-are-black).
 - **Locked screen (macOS)**: a locked Mac may not be recorded. Do not lock it until the recording has ended.
-- **Locked screen (Linux)**: this has not been tried yet. Do not lock the screen until the recording has ended.
+- **Locked screen (Linux)**: a locked screen may not be recorded. Do not lock the screen until the recording has ended.
 
 ## Files during a recording
 
