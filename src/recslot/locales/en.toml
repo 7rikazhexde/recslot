@@ -196,6 +196,8 @@ mention_hint = "<@user ID>"
 new_url = "New webhook URL"
 new_url_hint = "Only to change it"
 remove_url = "Delete the saved webhook URL (when you press Save)"
+url_by_hand = "Set the webhook URL in the RECSLOT_DISCORD_WEBHOOK_URL environment variable."
+token_by_hand = "Set the bot token in the RECSLOT_DISCORD_BOT_TOKEN environment variable."
 remove_bot = "Delete the saved bot token and user ID (when you press Save)"
 url_env = "Environment variable: {url}"
 url_file = "config.toml: {url} (the environment variable wins)"
@@ -244,6 +246,7 @@ title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"
 
 [gui.dialog]
+missing = "The dialog for choosing files and folders cannot be opened. On Ubuntu, install it with sudo apt install xdg-desktop-portal-gtk. You can also type the path into the field."
 save_folder = "Folder to save recordings in"
 output = "Move to"
 video = "Video to process"
@@ -864,10 +867,14 @@ description = "Schedules screen recordings with ffmpeg, then crops and resizes t
 [linux.gui.log]
 explorer_failed = "Could not open the file manager: {error}"
 
+[linux.gui.crop]
+video_target = "Videos to process (file or folder)"
+
 [linux.gui.queue]
 show_file = "Open the folder of {name}"
 
 [linux.gui.settings]
+remove_bot = "Delete the saved Discord user ID (when you press Save)"
 language_auto = "Automatic (the system)"
 
 [linux.recorder.sound]

@@ -1278,6 +1278,21 @@ class TestWindow:
         app.app._open_settings(None)  # type: ignore[arg-type]
         assert len(app.page.dialogs) == 2
 
+    def test_settings_on_linux(self, app: App, linux: None) -> None:
+        """Checks: the settings on Linux with a webhook URL and a bot token set for the user.
+        Expected: the fields for them and the boxes to delete them are hidden; the user ID is
+            shown.
+        Notes: recslot cannot save the variables there, so a field would only end in an error.
+        """
+        app.app.environment = FakeEnvironment()  # type: ignore[assignment]
+        app.app.environment.write(ENV_WEBHOOK_URL, "https://discord.com/api/webhooks/1/x")
+        app.app.environment.write(ENV_BOT_TOKEN, BOT_TOKEN)
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        dialog = app.page.dialogs[-1]
+        for name in ("new_url", "remove_url", "new_token", "remove_bot"):
+            assert labelled(dialog, t(f"gui.settings.{name}")).visible is False
+        assert labelled(dialog, t("gui.settings.bot_user_id")).visible
+
     def test_settings_on_a_mac(self, app: App, mac: None) -> None:
         """Checks: the rows of the settings on a Mac, by the fields in them.
         Expected: the hotkeys and the folder of NVIDIA App are hidden; the margin is shown.

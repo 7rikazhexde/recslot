@@ -4,6 +4,7 @@ or GStreamer runs.
 """
 
 import argparse
+import asyncio
 import os
 import sys
 from collections.abc import Callable
@@ -19,6 +20,7 @@ from recslot.cli import build_parser, choose_window, cmd_windows, main, resolve_
 from recslot.config import Config, RecorderConfig, recorders, videos_folder
 from recslot.crop import CropJob, Cropper, CropRect, VideoInfo
 from recslot.ffrecord import CaptureOptions
+from recslot.gui.linuxpicker import LinuxPicker
 from recslot.gui.session import open_folder_command, reveal_command
 from recslot.i18n import set_language, t
 from recslot.portal import SCREEN, WINDOW, Cast, TokenStore, on_wayland, open_cast
@@ -566,3 +568,38 @@ class TestPanel:
         panel._select_kind(None)
         assert panel.window.visible and len(panel.window.options) == 1
         assert panel.sound.options[0].text == t("gui.recorder.sound_pc")
+
+
+class TestPicker:
+    @pytest.mark.parametrize("method", ["pick_files", "get_directory_path"])
+    def test_no_dialogs(self, method: str) -> None:
+        """Checks: choosing a file and a folder on a system without the dialogs of a desktop.
+        Expected: nothing is chosen, and the window is told once.
+        Notes: seen on Ubuntu 26.04 in WSL, where the error of D-Bus came up instead.
+        """
+
+        class Failing:
+            async def ask(self, dialog_title: str) -> None:
+                raise RuntimeError(
+                    "org.freedesktop.DBus.Error.ServiceUnknown: The name "
+                    "org.freedesktop.portal.Desktop was not provided by any .service files"
+                )
+
+            pick_files = get_directory_path = ask
+
+        told: list[bool] = []
+        picker = LinuxPicker(Failing(), lambda: told.append(True))
+        assert not asyncio.run(getattr(picker, method)(dialog_title="x"))
+        assert told == [True]
+
+    def test_other_errors(self) -> None:
+        """Checks: a dialog that fails for another reason.
+        Expected: the error is passed on.
+        """
+
+        class Failing:
+            async def pick_files(self) -> None:
+                raise RuntimeError("closed")
+
+        with pytest.raises(RuntimeError, match="closed"):
+            asyncio.run(LinuxPicker(Failing(), lambda: None).pick_files())

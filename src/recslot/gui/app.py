@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import flet as ft
 
@@ -34,6 +35,7 @@ from recslot.discord_bot import (
 )
 from recslot.gui import macapp, taskbar
 from recslot.gui.cropselect_view import CropSelectDialog
+from recslot.gui.linuxpicker import LinuxPicker
 from recslot.gui.macpicker import MacPicker, cache_dir
 from recslot.gui.queue_view import QueueView, Recording, RecordingState
 from recslot.gui.recorder_view import RecorderPanel
@@ -132,7 +134,7 @@ SCROLLBAR_GUTTER = 16
 MIN_WIDTH = 960
 # The check mark on the chosen segment makes a selector as wide as its longest label plus the
 # mark, so without a fixed width it grows and shrinks with the choice.
-SELECTOR_WIDTH = 244
+SELECTOR_WIDTH = 268 if config_module.on_linux() else 244  # the fonts of Ubuntu are wider
 
 # What every character of a secret looks like in the settings.
 MASK = "X"
@@ -262,7 +264,11 @@ class RecslotApp:
             prompter=GuiPrompter(ask=self.ask_queue.put, dismiss=self.dismiss_queue.put),
         )
         picker = ft.FilePicker()
-        self.picker = MacPicker(picker) if config_module.on_mac() else picker
+        self.picker: Any = picker
+        if config_module.on_mac():
+            self.picker = MacPicker(picker)
+        elif config_module.on_linux():
+            self.picker = LinuxPicker(picker, lambda: self._show_error(t("gui.dialog.missing")))
         self._build(defaults_from_config(config))
         if config_error:
             self._log(t("gui.log.config_unreadable", error=config_error), "warn")
@@ -1072,6 +1078,8 @@ class RecslotApp:
         )
         env_url = self.environment.read(ENV_WEBHOOK_URL)
         env_token = self.environment.read(ENV_BOT_TOKEN)
+        # On Linux only the user can set these variables, so there are no fields for them.
+        can_save = not config_module.on_linux()
         file_url = self.config.discord.webhook_url if self.config.discord else None
         new_url = ft.TextField(
             label=t("gui.settings.new_url"),
@@ -1079,6 +1087,7 @@ class RecslotApp:
             password=True,
             obscuring_character=MASK,
             dense=True,
+            visible=can_save,
         )
 
         def remove_url_changed(e: ft.Event[ft.Checkbox]) -> None:
@@ -1089,7 +1098,7 @@ class RecslotApp:
 
         remove_url = ft.Checkbox(
             label=t("gui.settings.remove_url"),
-            visible=env_url is not None,
+            visible=can_save and env_url is not None,
             on_change=remove_url_changed,
         )
         new_token = SecretField(
@@ -1097,6 +1106,7 @@ class RecslotApp:
             t("gui.settings.new_url_hint"),
             saved=bool(env_token or self.config.bot.token),
         )
+        new_token.control.visible = can_save
         bot_user_id = SecretField(
             t("gui.settings.bot_user_id"),
             t("gui.settings.new_url_hint"),
@@ -1110,7 +1120,7 @@ class RecslotApp:
 
         remove_bot = ft.Checkbox(
             label=t("gui.settings.remove_bot"),
-            visible=bool(env_token or values.bot_user_id),
+            visible=bool((can_save and env_token) or values.bot_user_id),
             on_change=remove_bot_changed,
         )
 
@@ -1259,6 +1269,7 @@ class RecslotApp:
             _section(
                 t("gui.settings.discord"),
                 ft.Text(url_status(), size=12, selectable=False),
+                ft.Text(t("gui.settings.url_by_hand"), size=12, visible=not can_save),
                 new_url,
                 remove_url,
                 ft.Row([username, mention], spacing=8),
@@ -1280,6 +1291,7 @@ class RecslotApp:
                         ],
                         size=12,
                     ),
+                    ft.Text(t("gui.settings.token_by_hand"), size=12, visible=not can_save),
                     ft.Row(
                         [new_token.control, bot_user_id.control],
                         spacing=8,

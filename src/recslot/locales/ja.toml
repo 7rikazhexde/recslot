@@ -195,6 +195,8 @@ mention_hint = "<@ユーザー ID>"
 new_url = "新しい Webhook URL"
 new_url_hint = "変更するときだけ入力"
 remove_url = "保存済みの Webhook URL を削除する（「保存」を押すと削除）"
+url_by_hand = "Webhook URL は、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します。"
+token_by_hand = "bot トークンは、環境変数 RECSLOT_DISCORD_BOT_TOKEN で設定します。"
 remove_bot = "保存済みの bot トークンとユーザー ID を削除する（「保存」を押すと削除）"
 url_env = "環境変数: {url}"
 url_file = "config.toml: {url}（環境変数が優先）"
@@ -243,6 +245,7 @@ title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"
 
 [gui.dialog]
+missing = "ファイルやフォルダを選ぶ画面を開けません。Ubuntu では sudo apt install xdg-desktop-portal-gtk で入ります。欄にパスを直接入力することもできます。"
 save_folder = "録画の保存先フォルダ"
 output = "移動先"
 video = "処理する動画"
@@ -863,10 +866,14 @@ description = "ffmpeg で画面の録画を予約し、録画のあとに crop�
 [linux.gui.log]
 explorer_failed = "ファイルマネージャーを開けませんでした: {error}"
 
+[linux.gui.crop]
+video_target = "処理する動画かフォルダ"
+
 [linux.gui.queue]
 show_file = "フォルダを開く: {name}"
 
 [linux.gui.settings]
+remove_bot = "保存済みの Discord ユーザー ID を削除する（「保存」を押すと削除）"
 language_auto = "自動（システムの言語）"
 
 [linux.recorder.sound]
