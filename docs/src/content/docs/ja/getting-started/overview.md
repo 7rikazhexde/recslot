@@ -57,7 +57,7 @@ recslot は両方に対応しています。録画する画面の選び方が違
 
 | Ubuntu | デスクトップ |
 | --- | --- |
-| 26.04 LTS | Wayland だけ |
+| 26.04 LTS | Wayland のみ |
 | 24.04 LTS | Wayland（標準）。ログイン画面で「Ubuntu on Xorg」を選ぶと X11 |
 
 - **ほかの Linux**：Ubuntu 以外のディストリビューションと、GNOME 以外のデスクトップには対応していません。

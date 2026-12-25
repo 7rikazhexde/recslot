@@ -19,7 +19,7 @@ recslot から NVIDIA App の保存先は変えられません。
 
 recslot は、次の順で NVIDIA App の保存先を調べます。
 
-1. `--watch-dir` の指定（CLI だけ）
+1. `--watch-dir` の指定（CLI のみ）
 2. NVIDIA App のギャラリーの場所（設定 > ファイルと空きディスク領域 > ギャラリーの場所）。レジストリから自動で読み取る
 3. 設定ファイルの `watch_dir`（NVIDIA App の設定を読めない場合）
 

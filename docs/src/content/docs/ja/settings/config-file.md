@@ -166,7 +166,7 @@ GUI では、フォームに最初に表示する値になります。
 
 | 項目 | 内容 | Windows の場合 | macOS の場合 | Linux の場合 |
 | --- | --- | --- | --- | --- |
-| `name` | 録画ソフト | `"nvidia"`（省略時）か `"ffmpeg"` | `"screencapturekit"` だけ（省略できる） | `"ffmpeg"` だけ（省略できる） |
+| `name` | 録画ソフト | `"nvidia"`（省略時）か `"ffmpeg"` | `"screencapturekit"` のみ（省略できる） | `"ffmpeg"` のみ（省略できる） |
 | `folder` | recslot が録画する動画の保存先 | 省略時は `%USERPROFILE%\Videos\recslot`。NVIDIA App では使わない | 省略時は `$HOME/Movies/recslot` | 省略時は `$HOME/ビデオ/recslot`（英語の環境では `$HOME/Videos/recslot`） |
 | `sound` | 音を録るかどうか | 省略時は録る。NVIDIA App では使わない | 省略時は録る | 省略時は録る |
 | `mute` | 録画中にスピーカーの音を消すかどうか | 効かない | 省略時は消さない | 効かない |
