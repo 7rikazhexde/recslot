@@ -74,6 +74,7 @@ class DirectRecorder(Protocol):
     sound_problem: str | None
     unchecked: str | None  # why ``check`` could not look at the picture
     speaker_problem: str | None  # why they were not muted, or may still be
+    black_part: int | None  # percent of the picture that stays black; also set while recording
 
     @property
     def name(self) -> str: ...  # for the log
@@ -205,6 +206,7 @@ class Runner:
         self._direct = direct
         self._check_lead = timedelta(seconds=check_lead)
         self._pause_reported = False
+        self._black_reported = False
         # The file made by the direct recorder (before it is moved).
         self.recorded: Path | None = None
 
@@ -416,6 +418,7 @@ class Runner:
                     )
                 else:
                     self._log.event("CHECK", "the picture can be recorded" + _found(recorder))
+                self._report_black_part(recorder)
         except CaptureError as exc:
             return self._not_recorded(exc)
         if opts.watch_dir is not None:
@@ -476,7 +479,27 @@ class Runner:
         self._queue_crops()
         return outcome
 
+    def _report_black_part(self, recorder: DirectRecorder) -> None:
+        """Warn once: a protected video may be missing, but it may as well be a dark scene."""
+        if recorder.black_part is None or self._black_reported:
+            return
+        self._black_reported = True
+        self._log.clear_status()
+        self._log.event(
+            "WARN",
+            f"about {recorder.black_part}% of the picture is black in one place: a protected video "
+            "is recorded as black, but it can also be a dark scene or background; recording anyway",
+        )
+        # Also for those who chose no warnings: the recording may be worthless.
+        self._notify(
+            "warn",
+            t("notify.black_part.title"),
+            description=t("notify.black_part.body", percent=recorder.black_part),
+            also_for=frozenset({"start", "complete"}),
+        )
+
     def _watch_direct(self, recorder: DirectRecorder) -> None:
+        self._report_black_part(recorder)
         if recorder.ended():
             self._ended_early = True
             self._stopped_at = self._clock.now()

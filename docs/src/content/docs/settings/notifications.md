@@ -64,7 +64,7 @@ mention = ""
 | --- | --- |
 | `start` | Right after the recording starts: start time, planned stop, length, margin |
 | `complete` | After stopping (and moving the file): stop time, recorded length, result, moved file |
-| `warn` | Reservation cancelled because a recording seemed to be running, recording stopped early, no recording file found, recorder out of sync, the recorded window not on the screen, file not moved |
+| `warn` | Reservation cancelled because a recording seemed to be running, recording stopped early, no recording file found, recorder out of sync, the recorded window not on the screen, a part of the picture black (also posted with `start` or `complete`), file not moved |
 | `error` | An unexpected error, or a hotkey that could not be sent |
 
 With NVIDIA App on Windows, a hotkey that could not be sent is reported even when `error` is not chosen: a failed start when

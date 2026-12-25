@@ -40,6 +40,9 @@ def picture(width: int = 100, height: int = 80, dots: dict[tuple[int, int], int]
     return Picture(width, height, row, bytes(data))
 
 
+LIGHT = Picture(100, 80, 400, b"\x80" * 400 * 80)
+
+
 class FakeStream:
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -70,7 +73,7 @@ class FakeScreen:
         self.macos = 15
         self.permission = True
         self.asked = 0
-        self.pictures = [picture(dots={(50, 40): 200})]
+        self.pictures = [LIGHT]
         self.looked: list[Window | Display] = []
         self.offscreen: set[int] = set()
         self.open_windows = [BROWSER, HIDDEN]
@@ -199,7 +202,7 @@ class TestBefore:
         Expected: the first is good; the second is an error after looking several times.
         """
         recorder, screen = make(tmp_path)
-        screen.pictures = [picture(), picture(), picture(dots={(50, 40): 200})]
+        screen.pictures = [picture(), picture(), LIGHT]
         recorder.check()
         assert len(screen.looked) == 3
         screen.looked.clear()
@@ -207,6 +210,19 @@ class TestBefore:
         with pytest.raises(CaptureError) as info:
             recorder.check()
         assert info.value.key == "black" and len(screen.looked) > 3
+
+    def test_a_black_part(self, tmp_path: Path) -> None:
+        """Checks: a picture with a light dot that is black elsewhere, and one that turns light.
+        Expected: the first can be recorded and tells how much is black; the second does not.
+        """
+        recorder, screen = make(tmp_path)
+        screen.pictures = [picture(dots={(50, 40): 200})]
+        recorder.check()
+        assert recorder.black_part is not None and len(screen.looked) == 3
+        recorder, screen = make(tmp_path)
+        screen.pictures = [picture(dots={(50, 40): 200}), LIGHT]
+        recorder.check()
+        assert recorder.black_part is None and len(screen.looked) == 2
 
     def test_macos_does_not_answer(self, tmp_path: Path) -> None:
         """Checks: no picture because macOS stays silent, then one because it answers again.

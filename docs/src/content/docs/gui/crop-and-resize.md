@@ -11,8 +11,8 @@ The "Crop and resize" group sets what is done:
   the rectangle by hand. A window too small for this screen is enlarged while it is open, and gets its
   old size back afterwards. A large video is scaled down to show the whole frame. It starts from the preset selected in the drop-down (cut to the video if
   it goes outside); with "Auto detect" or no preset selected, it starts with no rectangle. Drag on the
-  frame, or type W/H/X/Y in the video's own pixels. A 4x
-  magnifier follows the cursor, the slider and buttons move through the video (5 s or one frame),
+  picture to draw a rectangle and [adjust it](#adjust-the-rectangle), or type W/H/X/Y in the video's
+  own pixels. A 4x magnifier follows the cursor or the edge that you move, the slider and buttons move through the video (5 s or one frame),
   and "Auto detect" fills in the detected rectangle to start from. "Save as preset" saves it under
   `[crop.presets]` and selects it; saving over an existing name asks for a second press.
 - These apply to the recordings of a reservation, after it ends.
@@ -27,6 +27,24 @@ The "Crop and resize" group sets what is done:
   is being processed, its unfinished output is removed and the next video starts.
 
   ![The list with one running and two waiting videos, each with an × button at its right end.](../../../assets/screenshots/queue-en.png)
+
+## Adjust the rectangle
+
+Once there is a rectangle, it can be corrected without drawing it again:
+
+| Action | Result |
+| --- | --- |
+| Drag an edge | Only that edge moves |
+| Drag a corner | The two edges at it move |
+| Drag inside the rectangle | The whole rectangle moves and keeps its size |
+| Drag outside the rectangle | A new rectangle is drawn |
+| Arrow keys | What you clicked or dragged last, an edge, a corner or the whole rectangle, moves by 1 px |
+
+- The mouse pointer shows what a drag will do, and the edges that the arrow keys move are yellow.
+- Hold Ctrl (⌘ on macOS) to only adjust: a drag outside the rectangle then moves the nearest edge
+  or corner instead of drawing a new one.
+- A click does not change the rectangle.
+- A rectangle as large as the video cannot be moved, so a drag inside it draws a new one.
 
 ## Example: keep only the video of a player's window
 

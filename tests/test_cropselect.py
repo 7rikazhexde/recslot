@@ -11,10 +11,15 @@ import pytest
 from recslot.crop import CropRect
 from recslot.cropdetect import DetectError
 from recslot.cropselect import (
+    WHOLE,
     FrameSource,
+    Grip,
     Lens,
     Scale,
     clamp_rect,
+    grip_at,
+    grip_point,
+    move_rect,
     rect_between,
     rect_text,
 )
@@ -52,6 +57,89 @@ def test_clamp_rect() -> None:
     """
     assert clamp_rect(CropRect(500, 500, 1700, 900), 1920, 1080) == CropRect(220, 180, 1700, 900)
     assert clamp_rect(CropRect(10, 10, 1920, 0), 1920, 1080) is None
+
+
+# Shown at half its size: the frame is at (200, 100) to (600, 300) on the display.
+HALF = Scale(1600, 900, 800)
+FRAME = CropRect(800, 400, 400, 200)
+
+
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    [
+        ((200, 200), Grip(-1, 0)),
+        ((608, 200), Grip(1, 0)),  # 8 px outside still counts
+        ((400, 107), Grip(0, -1)),
+        ((400, 300), Grip(0, 1)),
+        ((195, 95), Grip(-1, -1)),
+        ((600, 300), Grip(1, 1)),
+        ((400, 200), WHOLE),
+        ((609, 200), None),
+        ((400, 50), None),
+    ],
+)
+def test_what_a_drag_takes(position: tuple[float, float], expected: Grip | None) -> None:
+    """Checks: grip_at on and near the edges and corners of a frame, inside it and outside.
+    Expected: the edge or corner within 8 px of the display, the whole frame inside, and None
+        (a new frame) outside.
+    """
+    assert grip_at(HALF, FRAME, *position) == expected
+
+
+def test_only_adjusting_never_draws() -> None:
+    """Checks: grip_at with adjust_only outside the frame, and inside one that fills the video.
+    Expected: the edge or corner on that side; the whole frame.
+    """
+    assert grip_at(HALF, FRAME, 700, 200, adjust_only=True) == Grip(1, 0)
+    assert grip_at(HALF, FRAME, 10, 440, adjust_only=True) == Grip(-1, 1)
+    assert grip_at(HALF, CropRect(1600, 900, 0, 0), 400, 200, adjust_only=True) == WHOLE
+
+
+def test_a_frame_that_fills_the_video_leaves_room_to_draw() -> None:
+    """Checks: grip_at inside and at the edge of a frame as large as the video.
+    Expected: a new frame inside, as this one cannot be moved; its edge can be taken.
+    """
+    full = CropRect(1600, 900, 0, 0)
+    assert grip_at(HALF, full, 400, 200) is None
+    assert grip_at(HALF, full, 2, 200) == Grip(-1, 0)
+
+
+def test_a_small_frame_can_be_moved() -> None:
+    """Checks: grip_at in the middle of a frame that is 10 px wide and high on the display.
+    Expected: the whole frame, not an edge.
+    """
+    assert grip_at(HALF, CropRect(20, 20, 400, 200), 205, 105) == WHOLE
+
+
+@pytest.mark.parametrize(
+    ("grip", "by", "expected"),
+    [
+        (Grip(-1, 0), (10, 99), CropRect(790, 400, 410, 200)),
+        (Grip(1, 1), (10, -20), CropRect(810, 380, 400, 200)),
+        (WHOLE, (10, -20), CropRect(800, 400, 410, 180)),
+        (WHOLE, (9999, -9999), CropRect(800, 400, 800, 0)),
+        (Grip(-1, -1), (-9999, -9999), CropRect(1200, 600, 0, 0)),
+        (Grip(1, 0), (9999, 0), CropRect(1200, 400, 400, 200)),
+        (Grip(-1, 0), (9999, 0), CropRect(2, 400, 1198, 200)),
+        (Grip(0, 1), (0, -9999), CropRect(800, 2, 400, 200)),
+    ],
+)
+def test_move_rect(grip: Grip, by: tuple[int, int], expected: CropRect) -> None:
+    """Checks: move_rect for an edge, a corner and the whole frame, also much too far.
+    Expected: only the grip moves; nothing leaves the video, the whole frame keeps its size, and
+        an edge stops 2 px before the opposite one.
+    """
+    assert move_rect(FRAME, grip, by, 1600, 900) == expected
+
+
+def test_grip_point_is_on_the_moved_edge() -> None:
+    """Checks: grip_point for the left edge, the lower right corner and the whole frame.
+    Expected: the first or last pixel inside the frame at a moved edge; otherwise the given
+        point, kept inside the frame.
+    """
+    assert grip_point(FRAME, Grip(-1, 0), (0, 300)) == (400, 300)
+    assert grip_point(FRAME, Grip(1, 1), (0, 0)) == (1199, 599)
+    assert grip_point(FRAME, WHOLE, (500, 9999)) == (500, 599)
 
 
 def test_rect_text_is_a_preset_value() -> None:

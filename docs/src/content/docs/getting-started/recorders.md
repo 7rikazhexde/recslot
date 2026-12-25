@@ -15,6 +15,10 @@ title: Choose the recorder
 
 Crop and resize work on recordings from any of them.
 
+Recording with ffmpeg needs Windows 10 version 1903 or later. Microsoft promises the way recslot records
+the sound only from build 20348, which means Windows 11 on a PC. If Windows does not give the sound,
+recslot records without it and notifies you.
+
 The rest of this page is about ffmpeg on Windows, and about macOS. For NVIDIA App, see
 [Recording folder](/recslot/settings/recording-folder/) and [Important notes](/recslot/reference/notes/).
 
@@ -104,10 +108,18 @@ set up.
 
 Videos and programs that forbid recording can show up as black.
 
-:::caution[A recording starts when only the video inside a browser is black]
-The buttons and text around it are visible, so the picture is not all black. With a crop preset chosen
-for after the recording, recslot looks at that area only. A picture that turns black after the start
-does not end the recording either.
+:::caution[Only a warning when just a part of the picture is black]
+A protected video inside a browser is black, but the buttons and text around it are visible. The recording
+starts, and recslot warns in the GUI, in the log and, if it is set up, on Discord.
+
+- **What counts**: a black rectangle of at least 10% of the picture that stays black. Black bars around a
+  film do not count.
+- **On Windows**: recslot also looks about every 30 seconds while it records, and warns after about a
+  minute. It warns once per recording.
+- **On macOS**: it looks only before the start.
+- **It can be wrong**: a dark scene or a black background looks the same. The recording goes on in any case.
+- **With a crop preset** chosen for after the recording, recslot looks at that area only.
+
 :::
 
 ## When the window changes during a recording

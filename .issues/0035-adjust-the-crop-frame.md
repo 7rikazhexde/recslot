@@ -1,7 +1,7 @@
 ---
 id: 35
 title: Adjust the crop frame after drawing it
-status: open
+status: in-progress
 labels: [enhancement]
 created: 2026-12-23
 ---
@@ -32,14 +32,35 @@ possible to draw a frame once and then move its edges, as in OBS.
 
 ## Tasks
 
-- [ ] Work out what a drag starts on (edge, corner, inside, outside) and the new frame, in
+- [x] Work out what a drag starts on (edge, corner, inside, outside) and the new frame, in
       `recslot.cropselect`, with tests
-- [ ] Use it in the dialog (`recslot.gui.cropselect_view`), with a mouse pointer that shows what a
+- [x] Use it in the dialog (`recslot.gui.cropselect_view`), with a mouse pointer that shows what a
       drag will do
-- [ ] Ctrl or ⌘ held: only adjust
-- [ ] Arrow keys, but not while the cursor is in a text field
-- [ ] Texts in both languages, documentation, pictures and videos
+- [x] Ctrl or ⌘ held: only adjust
+- [x] Arrow keys, but not while the cursor is in a text field
+- [x] Texts in both languages, documentation
+- [ ] Pictures and videos: the help text above the picture is an older one there
 - [ ] Try it on Windows and on a Mac
+
+## Decided while building it (2026-12-24)
+
+- An edge is taken within 8 px of the screen. In a small frame it is less, so that its middle can
+  still be dragged.
+- A drag shorter than 3 px of the screen is a click. It chooses what the arrow keys move.
+- The chosen edges are amber; for the whole frame, all are red.
+- With Ctrl or ⌘ held, a drag outside the frame takes the edge or corner on that side.
+- A frame as large as the video cannot be moved, so a drag inside it draws a new one, as before.
+  Otherwise there would be no place left to draw.
+
+## Found out
+
+- Flutter moves the focus with the arrow keys, so a `KeyboardListener` alone loses them to a text
+  field after the first one. An unseen read-only text field inside it has the focus instead.
+- A held key is noticed while the mouse drags. Tried by Claude in the real Flet window on Linux
+  with a made-up video, 2026-12-24: every row of the table, Ctrl, held arrow keys, typing in the
+  fields, and the slider.
+- Tried by Claude on a Windows PC, 2026-12-25, with the same result. The help text fits at the
+  smallest size of the window. Not tried: ⌘ on a Mac.
 
 ## Notes
 

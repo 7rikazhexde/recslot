@@ -84,6 +84,18 @@ how it starts, stops and where it saves.
   helps to keep the sound in step. Excluding recslot also excludes its child processes.
 - Picture and sound were 13 to 32 ms apart in an 8 s recording of a flash and a beep.
 
+### The oldest Windows version (2026-12-24)
+
+From the documentation of Microsoft and the source of ffmpeg; nothing was tried on an old version.
+
+- **Picture**: Windows 10 version 1903 (build 18362). `gfxcapture` takes a window with
+  [`CreateForWindow`](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow),
+  which starts there. Without the newer parts, such as hiding the border, ffmpeg only warns.
+- **Sound**: Microsoft names build 20348 for
+  [process loopback](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ns-audioclientactivationparams-audioclient_process_loopback_params).
+  Windows 10 ends at build 19045, so there the sound is not promised. If Windows does not give it,
+  recslot records without sound and notifies.
+
 ## How it works now
 
 | Case | What recslot does |
@@ -103,11 +115,9 @@ how it starts, stops and where it saves.
 
 ## Open
 
-- A protected video inside a browser window is black only in its own area, so the look
-  before the start does not notice it unless a crop preset names that area (issue 33).
-- A picture that turns black later is not noticed (issue 33).
+- A protected video inside a browser window, and a picture that turns black later, only give a
+  warning (issue 33).
 - Not tried: a recording of an hour or more.
-- The oldest Windows version that `gfxcapture` runs on.
 
 ## Tasks
 
