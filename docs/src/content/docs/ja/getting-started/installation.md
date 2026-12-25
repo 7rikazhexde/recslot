@@ -6,7 +6,7 @@ title: インストール
 
 ### Windows の場合
 
-インストーラーを使います（推奨）。
+インストーラーを使います（推奨）。\
 [最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行し、スタートメニューから開きます。
 
 :::note
