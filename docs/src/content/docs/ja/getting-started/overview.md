@@ -52,13 +52,13 @@ OS によって違うのは、主に次の点です。
 
 録画のコマ数は、NVIDIA GPU を使う場合は 1 秒に最大 60 コマ、CPU の場合は最大 30 コマです。
 
-デスクトップの表示の仕組みには、Wayland と X11 があります。
+Ubuntu がウインドウを画面に表示する仕組みには、Wayland と X11 の 2 種類があります。
 recslot は両方に対応しています。録画する画面の選び方が違います（[録画ソフトの選び方](/recslot/ja/getting-started/recorders/#gui-で録画する範囲を選ぶ)を参照）。
 
 | Ubuntu | デスクトップ |
 | --- | --- |
 | 26.04 LTS | Wayland のみ |
-| 24.04 LTS | Wayland（標準）。ログイン画面で「Ubuntu on Xorg」を選ぶと X11 |
+| 24.04 LTS | 標準は Wayland。ログイン画面で「Ubuntu on Xorg」を選ぶと、X11 に切り替わる |
 
 - **ほかの Linux**：Ubuntu 以外のディストリビューションと、GNOME 以外のデスクトップには対応していません。
 - **WSL2（Windows の中の Ubuntu）**：crop処理と resize処理に使えます。録画するデスクトップがないため、録画はできません。
