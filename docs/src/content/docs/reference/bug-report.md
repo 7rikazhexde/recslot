@@ -12,7 +12,8 @@ names, folder names and preset names. Never include the Discord webhook URL. The
 
 ## Steps
 
-1. Read the [important notes](/recslot/reference/notes/) to see whether they explain what happened.
+1. Read the [important notes](/recslot/reference/notes/) and [Troubleshooting](/recslot/reference/troubleshooting/) to
+   see whether they explain what happened, or how to fix it.
 2. Search the [existing issues](https://github.com/7rikazhexde/recslot/issues?q=is%3Aissue) for the
    same report.
 3. Open the [bug report form](https://github.com/7rikazhexde/recslot/issues/new?template=bug_report.yml).
@@ -53,6 +54,10 @@ Steps to reproduce:
 **On macOS**:
 
 ![Versions on macOS, with the version of macOS in the last line.](../../../assets/screenshots/mac-versions-en.png)
+
+**On Linux**:
+
+![Versions on Ubuntu, with the version of Ubuntu in the last line.](../../../assets/screenshots/linux-versions-en.png)
 
 Only versions are copied, no folder names or settings.
 

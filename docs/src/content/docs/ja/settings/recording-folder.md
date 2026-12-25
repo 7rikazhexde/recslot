@@ -7,8 +7,8 @@ title: 録画の保存先
 
 | | Windows：NVIDIA App | Windows：ffmpeg | macOS | Linux |
 | --- | --- | --- | --- | --- |
-| 保存する場所を決めるもの | NVIDIA App の設定 | recslot の設定 | recslot の設定 | recslot |
-| 最初の保存先 | ギャラリーの場所 | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` | ビデオのフォルダの中の `recslot` |
+| 保存する場所を決めるもの | NVIDIA App の設定 | recslot の設定 | recslot の設定 | recslot の設定 |
+| 最初の保存先 | ギャラリーの場所 | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` | `$HOME/ビデオ/recslot`（英語の環境では `$HOME/Videos/recslot`） |
 
 ## 保存先を変える
 
@@ -35,6 +35,13 @@ NVIDIA App のギャラリーの場所を含まないフォルダを指定する
 3. 最初の保存先
 
 フォルダがなければ作ります。
+
+Linux の最初の保存先は、Ubuntu が決めている「ビデオ」のフォルダの中です。
+「ビデオ」のフォルダの場所は、次のコマンドで表示できます。
+
+```sh
+xdg-user-dir VIDEOS
+```
 
 ## GUI で保存先を開く
 

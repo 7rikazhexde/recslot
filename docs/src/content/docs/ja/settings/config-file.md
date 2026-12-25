@@ -40,7 +40,7 @@ recslot が出力するもの（コンソール、`--log-file`、GUI のログ�
 | | Windows の場合 | macOS、Linux の場合 |
 | --- | --- | --- |
 | ホームフォルダ | `%USERPROFILE%` | `$HOME` |
-| 表示の例 | `%USERPROFILE%\Videos` | `$HOME/Movies` |
+| 表示の例 | `%USERPROFILE%\Videos` | `$HOME/Movies`（macOS）、`$HOME/ビデオ`（Linux） |
 
 ## 表示言語
 
@@ -78,11 +78,15 @@ GUI の上部にある歯車のボタン（設定）を押すと、設定の画�
 
 ![macOS の設定の画面。「録画」の欄は秒読みとマージンだけで、Webhook URL はキーチェーンに保存されている。](../../../../assets/screenshots/mac-settings-ja.png)
 
+**Linux の場合**：
+
+![Ubuntu の設定の画面。Webhook URL と bot トークンを入力する欄はなく、環境変数で設定することが書かれている。](../../../../assets/screenshots/linux-settings-ja.png)
+
 上の画面は、マージン、通知するイベント、resize処理の幅、プリセット「player」を設定した例です。
 プリセット「player」は、[crop処理と resize処理の例](/recslot/ja/gui/crop-and-resize/)で選んだ映像の範囲です。
 設定の画面はウィンドウより縦に長いため、下のほうの欄（crop処理・resize処理など）はスクロールすると表示されます。
 続きがあることが分かるように、画面の右端にはスクロールバーを常に表示します。
-上の画像はどちらも、スクロールした 2 枚をつなげて全体を写したもので、スクロールバーは省いています。
+上の Windows と macOS の画像は、スクロールした 2 枚をつなげて全体を写したもので、スクロールバーは省いています。Linux の画像は、ウインドウを縦に広げて写したものです。
 
 ### 表示
 
@@ -109,13 +113,13 @@ Windows の場合は、NVIDIA App 用に次の欄もあります。
 ### Discord 通知
 
 Webhook URL は、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`、macOS の場合はキーチェーンに保存します。
-Linux の場合は、ここからは保存できません。環境変数を自分で設定してください（[Discord への通知](/recslot/ja/settings/notifications/)を参照）。
+Linux の場合は入力する欄がありません。[環境変数のファイル](/recslot/ja/settings/notifications/#環境変数のファイルに書くlinux-の場合)に書いてください。
 
-- **環境変数**（Windows）、**キーチェーン**（macOS）：今の Webhook URL を伏せ字で表示します。
+- **環境変数**（Windows、Linux）、**キーチェーン**（macOS）：今の Webhook URL を伏せ字で表示します。
   `config.toml` にも `webhook_url` がある場合は、その行も表示します。
-- **新しい Webhook URL**：URL を変えるときだけ入力します。
+- **新しい Webhook URL**（Windows、macOS）：URL を変えるときだけ入力します。
   入力した文字は伏せて表示します。
-- **保存済みの Webhook URL を削除する**：チェックを入れて「保存」を押すと、保存した URL を削除し、通知を送らない状態に戻ります。
+- **保存済みの Webhook URL を削除する**（Windows、macOS）：チェックを入れて「保存」を押すと、保存した URL を削除し、通知を送らない状態に戻ります。
   保存した URL があるときだけ表示します。
 - **表示名**：Discord に表示する名前です（`username`）。
   空欄なら `recslot notify bot` です。
@@ -131,10 +135,10 @@ Webhook URL そのものは、この画面のどこにも表示しません。
 ### Discord の /status
 
 - **状態**：bot が Discord に接続しているかを表示します。
-- **bot トークン**：トークンを変えるときだけ入力します。
+- **bot トークン**（Windows、macOS）：トークンを変えるときだけ入力します。
   設定済みなら `XXXX` のように表示します。
   保存すると、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`、macOS の場合はキーチェーンに書き込みます。
-  Linux の場合は、ここからは保存できません。環境変数を自分で設定してください。
+  Linux の場合は、環境変数 `RECSLOT_DISCORD_BOT_TOKEN` で設定します。
 - **Discord ユーザー ID**：`/status` を送る自分の Discord アカウントの ID です（`[discord_bot]` の `user_id`）。
   変えるときだけ入力します。
   入力した ID も、設定済みの ID も、`XXXX` のように表示します。
@@ -163,7 +167,7 @@ GUI では、フォームに最初に表示する値になります。
 | 項目 | 内容 | Windows の場合 | macOS の場合 | Linux の場合 |
 | --- | --- | --- | --- | --- |
 | `name` | 録画ソフト | `"nvidia"`（省略時）か `"ffmpeg"` | `"screencapturekit"` だけ（省略できる） | `"ffmpeg"` だけ（省略できる） |
-| `folder` | recslot が録画する動画の保存先 | 省略時は `%USERPROFILE%\Videos\recslot`。NVIDIA App では使わない | 省略時は `$HOME/Movies/recslot` | 省略時はビデオのフォルダの中の `recslot` |
+| `folder` | recslot が録画する動画の保存先 | 省略時は `%USERPROFILE%\Videos\recslot`。NVIDIA App では使わない | 省略時は `$HOME/Movies/recslot` | 省略時は `$HOME/ビデオ/recslot`（英語の環境では `$HOME/Videos/recslot`） |
 | `sound` | 音を録るかどうか | 省略時は録る。NVIDIA App では使わない | 省略時は録る | 省略時は録る |
 | `mute` | 録画中にスピーカーの音を消すかどうか | 効かない | 省略時は消さない | 効かない |
 
@@ -187,6 +191,16 @@ sound = true
 folder = "$HOME/recordings"
 sound = true
 mute = true
+```
+
+### Linux の場合
+
+次の例では、`$HOME/recordings` に保存し、音は録りません。
+
+```toml
+[recorder]
+folder = "$HOME/recordings"
+sound = false
 ```
 
 ## 録画中の判定の対象

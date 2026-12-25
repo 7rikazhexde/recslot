@@ -83,7 +83,7 @@ See [Installation](https://7rikazhexde.github.io/recslot/getting-started/install
    - **On Windows**: from the Start menu (`recslot-gui` if you installed it with uv).
    - **On macOS**: run `recslot-gui` in Terminal. The first time,
      [allow the recording](https://7rikazhexde.github.io/recslot/getting-started/installation/#permission-to-record-the-screen).
-   - **On Linux**: install [ffmpeg and GStreamer](https://7rikazhexde.github.io/recslot/getting-started/installation/#ffmpeg)
+   - **On Linux**: install [what recslot needs](https://7rikazhexde.github.io/recslot/getting-started/installation/#on-linux)
      first, then run `recslot-gui` in a terminal.
 2. Set the start, and the end time or the duration.
 3. Press **Start reservation**. The recording starts and stops at the times you set.

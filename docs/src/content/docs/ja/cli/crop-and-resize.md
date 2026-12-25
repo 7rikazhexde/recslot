@@ -66,7 +66,7 @@ recslot crop video.mp4 -c auto
 - **macOS、Linux の場合**：
 
   ```sh
-  recslot resize "$HOME/Movies/today" -w 640
+  recslot resize "$HOME/recordings/today" -w 640
   ```
 
 ### 出力先を指定する
@@ -95,7 +95,7 @@ recslot crop video.mp4 -c auto
 | `-w`、`--resize-width` | リサイズ後の幅。縦横比は保ちます。`crop` では省略可（省略するとリサイズしない）。`resize` での既定は `[resize]` の `width` |
 | `-o`、`--output` | 出力ファイル。フォルダを入力したときは出力フォルダ |
 | `--crf` | 画質。小さいほど高画質（既定 23） |
-| `--nvenc-preset` | NVENC のプリセット（既定 `p4`）。Windows の場合だけ効く |
+| `--nvenc-preset` | NVENC のプリセット（既定 `p4`）。NVIDIA GPU で書き出すときだけ効く |
 | `--method` | `auto`（既定）、`gpu`、`legacy`。下の説明を参照 |
 | `-y`、`--overwrite` | 既存の出力を上書きする |
 
@@ -138,8 +138,10 @@ ffprobe で入力を読めない場合、GPU でデコードできないコー�
 
 ### Linux の場合
 
-`gpu` は Windows の場合と同じです。
-NVIDIA GPU がなければすぐに失敗し、`legacy` で処理します。このときログに「falling back to the legacy method」と出ます。
+`gpu` は、NVIDIA GPU で Windows の場合と同じように処理します。
+NVIDIA GPU がなければ、`gpu` はすぐに失敗し、`legacy` で処理し直します。
+このとき、ログに `falling back to the legacy method` と出ます。
+GPU を使えるかの確かめ方は、[GPU を使う](/recslot/ja/getting-started/installation/#gpu-を使う)を参照してください。
 
 ## プリセットとリサイズの幅
 

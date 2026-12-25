@@ -14,6 +14,10 @@ title: GUI の使い方
 
 ![macOS で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/mac-gui-ja.png)
 
+**Linux の場合**：
+
+![Ubuntu で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/linux-gui-ja.png)
+
 - フォームの項目は `recslot run` のオプションと同じです。空欄の項目には `config.toml` の値か既定値を使います。録画ソフトによって、次の項目が変わります。
   - **Windows の NVIDIA App の場合**：ホットキーの欄があります。[録画の保存先](/recslot/ja/settings/recording-folder/)は NVIDIA App から読み取って表示します。
   - **Windows の ffmpeg、macOS、Linux の場合**：録画する範囲、音声、保存先の欄があります（[GUI で録画する範囲を選ぶ](/recslot/ja/getting-started/recorders/#gui-で録画する範囲を選ぶ)を参照）。macOS では、録画中に Mac の音を消すかどうかも選べます。
@@ -124,6 +128,10 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 
 ![macOS での「バージョン情報」。最後の行に macOS のバージョンがある。](../../../../assets/screenshots/mac-versions-ja.png)
 
+**Linux の場合**：
+
+![Ubuntu での「バージョン情報」。最後の行に Ubuntu のバージョンがある。](../../../../assets/screenshots/linux-versions-ja.png)
+
 ## 予約から処理の完了までの例
 
 ### Windows の場合
@@ -151,3 +159,13 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 動画は、サンプル動画と recslot のウインドウだけを写して並べたものです。
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/mac-reserve-flow-ja.jpg" width="1280" height="666" src="/recslot/videos/mac-reserve-flow-ja.mp4"></video>
+
+### Linux の場合
+
+次の動画では、Ubuntu 26.04（Wayland）で、サンプル動画を再生しているウインドウを実際に録画しています。
+
+- **予約**：録画する範囲を「ウインドウ」にします。開始時刻と、録画時間の 10 秒を指定して「予約を開始」を押し、Ubuntu のダイアログでサンプル動画のウインドウを選んで「共有」を押します。
+- **処理**：プリセット「player」（`1280:720:0:74`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、タイトルバーを除いた映像の部分です。
+- **流れ**：残り時間が減って録画が始まり、停止時刻に止まります。そのあと、crop処理と resize処理をし、一覧に「完了」と表示します。
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/linux-reserve-flow-ja.jpg" width="1280" height="670" src="/recslot/videos/linux-reserve-flow-ja.mp4"></video>

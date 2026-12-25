@@ -1,7 +1,7 @@
 ---
 id: 37
 title: Support Linux (Ubuntu)
-status: open
+status: in-progress
 labels: [enhancement]
 created: 2026-12-25
 ---
@@ -57,8 +57,11 @@ made-up display and no GPU, and with small test windows.
 ## Limits
 
 - On X11, a recording ends when its window is made smaller or minimized, as `x11grab` then fails.
-- On Wayland, a minimized window is not noticed.
-- The webhook URL and the bot token cannot be saved from the window; they come from environment variables.
+- On Wayland, no warning is shown when the window is minimized. The recording goes on.
+- On Wayland, locking the screen ends the recording, as GNOME stops the sharing. What was recorded is saved.
+- The webhook URL and the bot token cannot be saved from the window, which says so; they come from environment
+  variables.
+- WSL2 has no desktop to record: only crop and resize work there.
 
 ## Tasks
 
@@ -73,13 +76,18 @@ Start from `main` after pull requests 36 and 37, which change the same files.
 - [x] Encode without NVENC
 - [x] Keep the PC awake while recording
 - [x] The window: the recorder form
-- [ ] The window: the taskbar icon, choosing files
+- [x] The window: choosing files and folders, opening the folder of a video, also on WSL2
+- [ ] The window: the icon in the dock
 - [x] CLI options and messages (en/ja)
 - [x] Documentation (en/ja): requirements, packages to install, limits
 
 ## To check
 
 - [x] In a container: a recording on X11 and on Wayland, with sound
-- [ ] On WSL2: the window, crop and resize. Recording is not checked there, as it has no Ubuntu desktop
-- [ ] On Ubuntu 26.04 in a virtual machine or from a USB drive, before a release: a reservation from start to
-  end, picture and sound in step, the dialog after a restart, a locked screen
+- [x] On WSL2 (Ubuntu 26.04, NVIDIA GPU): the window, choosing files, crop and resize on the GPU
+- [x] On the desktop of Ubuntu 26.04 in a container, without a real display or a GPU: a reservation from start to
+  end, the saved choice of a screen, a locked screen, a window that is resized, minimized or closed
+- [ ] On a PC that runs Ubuntu 26.04: a reservation from start to end, picture and sound in step, the dialog after a
+  restart
+- [ ] On that PC with an NVIDIA GPU: recording with NVENC
+- [ ] Two displays

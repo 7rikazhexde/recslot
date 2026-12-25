@@ -82,7 +82,7 @@ pip install recslot
 1. recslot を開きます。
    - **Windows の場合**：スタートメニューから開きます（uv でインストールした場合は `recslot-gui`）。
    - **macOS の場合**：ターミナルで `recslot-gui` を実行します。最初に、[画面の録画を許可](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#画面の録画の許可)してください。
-   - **Linux の場合**：先に [ffmpeg と GStreamer](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#ffmpeg) をインストールし、ターミナルで `recslot-gui` を実行します。
+   - **Linux の場合**：先に[必要なもの](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#linux-の場合)をインストールし、ターミナルで `recslot-gui` を実行します。
 2. 開始時刻と、終了時刻または録画時間を設定します。
 3. 「予約を開始」を押します。指定した時刻に録画が始まり、終わります。
 

@@ -18,6 +18,14 @@ GUI のログは、マウスで複数行にまたがって選択できます。
 
 ![macOS で、動画処理を 1 本行ったあとに開いたログ。左のフォームは下までスクロールしてある。](../../../../assets/screenshots/mac-log-ja.png)
 
+**Linux の場合**：
+
+![Ubuntu で、動画処理を 1 本行ったあとに開いたログ。GPU で処理できず、CPU で処理し直したことが分かる。](../../../../assets/screenshots/linux-log-ja.png)
+
+上の Linux の画像は、NVIDIA GPU がない PC の例です。
+`[gpu] failed` のあとに CPU で処理し直し、`[legacy] done` と出ています。
+GPU で処理したときは `[gpu] done` と出ます。
+
 起動したときと設定を保存したときには、使われている設定をログに `CONFIG` の行として出します。
 出す内容は、設定ファイルの場所、ホットキー（Windows の場合）、マージン、録画の保存先、crop処理のプリセット、resize処理の幅、伏せ字にした Discord の通知先です。
 左のドロップダウンで、表示する細かさを選べます。

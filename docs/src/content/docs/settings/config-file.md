@@ -42,7 +42,7 @@ name.
 | | On Windows | On macOS and Linux |
 | --- | --- | --- |
 | Home folder | `%USERPROFILE%` | `$HOME` |
-| Example | `%USERPROFILE%\Videos` | `$HOME/Movies` |
+| Example | `%USERPROFILE%\Videos` | `$HOME/Movies` (macOS), `$HOME/Videos` (Linux) |
 
 ## Display language
 
@@ -80,11 +80,16 @@ The file name at the top is a link that shows the file in Explorer on Windows, i
 
 ![The settings screen on macOS. Recording has only the countdown and the margin, and the webhook URL is in the keychain.](../../../assets/screenshots/mac-settings-en.png)
 
+**On Linux**:
+
+![The settings on Ubuntu. There are no fields for the webhook URL and the bot token; it says to set environment variables.](../../../assets/screenshots/linux-settings-en.png)
+
 These examples set the margin, the events to notify, the resize width and the preset "player":
 the video area picked in the [crop and resize example](/recslot/gui/crop-and-resize/). The
 screen is taller than the window, so the lower sections (such as Crop and resize) appear when
 you scroll; the scrollbar on the right is always shown, so that you can see there is more. The
-pictures each join two scrolled views to show the whole screen, without the scrollbar.
+pictures of Windows and macOS each join two scrolled views to show the whole screen, without the
+scrollbar. For the picture of Linux, the window was made taller.
 
 ### Display
 
@@ -108,13 +113,13 @@ On Windows there are also these fields, for NVIDIA App:
 ### Discord notifications
 
 The webhook URL is saved in the `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable on Windows, and in the
-keychain on macOS. On Linux it cannot be saved here: set that variable yourself (see
-[Discord notifications](/recslot/settings/notifications/#set-the-webhook-url)).
+keychain on macOS. On Linux there is no field for it: write it in the
+[file for environment variables](/recslot/settings/notifications/#write-it-in-a-file-for-environment-variables-linux).
 
-- **Environment variable** (Windows) or **Keychain** (macOS): the current webhook URL, masked. If `config.toml` also has a
+- **Environment variable** (Windows, Linux) or **Keychain** (macOS): the current webhook URL, masked. If `config.toml` also has a
   `webhook_url`, that line is shown too.
-- **New webhook URL**: fill it in only to change the URL. What you type is hidden.
-- **Delete the saved webhook URL**: tick it and press **Save** to delete the saved URL and stop the
+- **New webhook URL** (Windows, macOS): fill it in only to change the URL. What you type is hidden.
+- **Delete the saved webhook URL** (Windows, macOS): tick it and press **Save** to delete the saved URL and stop the
   notifications. It is shown only when a URL is saved.
 - **Display name**: the name shown in Discord (`username`). Empty means `recslot notify bot`.
 - **Mention (optional)**: a mention put at the start of each notification (`mention`), such as
@@ -129,9 +134,9 @@ as it is.
 ### /status on Discord
 
 - **State**: whether the bot is connected to Discord.
-- **Bot token**: fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
-  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS. On Linux it cannot be
-  saved here: set that variable yourself.
+- **Bot token** (Windows, macOS): fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
+  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS. On Linux, set it
+  in the environment variable `RECSLOT_DISCORD_BOT_TOKEN`.
 - **Discord user ID**: the ID of your own Discord account, which sends `/status` (`user_id` in
   `[discord_bot]`). Fill it in only to change it. It always shows as `XXXX`.
 - **Delete the saved bot token and user ID**: tick it and press **Save** to delete both and turn the bot
@@ -159,7 +164,7 @@ The `[recorder]` table sets the recorder to use. In the GUI, these are the value
 | Key | What it sets | On Windows | On macOS | On Linux |
 | --- | --- | --- | --- | --- |
 | `name` | The recorder | `"nvidia"` (default) or `"ffmpeg"` | Only `"screencapturekit"`; can be left out | Only `"ffmpeg"`; can be left out |
-| `folder` | Where recslot saves what it records | Default `%USERPROFILE%\Videos\recslot`. Not used with NVIDIA App | Default `$HOME/Movies/recslot` | Default `recslot` in your videos folder |
+| `folder` | Where recslot saves what it records | Default `%USERPROFILE%\Videos\recslot`. Not used with NVIDIA App | Default `$HOME/Movies/recslot` | Default `$HOME/Videos/recslot` (the name of `Videos` follows the language of Ubuntu) |
 | `sound` | Whether the sound is recorded | Default `true`. Not used with NVIDIA App | Default `true` | Default `true` |
 | `mute` | Whether the speakers are silent while recording | No effect | Default `false` | No effect |
 
@@ -183,6 +188,16 @@ This saves to `$HOME/recordings` and mutes the Mac while recording.
 folder = "$HOME/recordings"
 sound = true
 mute = true
+```
+
+### On Linux
+
+This saves to `$HOME/recordings`, without sound.
+
+```toml
+[recorder]
+folder = "$HOME/recordings"
+sound = false
 ```
 
 ## Which files the recording check counts

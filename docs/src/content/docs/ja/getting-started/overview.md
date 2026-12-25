@@ -18,7 +18,7 @@ OS によって違うのは、主に次の点です。
 | --- | --- | --- | --- |
 | 録画ソフト（[選び方](/recslot/ja/getting-started/recorders/)） | NVIDIA App か ffmpeg | ScreenCaptureKit（macOS の機能） | ffmpeg |
 | [録画中の消音](/recslot/ja/getting-started/recorders/#録画中にスピーカーの音を消す) | なし | あり | なし |
-| crop処理と resize処理に使うもの | NVIDIA GPU | Mac の動画処理機能（VideoToolbox） | NVIDIA GPU（なければ CPU） |
+| crop処理と resize処理に使うもの | NVIDIA GPU | Mac の動画処理機能（VideoToolbox） | NVIDIA GPU、なければ CPU |
 
 ## 動作環境
 
@@ -44,20 +44,24 @@ OS によって違うのは、主に次の点です。
 
 | 必要なもの | 用途 |
 | --- | --- |
-| Ubuntu 24.04 以降（64 ビットの PC）と、その標準のデスクトップ | recslot の実行、録画 |
-| `ffmpeg` と `ffprobe`、Wayland では GStreamer も（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | 録画、crop処理、resize処理 |
-| Python 3.12 以上 | recslot の実行 |
+| Ubuntu 24.04 LTS 以降（64 ビットの Intel または AMD の PC）と、標準のデスクトップ（GNOME） | recslot の実行、録画 |
+| `ffmpeg` と `ffprobe`（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)） | 録画、crop処理、resize処理（5.1 以降） |
+| GStreamer（[設定方法](/recslot/ja/getting-started/installation/#gstreamer)） | Wayland での録画 |
+| Python 3.12 以上（Ubuntu 24.04 以降には入っている） | recslot の実行 |
+| NVIDIA GPU とそのドライバー（任意） | GPU での録画、crop処理、resize処理 |
 
-NVIDIA GPU は不要です。
-NVIDIA GPU があれば 1 秒に 60 コマ、なければ CPU で処理し、1 秒に 30 コマで録画します。
+録画のコマ数は、NVIDIA GPU を使う場合は 1 秒に最大 60 コマ、CPU の場合は最大 30 コマです。
 
-:::note[Linux への対応は試験的なものです]
+デスクトップの表示の仕組みには、Wayland と X11 があります。
+recslot は両方に対応しています。録画する画面の選び方が違います（[録画ソフトの選び方](/recslot/ja/getting-started/recorders/#gui-で録画する範囲を選ぶ)を参照）。
 
-- **対応する環境**：Ubuntu の標準のデスクトップ（GNOME）です。Wayland と X11 のどちらでも使えます。ほかのディストリビューションやデスクトップには対応していません。
-- **不具合の可能性**：Ubuntu の実機では動作を検証していません。大切な録画の前に、短い録画で試してください。
-- **WSL**：Windows Subsystem for Linux には Ubuntu のデスクトップがないため、録画には使えません。
+| Ubuntu | デスクトップ |
+| --- | --- |
+| 26.04 LTS | Wayland だけ |
+| 24.04 LTS | Wayland（標準）。ログイン画面で「Ubuntu on Xorg」を選ぶと X11 |
 
-:::
+- **ほかの Linux**：Ubuntu 以外のディストリビューションと、GNOME 以外のデスクトップには対応していません。
+- **WSL2（Windows の中の Ubuntu）**：crop処理と resize処理に使えます。録画するデスクトップがないため、録画はできません。
 
 ## 提供形態
 
@@ -84,6 +88,10 @@ GUI と CLI の設定は共通です。
 **macOS の場合**：
 
 ![macOS で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/mac-gui-ja.png)
+
+**Linux の場合**：
+
+![Ubuntu で録画中の recslot のウインドウ。左のフォームに録画ソフト、録画する範囲、音声の欄がある。](../../../../assets/screenshots/linux-gui-ja.png)
 
 ### CLI
 

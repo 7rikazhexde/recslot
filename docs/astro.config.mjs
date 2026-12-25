@@ -74,6 +74,7 @@ export default defineConfig({
           translations: { ja: "リファレンス" },
           items: [
             { slug: "reference/notes" },
+            { slug: "reference/troubleshooting" },
             { slug: "reference/bug-report" },
             { slug: "reference/development" },
             { slug: "reference/privacy-policy" },

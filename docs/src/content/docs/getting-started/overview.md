@@ -44,22 +44,25 @@ These are the main differences between the systems.
 
 | What you need | What for |
 | --- | --- |
-| Ubuntu 24.04 or later (64-bit PC), with its standard desktop | Running recslot, recording |
-| `ffmpeg` and `ffprobe`, and GStreamer on Wayland ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Recording, crop and resize |
-| Python 3.12 or later | Running recslot |
+| Ubuntu 24.04 LTS or later (a 64-bit PC with Intel or AMD), with its standard desktop (GNOME) | Running recslot, recording |
+| `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)) | Recording, crop and resize (5.1 or later) |
+| GStreamer ([how to set up](/recslot/getting-started/installation/#gstreamer)) | Recording on Wayland |
+| Python 3.12 or later (part of Ubuntu 24.04 and later) | Running recslot |
+| An NVIDIA GPU and its driver (optional) | Recording, crop and resize on the GPU |
 
-An NVIDIA GPU is not needed. With one, recslot records 60 pictures a second; without one, the CPU does
-the work, at 30 pictures a second.
+A recording has up to 60 pictures a second with an NVIDIA GPU, and up to 30 with the CPU.
 
-:::note[Linux support is experimental]
+An Ubuntu desktop shows its windows with Wayland or X11. recslot works with both, but the screen is chosen in
+a different way (see
+[Choose what to record in the GUI](/recslot/getting-started/recorders/#choose-what-to-record-in-the-gui)).
 
-- **Supported**: the standard desktop of Ubuntu (GNOME), with Wayland or X11. Other distributions and desktops
-  are not supported.
-- **Possible problems**: recslot has not been verified on a physical Ubuntu PC yet. Make a short recording before
-  an important one.
-- **WSL**: Windows Subsystem for Linux cannot be used for recording, as it has no Ubuntu desktop.
+| Ubuntu | Desktop |
+| --- | --- |
+| 26.04 LTS | Wayland only |
+| 24.04 LTS | Wayland (the standard), or X11 if you choose **Ubuntu on Xorg** on the login screen |
 
-:::
+- **Other Linux systems**: distributions other than Ubuntu and desktops other than GNOME are not supported.
+- **WSL2 (Ubuntu inside Windows)**: works for crop and resize. It cannot record, as it has no desktop to record.
 
 ## Distribution
 
@@ -86,6 +89,10 @@ See [Using the GUI](/recslot/gui/overview/) for details.
 **On macOS**:
 
 ![The recslot window on macOS during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/mac-gui-en.png)
+
+**On Linux**:
+
+![The recslot window on Ubuntu during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/linux-gui-en.png)
 
 ### CLI
 

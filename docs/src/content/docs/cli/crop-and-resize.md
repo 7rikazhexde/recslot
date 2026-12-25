@@ -66,7 +66,7 @@ videos in a `today` folder to a width of 640 and writes them to the `resized` fo
 - **On macOS and Linux**:
 
   ```sh
-  recslot resize "$HOME/Movies/today" -w 640
+  recslot resize "$HOME/recordings/today" -w 640
   ```
 
 ### Choose the output
@@ -94,7 +94,7 @@ videos in a `today` folder to a width of 640 and writes them to the `resized` fo
 | `-w`, `--resize-width` | resize to this width, keeping the aspect ratio. With `crop`, optional (no resize without it); with `resize`, the default is `width` in `[resize]` |
 | `-o`, `--output` | output file, or output folder for a folder input |
 | `--crf` | quality, lower is better (default 23) |
-| `--nvenc-preset` | NVENC preset (default `p4`). Has no effect on macOS |
+| `--nvenc-preset` | NVENC preset (default `p4`). Has an effect only when an NVIDIA GPU writes the video |
 | `--method` | `auto` (default), `gpu` or `legacy`; see below |
 | `-y`, `--overwrite` | overwrite existing outputs |
 
@@ -137,8 +137,9 @@ The audio is copied. An output wider than 4096 pixels is saved as H.265.
 
 ### On Linux
 
-`gpu` works as on Windows. Without an NVIDIA GPU it fails at once, and `legacy` is used: the log then says
-"falling back to the legacy method".
+`gpu` uses an NVIDIA GPU in the same way as on Windows. Without one, `gpu` fails at once, and `legacy` does the work.
+The log then says `falling back to the legacy method`. To check whether the GPU can be used, see
+[Use the GPU](/recslot/getting-started/installation/#use-the-gpu).
 
 ## Presets and the resize width
 

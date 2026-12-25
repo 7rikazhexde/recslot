@@ -8,7 +8,7 @@ came from.
 | | Windows: NVIDIA App | Windows: ffmpeg | macOS | Linux |
 | --- | --- | --- | --- | --- |
 | Set in | NVIDIA App | recslot | recslot | recslot |
-| At first | The gallery location | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` | `recslot` in your videos folder |
+| At first | The gallery location | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` | `$HOME/Videos/recslot` (the name of `Videos` follows the language of Ubuntu) |
 
 ## Change the folder
 
@@ -36,6 +36,12 @@ The folder is chosen in this order:
 3. The folder used at first
 
 The folder is made if it does not exist.
+
+On Linux, the folder used at first is in the videos folder that Ubuntu has set. This shows where that is:
+
+```sh
+xdg-user-dir VIDEOS
+```
 
 ## Open the folder from the GUI
 

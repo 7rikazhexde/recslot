@@ -23,7 +23,8 @@ While recslot waits and records, it keeps the computer and its display awake.
 
 - **On Windows**: keep the PC running until the recording has ended.
 - **On macOS**: closing the lid still puts a laptop to sleep. If you lock the screen, it may not be recorded.
-- **On Linux**: keep the PC running, and do not lock the screen, until the recording has ended.
+- **On Linux**: on Wayland, locking the screen ends the recording, and what was recorded is saved. Keep the PC running
+  and do not lock it until the recording has ended.
 
 :::caution[Keep the terminal running]
 If you close the terminal window running `recslot run` during a recording, the recording is not stopped
@@ -127,8 +128,8 @@ exits with code 4.
 
 ### ffmpeg on Windows, macOS and Linux
 
-The recording stops, for example, when the recorded window is closed. recslot records by itself, so it knows at
-once.
+The recording stops, for example, when the recorded window is closed. On Linux with Wayland, it also stops when the
+screen is locked or the sharing of the screen is stopped. recslot records by itself, so it knows at once.
 
 ### NVIDIA App on Windows
 

@@ -55,13 +55,14 @@ Discord に自分専用の bot を作り、そのトークンを recslot に設�
 
 1. GUI の歯車のボタンを押し、「Discord の /status」の欄まで下に動かします。
 2. 「bot トークン」と「Discord ユーザー ID」に貼り付けて、「保存」を押します。
+   Linux の場合は、先に[環境変数のファイル](/recslot/ja/settings/notifications/#環境変数のファイルに書くlinux-の場合)に `RECSLOT_DISCORD_BOT_TOKEN=<トークン>` の行を書いてログインし直し、ここでは「Discord ユーザー ID」だけを保存します。
 3. 設定の画面を開き直し、「状態」が「接続済み」になっていることを確かめます。
 
 トークンの保存先は OS によって違います。
 
 - **Windows の場合**：ユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`
 - **macOS の場合**：キーチェーンの `recslot` という項目
-- **Linux の場合**：ここからは保存できません。recslot を起動する前に、環境変数 `RECSLOT_DISCORD_BOT_TOKEN` を設定してください
+- **Linux の場合**：環境変数 `RECSLOT_DISCORD_BOT_TOKEN`。GUI からは保存しません
 
 トークンとユーザー ID は、入力中も保存後も `XXXX` のように表示し、ログにも出しません。
 ユーザー ID は、`config.toml` の `[discord_bot]` に保存します。

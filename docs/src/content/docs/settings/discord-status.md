@@ -53,17 +53,18 @@ leaked, reset it in the Developer Portal; the old one then stops working.
 
 1. Press the gear button in the GUI and scroll down to "/status on Discord".
 2. Paste them into "Bot token" and "Discord user ID", then press "Save".
+   On Linux, first write the line `RECSLOT_DISCORD_BOT_TOKEN=<token>` in the
+   [file for environment variables](/recslot/settings/notifications/#write-it-in-a-file-for-environment-variables-linux)
+   and log in again. Here, save only the "Discord user ID".
 3. Open the settings again and check that the state is "connected".
 
 Where the token is saved depends on the system.
 
 - **On Windows**: the user environment variable `RECSLOT_DISCORD_BOT_TOKEN`
 - **On macOS**: the keychain, under the name `recslot`
-- **On Linux**: it cannot be saved from here. Set the environment variable `RECSLOT_DISCORD_BOT_TOKEN` before you
-  start recslot
+- **On Linux**: the environment variable `RECSLOT_DISCORD_BOT_TOKEN`. The GUI does not save it
 
-The token and
-the user ID always show as `XXXX` and are never logged. The user ID is saved under `[discord_bot]` in `config.toml`:
+The token and the user ID always show as `XXXX` and are never logged. The user ID is saved under `[discord_bot]` in `config.toml`:
 
 ```toml
 [discord_bot]
