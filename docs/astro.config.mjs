@@ -1,7 +1,9 @@
 // @ts-check
 import { defineConfig } from "astro/config";
+import { satteri } from "@astrojs/markdown-satteri";
 import starlight from "@astrojs/starlight";
 import starlightImageZoom from "starlight-image-zoom";
+import { codeLineBreaks, japaneseLineBreaks } from "./src/plugins/line-breaks.mjs";
 
 // Published with GitHub Pages at https://7rikazhexde.github.io/recslot/
 export default defineConfig({
@@ -13,6 +15,7 @@ export default defineConfig({
     "/reference/privacy": "/recslot/reference/privacy-policy/",
     "/ja/reference/privacy": "/recslot/ja/reference/privacy-policy/",
   },
+  markdown: { processor: satteri({ hastPlugins: [codeLineBreaks, japaneseLineBreaks] }) },
   integrations: [
     starlight({
       title: "recslot",
@@ -24,7 +27,11 @@ export default defineConfig({
         "Schedule screen recordings on Windows, macOS and Linux, then crop and resize them.",
       logo: { src: "./src/assets/recslot.png" },
       favicon: "/favicon.ico",
-      customCss: ["./src/styles/tables.css", "./src/styles/images.css"],
+      customCss: [
+        "./src/styles/tables.css",
+        "./src/styles/images.css",
+        "./src/styles/japanese.css",
+      ],
       social: [
         { icon: "github", label: "GitHub", href: "https://github.com/7rikazhexde/recslot" },
       ],

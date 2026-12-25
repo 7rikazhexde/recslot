@@ -3,7 +3,25 @@
   min-width: 5.5em;
 }
 
-/* A long path must not push the last column out of the page. */
+@media (min-width: 85rem) {
+  .sl-markdown-content:lang(ja) table:not(:has(td:first-child > code)) :is(th, td):first-child {
+    min-width: 8em;
+  }
+}
+
+/* Five columns of Japanese phrases do not fit next to both side bars otherwise. */
+@media (max-width: 84.99rem) {
+  .sl-markdown-content:lang(ja) table {
+    font-size: var(--sl-text-sm);
+  }
+}
+
+/* Paths wrap after a slash: see src/plugins/line-breaks.mjs. */
 .sl-markdown-content td code {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* Short code does not wrap at all. */
+.sl-markdown-content code.one-line {
+  white-space: nowrap;
 }

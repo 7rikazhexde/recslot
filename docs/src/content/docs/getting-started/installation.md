@@ -77,8 +77,10 @@ On Ubuntu 24.04, also check that you have [GStreamer](#gstreamer). To use an NVI
 
 ### On WSL2
 
-In Ubuntu inside Windows (WSL2), you can crop and resize videos. You cannot record there. To record the screen of
-Windows, use recslot for Windows.
+In Ubuntu inside Windows (WSL2), you can crop and resize videos. You cannot record there.
+WSL2 has no Ubuntu desktop: it shows each Ubuntu app as a window of Windows (see the
+[description of WSLg](https://github.com/microsoft/wslg#wslg-architecture-overview)). Windows manages the screen, so
+recslot inside Ubuntu cannot record it. To record the screen of Windows, use recslot for Windows.
 
 1. Install Ubuntu 26.04 in PowerShell on Windows (see the
    [guide from Ubuntu](https://ubuntu.com/wsl/docs/latest/howto/install-ubuntu-wsl2/)). At first it asks for a

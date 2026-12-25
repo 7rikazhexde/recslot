@@ -82,7 +82,10 @@ NVIDIA GPU を使う場合は、[GPU を使う](#gpu-を使う)も参照して�
 ### WSL2 の場合
 
 Windows の中の Ubuntu（WSL2）では、crop処理と resize処理を使えます。
-録画はできません。Windows の画面を録画するには、Windows 版の recslot を使ってください。
+録画はできません。
+WSL2 には Ubuntu のデスクトップ画面がなく、Ubuntu のアプリは 1 つずつ Windows のウインドウとして表示されます（[WSLg の説明](https://github.com/microsoft/wslg#wslg-architecture-overview)）。
+画面を管理しているのは Windows なので、Ubuntu の中の recslot からは録画できません。
+Windows の画面を録画するには、Windows 版の recslot を使ってください。
 
 1. Windows の PowerShell で Ubuntu 26.04 をインストールします（[Ubuntu の説明](https://ubuntu.com/wsl/docs/latest/howto/install-ubuntu-wsl2/)）。
    最初に、Ubuntu で使うユーザー名とパスワードを決めます。
