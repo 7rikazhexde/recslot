@@ -50,13 +50,14 @@ def test_catalogs_have_the_same_placeholders(key: str) -> None:
     assert _fields(catalog("ja")[key]) == _fields(catalog("en")[key])
 
 
-def test_words_for_a_mac_replace_a_message() -> None:
-    """Checks: every key under "mac.".
+@pytest.mark.parametrize("system", ["mac.", "linux."])
+def test_words_for_a_system_replace_a_message(system: str) -> None:
+    """Checks: every key under "mac." and "linux.".
     Expected: the message it replaces exists, with the same {placeholders}.
     """
     texts = catalog("en")
-    for key in (key for key in texts if key.startswith("mac.")):
-        assert _fields(texts[key]) == _fields(texts[key.removeprefix("mac.")])
+    for key in (key for key in texts if key.startswith(system)):
+        assert _fields(texts[key]) == _fields(texts[key.removeprefix(system)])
 
 
 def test_a_mac_uses_its_own_words(mac: None) -> None:

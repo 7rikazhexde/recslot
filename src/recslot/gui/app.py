@@ -1252,8 +1252,8 @@ class RecslotApp:
             _section(
                 t("gui.settings.recording"),
                 # Only NVIDIA App uses these; saving keeps what they hold.
-                ft.Row([hotkey, stop_hotkey], spacing=8, visible=not config_module.on_mac()),
-                ft.Row([watch_dir], visible=not config_module.on_mac()),
+                ft.Row([hotkey, stop_hotkey], spacing=8, visible=config_module.with_hotkey()),
+                ft.Row([watch_dir], visible=config_module.with_hotkey()),
                 ft.Row([lead, margin], spacing=8),
             ),
             _section(

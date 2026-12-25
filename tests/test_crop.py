@@ -20,10 +20,10 @@ from recslot.crop import (
     OutsideVideoError,
     VideoInfo,
     align_crop_for_nvdec,
+    cpu_command,
     gpu_command,
     legacy_command,
     mac_command,
-    mac_legacy_command,
     parse_crop,
     plan_outputs,
     resized_size,
@@ -229,13 +229,13 @@ def test_mac_command_writes_wide_videos_as_h265() -> None:
     assert codec(rect=None, resize_width=1920) == "h264_videotoolbox"
 
 
-def test_mac_legacy_command() -> None:
+def test_cpu_command() -> None:
     """Checks: the command on the CPU, with and without the size of the video.
     Expected: libx264 with the quality asked for, and an even size.
     """
     job = make_job(rect=None, resize_width=641, crf=20)
-    assert value_after(mac_legacy_command(job, FHD), "-vf") == "scale=640:360,format=nv12"
-    command = mac_legacy_command(job)
+    assert value_after(cpu_command(job, FHD), "-vf") == "scale=640:360,format=nv12"
+    command = cpu_command(job)
     assert value_after(command, "-vf") == "scale=640:-2,format=nv12"
     assert value_after(command, "-c:v") == "libx264" and value_after(command, "-crf") == "20"
     assert "videotoolbox" not in " ".join(command)

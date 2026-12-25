@@ -293,3 +293,6 @@ class ScreenCaptureKitRecorder:
             raise CaptureError("not_finished", file=path)
         self.path = path
         return path
+
+    def release(self) -> None:
+        """Nothing to do: macOS keeps nothing open."""

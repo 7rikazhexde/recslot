@@ -191,6 +191,27 @@ def mac(not_on_a_mac: None, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def not_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recorders and folders of Windows, also when the tests run on Linux."""
+    monkeypatch.setattr("recslot.config.on_linux", lambda: False)
+
+
+@pytest.fixture
+def linux(not_on_linux: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recorder and folders of Linux with X11, on every system."""
+    monkeypatch.setattr("recslot.config.on_linux", lambda: True)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+
+
+@pytest.fixture
+def wayland(linux: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The same with Wayland, and with no screen chosen before."""
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    monkeypatch.setattr("recslot.portal.default_state_dir", lambda: tmp_path / "portal")
+
+
+@pytest.fixture(autouse=True)
 def no_nvidia_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep tests independent of the NVIDIA App settings of the machine running them."""
     monkeypatch.setattr("recslot.capture.read_gallery_dir", lambda: None)

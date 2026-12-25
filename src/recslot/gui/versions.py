@@ -54,10 +54,16 @@ def system_version() -> tuple[str, str]:
     """The name and version of the system recslot runs on.
 
     ``platform.release()`` is the version of Windows, but that of the kernel elsewhere: on a
-    Mac it is asked for the version of macOS, with the processor.
+    Mac it is asked for the version of macOS, with the processor, and on Linux for the name of
+    the distribution, such as "Ubuntu 26.04 LTS".
     """
     if sys.platform == "darwin":
         return "macOS", f"{platform.mac_ver()[0]} ({platform.machine()})"
+    if sys.platform.startswith("linux"):
+        try:
+            return "Linux", platform.freedesktop_os_release()["PRETTY_NAME"]
+        except (OSError, KeyError):
+            return "Linux", platform.release()
     return platform.system(), f"{platform.release()} ({platform.version()})"
 
 

@@ -286,34 +286,41 @@ _FINDER = ("/usr/bin/open", "-a", "Finder")
 
 
 def reveal_command(shown_path: str) -> str | list[str] | None:
-    """The command that shows a path from the log in Explorer, or in the Finder on a Mac.
+    """The command that shows a path from the log in Explorer, the Finder or the file manager.
 
     None if there is nothing to show.
 
     A file that exists is selected in its folder (``explorer /select,``, ``open -R``), so it is
-    never opened or run; otherwise its folder is opened if that still exists.
+    never opened or run (Linux: only its folder is opened); otherwise its folder is opened if
+    that still exists.
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
     path = Path(expand(shown_path))
     if path.is_file():
         if config_module.on_mac():
             return ["/usr/bin/open", "-R", str(path)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path.parent)]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer /select,"{path}"'
     if path.parent.is_dir():
         if config_module.on_mac():
             return [*_FINDER, str(path.parent)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path.parent)]
         return f'explorer "{path.parent}"'
     return None
 
 
 def typed_path(text: str) -> str:
-    """The path typed into a field. On a Mac it may begin with $HOME, as the window shows it."""
-    return expand(text.strip()) if config_module.on_mac() and text.strip() else text
+    """The path typed into a field. It may begin with $HOME, as the window shows it elsewhere
+    than on Windows.
+    """
+    return expand(text.strip()) if not config_module.with_hotkey() and text.strip() else text
 
 
 def open_folder_command(shown_path: str) -> str | list[str] | None:
-    """The command of Explorer or the Finder that opens a folder, or None if it does not exist.
+    """The command that opens a folder in the file manager, or None if it does not exist.
 
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
@@ -321,6 +328,8 @@ def open_folder_command(shown_path: str) -> str | list[str] | None:
     if path.is_dir():
         if config_module.on_mac():
             return [*_FINDER, str(path)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path)]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer "{path}"'
     return None
@@ -352,12 +361,12 @@ def describe_config(config: Config, path: Path, notify: str) -> list[str]:
         f"stop hotkey {config.stop_hotkey or 'same as hotkey'}"
     )
     watch_dir = f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}"
-    mac = config_module.on_mac()  # it has no NVIDIA App
+    hotkey = config_module.with_hotkey()  # only Windows has NVIDIA App
     return [
         f"file {path}" + ("" if path.is_file() else " (not found: defaults are used)"),
-        *([] if mac else [hotkeys]),
+        *([hotkeys] if hotkey else []),
         f"margin {margin}, lead {lead}",
-        *([] if mac else [watch_dir]),
+        *([watch_dir] if hotkey else []),
         f"recorder {config.recorder.name}, "
         f"{'ffmpeg' if config.recorder.name == NVIDIA else config.recorder.name} saves to "
         f"{config.recorder.save_folder}",
@@ -469,7 +478,8 @@ def find_recording_file(watch_dir: Path, started_at: datetime) -> Path | None:
             if is_recslot_output(path, watch_dir):
                 continue
             stat = path.stat()
-            created = stat.st_birthtime
+            # Linux does not tell it; the file still grows, so it was changed after the start.
+            created = getattr(stat, "st_birthtime", stat.st_mtime)
             if created >= earliest and (newest is None or created > newest[0]):
                 newest = (created, path)
     except OSError:

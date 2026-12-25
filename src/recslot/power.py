@@ -7,6 +7,8 @@ import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 
+from recslot.portal import awake
+
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 ES_DISPLAY_REQUIRED = 0x00000002
@@ -18,10 +20,14 @@ CAFFEINATE = "/usr/bin/caffeinate"  # part of macOS
 def prevent_sleep() -> Generator[None, None, None]:
     """Prevent system sleep and display power-off until the block exits.
 
-    For Windows and macOS; does nothing elsewhere. A closed lid still puts a laptop to sleep.
+    For Windows, macOS and Linux desktops with a portal. A closed lid still puts a laptop to sleep.
     """
     if sys.platform == "darwin":
         with _caffeinate():
+            yield
+        return
+    if sys.platform.startswith("linux"):
+        with awake():
             yield
         return
     if sys.platform != "win32":

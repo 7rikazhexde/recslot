@@ -64,7 +64,7 @@ NVDEC_EDGE_ALIGN = 2
 MAC_H264_MAX_WIDTH = 4096
 # Each frame at its own time (see _encode_args), in the time base of the input: the
 # usual one has the length of a frame, and moved the frames of real recordings by up to 9 ms.
-_MAC_FRAME_TIMES = ("-fps_mode", "passthrough", "-enc_time_base", "demux")
+_FRAME_TIMES = ("-fps_mode", "passthrough", "-enc_time_base", "demux")
 
 PRESET_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 # The crop "preset" that detects the rectangle from the video itself.
@@ -326,6 +326,13 @@ def _on_mac() -> bool:
     return config.on_mac()
 
 
+def _may_lack_nvidia() -> bool:
+    """Whether recslot also runs without an NVIDIA GPU here, so that the CPU has to do it all."""
+    from recslot import config  # it imports this module
+
+    return not config.with_hotkey()
+
+
 def videotoolbox_quality(crf: int) -> int:
     """The quality for VideoToolbox (1 to 100, higher is better) that looks like ``crf``.
 
@@ -334,7 +341,7 @@ def videotoolbox_quality(crf: int) -> int:
     return max(1, min(100, 55 - 2 * (crf - DEFAULT_CRF)))
 
 
-def _mac_filters(job: CropJob, info: VideoInfo | None) -> tuple[str, int | None]:
+def _even_filters(job: CropJob, info: VideoInfo | None) -> tuple[str, int | None]:
     """The filters, and the width they give if it is known."""
     filters = []
     rect = job.rect
@@ -362,7 +369,7 @@ def _mac_filters(job: CropJob, info: VideoInfo | None) -> tuple[str, int | None]
 
 def mac_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[str]:
     """Command that decodes and encodes with VideoToolbox, on a Mac."""
-    filters, width = _mac_filters(job, info)
+    filters, width = _even_filters(job, info)
     wide = width is not None and width > MAC_H264_MAX_WIDTH
     return [
         ffmpeg,
@@ -378,7 +385,7 @@ def mac_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[s
         "0:a?",
         "-vf",
         filters,
-        *_MAC_FRAME_TIMES,
+        *_FRAME_TIMES,
         "-c:v",
         # QuickTime plays H.265 only with this tag.
         *(["hevc_videotoolbox", "-tag:v", "hvc1"] if wide else ["h264_videotoolbox"]),
@@ -390,10 +397,8 @@ def mac_command(job: CropJob, info: VideoInfo, ffmpeg: str = "ffmpeg") -> list[s
     ]
 
 
-def mac_legacy_command(
-    job: CropJob, info: VideoInfo | None = None, ffmpeg: str = "ffmpeg"
-) -> list[str]:
-    """Command that does everything on the CPU, on a Mac."""
+def cpu_command(job: CropJob, info: VideoInfo | None = None, ffmpeg: str = "ffmpeg") -> list[str]:
+    """Command that does everything on the CPU, on a Mac or Linux."""
     return [
         ffmpeg,
         "-y",
@@ -401,8 +406,8 @@ def mac_legacy_command(
         "-i",
         str(job.source),
         "-vf",
-        _mac_filters(job, info)[0],
-        *_MAC_FRAME_TIMES,
+        _even_filters(job, info)[0],
+        *_FRAME_TIMES,
         "-c:v",
         "libx264",
         "-preset",
@@ -719,7 +724,7 @@ class Cropper:
             self.echo("falling back to the legacy method")
         ffmpeg = self.ffmpeg or "ffmpeg"
         command = (
-            mac_legacy_command(job, info, ffmpeg) if _on_mac() else legacy_command(job, ffmpeg)
+            cpu_command(job, info, ffmpeg) if _may_lack_nvidia() else legacy_command(job, ffmpeg)
         )
         return self._run(command, "legacy", duration)
 

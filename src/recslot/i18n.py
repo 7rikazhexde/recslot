@@ -77,7 +77,8 @@ def t(key: str, /, **values: object) -> str:
     """
     from recslot import config  # it imports this module
 
-    keys = (f"mac.{key}", key) if config.on_mac() else (key,)
+    own = "mac" if config.on_mac() else "linux" if config.on_linux() else ""
+    keys = (f"{own}.{key}", key) if own else (key,)
     for language in (_current, FALLBACK_LANGUAGE):
         for name in keys:
             text = catalog(language).get(name)
