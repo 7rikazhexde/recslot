@@ -57,4 +57,4 @@ setting `status: done` and ticking its tasks; keep the file as the record.
 | [35](0035-adjust-the-crop-frame.md) | Adjust the crop frame after drawing it | in-progress |
 | [36](0036-free-disk-space.md) | Warn when the disk is too small for the recording | open |
 | [37](0037-linux.md) | Support Linux (Ubuntu) | open |
-| [38](0038-still-end-cut-short.md) | A recording that ends with a still picture can be too short | in-progress |
+| [38](0038-still-end-cut-short.md) | A recording that ends with a still picture can be too short | done |
