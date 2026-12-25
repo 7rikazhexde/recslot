@@ -50,5 +50,14 @@ published release (immutable releases) and sign where a file was built (attestat
 - [x] Switch on immutable releases in the repository settings (after the merge)
 - [ ] Check the first release made this way with both commands
 - [x] Workflow for Trusted Publishing to PyPI (`pypi.yml`)
-- [ ] Publish the first version with it
-- [ ] Then revoke the PyPI token on the PC and remove `scripts/publish_to_pypi.py`
+- [x] Publish the first version with it (0.10.0, 2026-12-25)
+- [x] Remove `scripts/publish_to_pypi.py`
+- [ ] Revoke the PyPI token on the PC
+
+## 0.10.0 (2026-12-25)
+
+- `installer.yml` started `pypi.yml` by itself. It waited for the approval, then uploaded.
+- The files on PyPI have the same SHA-256 as those of the release, and PyPI shows `pypi.yml` as
+  their publisher.
+- `gh attestation verify` passed for both packages in `pypi.yml`. Not run yet: the same for the
+  installer, and `gh release verify-asset`.

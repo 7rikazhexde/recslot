@@ -1,5 +1,20 @@
 # [v0.10.0](https://github.com/7rikazhexde/recslot/compare/v0.9.0...v0.10.0) (2026-12-25)
 
+## Highlights
+
+**Fixed**
+
+- **Recordings that were too short (ffmpeg on Windows):** when the picture stood still at the end and the window changed just after the stop, the still part at the end could be missing from the saved file. This also affects 0.9.0.
+- **`--window TITLE` with input from `NUL`:** when several windows match, recslot now ends with an error instead of treating it as cancelled. This was the known issue of 0.9.0.
+
+**New**
+
+- **Crop frame:** after drawing the frame, move it, drag its edges and corners, or use the arrow keys.
+- **Black part of the picture:** recslot warns when a part of the picture is black, as a protected video in a browser is. The recording goes on.
+- **Free disk space:** recslot warns when the disk looks too small for the recording, when reserving and while recording.
+
+Both warnings appear in the log and the GUI, and on Discord if notifications are set up. They are estimates, so nothing is stopped.
+
 ## ✨ New Features
 
 - ✨ [`ced2cac`](https://github.com/7rikazhexde/recslot/commit/ced2cace6fd12a1ef9148d174ebb187fba07f583) Warn when the disk is too small for the recording (#37)
