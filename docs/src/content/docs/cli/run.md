@@ -205,7 +205,7 @@ While `run` is active, the computer and its display are kept awake. Closing the 
 sleep.
 
 In terminals that support links, such as Windows Terminal, the paths of the recording folder and of
-finished videos are links that open the folder. In Windows Terminal, use Ctrl+click; other terminals
+finished videos are underlined links that open the folder. In Windows Terminal, use Ctrl+click; other terminals
 may differ. The video itself is never opened. There are no links when connected over SSH.
 
 Terminal of macOS does not support these links. There, a URL such as `file:///.file/id=6571367.96720/`

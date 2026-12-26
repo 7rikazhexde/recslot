@@ -18,6 +18,8 @@ from recslot.terminal import positions_work
 
 # Terminals ignore longer ones.
 MAX_LENGTH = 2083
+# Not every terminal marks a link by itself.
+UNDERLINE, NO_UNDERLINE = "\x1b[4m", "\x1b[24m"
 
 
 def _folder_of(path: Path) -> Path:
@@ -85,5 +87,5 @@ def with_link(text: str, path: Path | None, stream: TextIO) -> str:
         return text
     if sys.platform == "darwin" and os.environ.get("TERM_PROGRAM") == "Apple_Terminal":
         numbered = numbered_uri(_folder_of(path))
-        return f"{text}\n  {numbered}" if numbered else text
-    return f"{before}\x1b]8;;{uri}\x1b\\{shown}\x1b]8;;\x1b\\{after}"
+        return f"{text}\n  {UNDERLINE}{numbered}{NO_UNDERLINE}" if numbered else text
+    return f"{before}\x1b]8;;{uri}\x1b\\{UNDERLINE}{shown}{NO_UNDERLINE}\x1b]8;;\x1b\\{after}"

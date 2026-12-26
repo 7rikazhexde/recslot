@@ -80,7 +80,7 @@ def test_only_in_a_terminal(terminal: Terminal, tmp_path: Path) -> None:
     """
     video = tmp_path / "a.mp4"
     text = f"{video} -> {video} (1 MB)"
-    link = f"\x1b]8;;{tmp_path.as_uri()}\x1b\\{video}\x1b]8;;\x1b\\"
+    link = f"\x1b]8;;{tmp_path.as_uri()}\x1b\\\x1b[4m{video}\x1b[24m\x1b]8;;\x1b\\"
     assert with_link(text, video, terminal) == f"{video} -> {link} (1 MB)"
     assert with_link(text, video, io.StringIO()) == text
     assert with_link("text", video, terminal) == "text"
@@ -90,7 +90,7 @@ def test_terminal_of_macos(
     terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Checks: a saved video in Terminal of macOS, over SSH, and with a folder without a number.
-    Expected: the address of its folder on the next line, without a control sequence; else the text.
+    Expected: the address of its folder underlined on the next line; else the text.
     """
     asked: list[Path] = []
     numbers = iter(["file:///.file/id=1.2/", None])
@@ -104,7 +104,7 @@ def test_terminal_of_macos(
     monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")
     video = tmp_path / "a.mp4"
     text = f"SAVED {video} (1 MB)"
-    assert with_link(text, video, terminal) == f"{text}\n  file:///.file/id=1.2/"
+    assert with_link(text, video, terminal) == f"{text}\n  \x1b[4mfile:///.file/id=1.2/\x1b[24m"
     assert with_link(text, video, terminal) == text
     monkeypatch.setenv("SSH_CONNECTION", "a 1 b 22")
     assert with_link(text, video, terminal) == text
@@ -140,8 +140,9 @@ def test_log(terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     log_file, video = tmp_path / "recslot.log", tmp_path / "a.mp4"
     EventLogger(FakeClock(), terminal, log_file).event("SAVED", f"{video} (1 MB)", video)
     shown = f"%USERPROFILE%{os.sep}a.mp4"
-    assert f"SAVED \x1b]8;;{tmp_path.as_uri()}\x1b\\{shown}\x1b]8;;\x1b\\ (1 MB)" in (
-        terminal.getvalue()
+    assert (
+        f"SAVED \x1b]8;;{tmp_path.as_uri()}\x1b\\\x1b[4m{shown}\x1b[24m\x1b]8;;\x1b\\ (1 MB)"
+        in (terminal.getvalue())
     )
     assert log_file.read_text(encoding="utf-8").endswith(f"SAVED {shown} (1 MB)\n")
 
