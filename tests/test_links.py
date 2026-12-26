@@ -90,7 +90,7 @@ def test_terminal_of_macos(
     terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Checks: a saved video in Terminal of macOS, over SSH, and with a folder without a number.
-    Expected: the address of its folder after the text, without a control sequence; else the text.
+    Expected: the address of its folder on the next line, without a control sequence; else the text.
     """
     asked: list[Path] = []
     numbers = iter(["file:///.file/id=1.2/", None])
@@ -104,7 +104,7 @@ def test_terminal_of_macos(
     monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")
     video = tmp_path / "a.mp4"
     text = f"SAVED {video} (1 MB)"
-    assert with_link(text, video, terminal) == f"{text} file:///.file/id=1.2/"
+    assert with_link(text, video, terminal) == f"{text}\n  file:///.file/id=1.2/"
     assert with_link(text, video, terminal) == text
     monkeypatch.setenv("SSH_CONNECTION", "a 1 b 22")
     assert with_link(text, video, terminal) == text

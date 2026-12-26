@@ -209,8 +209,8 @@ finished videos are links that open the folder. In Windows Terminal, use Ctrl+cl
 may differ. The video itself is never opened. There are no links when connected over SSH.
 
 Terminal of macOS does not support these links. There, a URL such as `file:///.file/id=6571367.96720/`
-follows the path; ⌘-double-click it, or choose "Open URL" from its right-click menu, to open the folder. It names the folder by a number and may stop
-working when the Mac restarts.
+is on the line below the path. ⌘-double-click it, or choose "Open URL" from its right-click menu, to
+open the folder. It names the folder by a number and may stop working when the Mac restarts.
 
 Pointing at a link can show the full path, with your user name. The log text and the `--log-file`
 file show the home folder as a variable.
