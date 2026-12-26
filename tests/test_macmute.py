@@ -19,9 +19,18 @@ class FakeSpeakers:
         self.device = device
         self.answer = answer
         self.calls: list[tuple[str, int]] = []
+        self.looks = 0
 
     def current(self) -> int:
+        self.looks += 1
         return self.device
+
+    def wait_for_looks(self, count: int = 3) -> None:
+        """Until the guard has looked ``count`` more times, however slow the computer is."""
+        wanted, end = self.looks + count, time.monotonic() + 5
+        while self.looks < wanted:
+            assert time.monotonic() < end, "the guard does not look any more"
+            time.sleep(0.001)
 
     def mute(self, device: int) -> bool | None:
         self.calls.append(("mute", device))
@@ -37,12 +46,14 @@ def run_guard(speakers: FakeSpeakers, plug_in: int | None = None) -> bytes:
     with os.fdopen(reading, "rb") as requests:
         thread = threading.Thread(target=guard, args=(speakers, requests, answers))
         thread.start()
-        if plug_in is not None:
-            time.sleep(0.05)
-            speakers.device = plug_in
-        time.sleep(0.05)
-        os.close(writing)
-        thread.join(5)
+        try:
+            speakers.wait_for_looks()
+            if plug_in is not None:
+                speakers.device = plug_in
+                speakers.wait_for_looks()
+        finally:
+            os.close(writing)
+            thread.join(5)
         assert not thread.is_alive()
     return answers.getvalue()
 
