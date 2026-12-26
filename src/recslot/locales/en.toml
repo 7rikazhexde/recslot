@@ -417,6 +417,7 @@ no_run = "No recslot run is active."
 warning = "Warning: {error}"
 crop_waiting = "Processing {count} recording(s) in the background; press Ctrl+C to quit without waiting."
 finished = "Finished: {done} done, {failed} failed"
+saved = "Saved: {path}"
 
 [cli.error]
 needs_ffmpeg = "--window and --display need --recorder ffmpeg"

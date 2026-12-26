@@ -416,6 +416,7 @@ no_run = "実行中の recslot はありません。"
 warning = "警告: {error}"
 crop_waiting = "録画 {count} 本を裏で処理しています。待たずに終えるときは Ctrl+C を押してください。"
 finished = "完了: 成功 {done} 本、失敗 {failed} 本"
+saved = "保存しました: {path}"
 
 [cli.error]
 needs_ffmpeg = "--window と --display は、--recorder ffmpeg のときだけ使えます"

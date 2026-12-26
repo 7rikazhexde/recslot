@@ -891,7 +891,7 @@ def _process(
     failed = 0
     for index, (source, output) in enumerate(pairs, start=1):
         prefix = f"[{index}/{len(pairs)}] " if len(pairs) > 1 else ""
-        _echo(f"{prefix}{source} -> {output}", link=output)
+        _echo(f"{prefix}{source} -> {output}")
         job = CropJob(source, output, rect, width, args.crf, args.nvenc_preset, detect)
         try:
             ok = cropper.run(job, args.method)
@@ -901,6 +901,8 @@ def _process(
         if not ok:
             failed += 1
             _print_err(t("cli.error.not_processed", path=source))
+        else:
+            _echo(t("cli.saved", path=output), link=output)
     if len(pairs) > 1:
         _echo(t("cli.finished", done=len(pairs) - failed, failed=failed))
     return EXIT_ERROR if failed else 0

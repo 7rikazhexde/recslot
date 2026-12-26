@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from recslot import links
-from recslot.links import folder_uri, with_link
+from recslot.links import folder_uri, numbered_uri, with_link
 from recslot.log import EventLogger
 from tests.conftest import FakeClock
 
@@ -23,7 +23,7 @@ class Terminal(io.StringIO):
 
 @pytest.fixture
 def terminal(monkeypatch: pytest.MonkeyPatch) -> Terminal:
-    for name in ("SSH_CONNECTION", "WSL_DISTRO_NAME", "WT_SESSION"):
+    for name in ("SSH_CONNECTION", "TERM_PROGRAM", "WSL_DISTRO_NAME", "WT_SESSION"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(links, "positions_work", lambda stream: stream.isatty())
     return Terminal()
@@ -86,6 +86,52 @@ def test_only_in_a_terminal(terminal: Terminal, tmp_path: Path) -> None:
     assert with_link("text", video, terminal) == "text"
 
 
+def test_terminal_of_macos(
+    terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks: a saved video in Terminal of macOS, over SSH, and with a folder without a number.
+    Expected: the address of its folder after the text, without a control sequence; else the text.
+    """
+    asked: list[Path] = []
+    numbers = iter(["file:///.file/id=1.2/", None])
+
+    def number(folder: Path) -> str | None:
+        asked.append(folder)
+        return next(numbers)
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(links, "numbered_uri", number)
+    monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")
+    video = tmp_path / "a.mp4"
+    text = f"SAVED {video} (1 MB)"
+    assert with_link(text, video, terminal) == f"{text} file:///.file/id=1.2/"
+    assert with_link(text, video, terminal) == text
+    monkeypatch.setenv("SSH_CONNECTION", "a 1 b 22")
+    assert with_link(text, video, terminal) == text
+    assert asked == [tmp_path, tmp_path]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+def test_numbered_uri(tmp_path: Path) -> None:
+    """Checks: the address of a folder on a Mac, and of one that does not exist.
+    Expected: one that macOS leads back to the folder and that holds no name; none.
+    Notes: macOS only.
+    """
+    from CoreFoundation import (  # pyright: ignore[reportMissingImports]
+        CFURLCopyFileSystemPath,
+        CFURLCreateFilePathURL,
+        CFURLCreateWithString,
+    )
+
+    folder = tmp_path / "secret name"
+    folder.mkdir()
+    uri = numbered_uri(folder)
+    assert uri is not None and "secret" not in uri
+    url, _ = CFURLCreateFilePathURL(None, CFURLCreateWithString(None, uri, None), None)
+    assert Path(str(CFURLCopyFileSystemPath(url, 0))).samefile(folder)
+    assert numbered_uri(tmp_path / "missing") is None
+
+
 def test_log(terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Checks: an event with a path in the home folder, in a terminal and in the log file.
     Expected: the text of the link hides the home folder; the file has no control sequence.
@@ -114,7 +160,11 @@ def test_in_a_terminal(tmp_path: Path, term: str, linked: bool) -> None:
         "print(with_link(sys.argv[1], Path(sys.argv[1]), sys.stdout), 'end')"
     )
     ours, theirs = pty.openpty()
-    env = {k: v for k, v in os.environ.items() if k not in ("SSH_CONNECTION", "WT_SESSION")}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("SSH_CONNECTION", "TERM_PROGRAM", "WT_SESSION")
+    }
     try:
         subprocess.run(
             [sys.executable, "-c", code, str(tmp_path)],
