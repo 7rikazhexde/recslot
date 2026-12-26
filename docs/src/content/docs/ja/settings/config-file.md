@@ -239,6 +239,10 @@ recslot が作るファイルを、消してよいかどうかで分けると次
 - **`config.toml.bak`**（設定ファイルと同じ場所）：GUI で保存する直前の設定のバックアップ
 - **処理した動画**：`名前_crop.mp4` など（元の動画は残っています）
 - **確認用の画像**：`recslot detect-crop` が書き出す `名前_detect.png` など
+- **`last-video.txt`**（下の `state.json` と同じ場所）：最後にできた動画の場所です。`recslot show` で使います
+- **`links` フォルダ**（Windows、macOS の場合）：`recslot run` などの出力のリンクから、動画を選んだ状態で開くためのファイルです。新しいものから 50 個まで残します。消すと、それまでのリンクは使えなくなります
+  - **Windows の場合**：`%LOCALAPPDATA%\recslot\links`
+  - **macOS の場合**：`$HOME/Library/Caches/recslot/links`
 
 ### 予約録画の実行中でなければ消してよいもの
 

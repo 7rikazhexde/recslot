@@ -417,6 +417,7 @@ no_run = "No recslot run is active."
 warning = "Warning: {error}"
 crop_waiting = "Processing {count} recording(s) in the background; press Ctrl+C to quit without waiting."
 finished = "Finished: {done} done, {failed} failed"
+saved = "Saved: {path}"
 
 [cli.error]
 needs_ffmpeg = "--window and --display need --recorder ffmpeg"
@@ -493,6 +494,7 @@ window = "window to record: a part of its title. Without a title, or if several 
 display = "number of the display to record with ffmpeg (default: the main one)"
 sound = "whether ffmpeg records the sound (default: yes)"
 windows = "list the windows and displays that can be recorded"
+show = "open the folder of the last finished video with the video selected (Linux: only the folder)"
 config = 'config file (default: %%APPDATA%%\recslot\config.toml)'
 lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the Windows display language)"
 run = "schedule an NVIDIA App recording and wait for it"
@@ -775,6 +777,11 @@ keys = "↑↓ move   Enter choose   Esc cancel"
 number = "Number: "
 wrong = "Type a number from 1 to {count}"
 cancelled = "No window was chosen. Nothing is recorded"
+
+[cli.show]
+none = "No video to show yet: run, crop and resize remember the last one they make."
+no_folder = "The folder of the last video is gone: {path}"
+gone = "The video is gone, so only its folder was opened: {path}"
 
 [cli.windows]
 hidden = "minimized or on another desktop"

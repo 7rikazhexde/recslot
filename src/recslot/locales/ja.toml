@@ -416,6 +416,7 @@ no_run = "実行中の recslot はありません。"
 warning = "警告: {error}"
 crop_waiting = "録画 {count} 本を裏で処理しています。待たずに終えるときは Ctrl+C を押してください。"
 finished = "完了: 成功 {done} 本、失敗 {failed} 本"
+saved = "保存しました: {path}"
 
 [cli.error]
 needs_ffmpeg = "--window と --display は、--recorder ffmpeg のときだけ使えます"
@@ -492,6 +493,7 @@ window = "録画するウインドウ。題名の一部を書く。題名なし�
 display = "ffmpeg で録画するディスプレイの番号（既定: メイン）"
 sound = "ffmpeg で音を録るかどうか（既定: 録る）"
 windows = "録画できるウインドウとディスプレイの一覧"
+show = "最後にできた動画を選んだ状態で、フォルダを開きます（Linux ではフォルダのみ）"
 config = '設定ファイル（既定: %%APPDATA%%\recslot\config.toml）'
 lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、Windows の表示言語の順）"
 run = "NVIDIA App の録画を予約して、終わるまで待ちます"
@@ -774,6 +776,11 @@ keys = "↑↓ 移動   Enter 決定   Esc 取り消し"
 number = "番号: "
 wrong = "1 から {count} までの番号を入力してください"
 cancelled = "ウインドウを選ばなかったので、録画しません"
+
+[cli.show]
+none = "表示できる動画がまだありません。run、crop、resize で動画を作ると表示できます。"
+no_folder = "最後にできた動画のフォルダが見つかりません: {path}"
+gone = "動画が見つからないため、フォルダのみ開きました: {path}"
 
 [cli.windows]
 hidden = "最小化中、または別のデスクトップ"

@@ -30,9 +30,10 @@ TEST_HOME = "C:\\Users\\recslot-test-home"
 
 
 @pytest.fixture(autouse=True)
-def _test_home(monkeypatch: pytest.MonkeyPatch) -> None:
+def _test_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Output hides the home folder; give tests a fixed one instead of the real one."""
     monkeypatch.setenv("USERPROFILE", TEST_HOME)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))  # what recslot remembers
     monkeypatch.setenv("HOME", TEST_HOME)
     monkeypatch.setattr("recslot.home.HOME_VARIABLE", "%USERPROFILE%")  # as on Windows
 
