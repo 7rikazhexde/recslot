@@ -156,6 +156,7 @@ class Harness:
         crop_skipped: str = "",
         crop_queue: object = None,
         watcher: object = None,
+        show: bool = False,
     ) -> Runner:
         options = RunOptions(
             crop=crop,  # type: ignore[arg-type]
@@ -168,6 +169,7 @@ class Harness:
             lead=10,
             output_dir=output_dir,
             dry_run=dry_run,
+            show=show,
         )
         return Runner(
             options,
