@@ -17,6 +17,7 @@ from recslot.captureerror import CaptureError
 from recslot.i18n import t
 from recslot.prompt import ConsolePrompter
 from recslot.screens import Window
+from recslot.terminal import positions_work
 from recslot.windowchoice import SIZE_WIDTH, cut, hidden_note, size_of
 
 WIDTH = 100  # the same for every list; less only in a narrower terminal
@@ -61,33 +62,6 @@ Renew = Callable[[Sequence[Window]], Sequence[Window]]
 def available() -> bool:
     """Whether the list can be shown: a person at a terminal that knows control sequences."""
     return ConsolePrompter().interactive and positions_work()
-
-
-def positions_work() -> bool:
-    """Whether text can be put at a place on the screen, not only one after the other."""
-    try:
-        if not sys.stdout.isatty() or os.environ.get("TERM") == "dumb":
-            return False
-        return sys.platform != "win32" or _allow_sequences(sys.stdout.fileno())
-    except (AttributeError, ValueError, OSError):
-        return False
-
-
-def _allow_sequences(fd: int) -> bool:
-    """The older console of Windows understands them only when asked to."""
-    if sys.platform != "win32":
-        return True
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.GetConsoleMode.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
-    kernel32.SetConsoleMode.argtypes = (wintypes.HANDLE, wintypes.DWORD)
-    handle, mode = msvcrt.get_osfhandle(fd), wintypes.DWORD()
-    if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
-        return False
-    return bool(kernel32.SetConsoleMode(handle, mode.value | 0x4))
 
 
 def pick(windows: Sequence[Window], renew: Renew | None = None) -> Window | None:

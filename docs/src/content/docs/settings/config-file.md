@@ -237,6 +237,12 @@ The files recslot makes, grouped by whether you can delete them:
 - **`config.toml.bak`**, beside the configuration file: a backup of the settings before the GUI last saved them
 - **Processed videos**: `name_crop.mp4` and the like (the originals are kept)
 - **Preview images**: `name_detect.png` and the like, from `recslot detect-crop`
+- **`last-video.txt`**, in the same folder as `state.json` below: where the last finished video is, for
+  `recslot show`
+- **The `links` folder** (Windows and macOS): files that the links in the output, such as that of
+  `recslot run`, use to select a video. The newest 50 are kept. Links made before stop working without them
+  - **On Windows**: `%LOCALAPPDATA%\recslot\links`
+  - **On macOS**: `$HOME/Library/Caches/recslot/links`
 
 ### Delete when no scheduled recording is running
 

@@ -204,6 +204,21 @@ While waiting it shows a countdown, and while recording the remaining time, on o
 While `run` is active, the computer and its display are kept awake. Closing the lid still puts a laptop to
 sleep.
 
+In terminals that support links, such as Windows Terminal, the paths of the recording folder and of
+finished videos are underlined links. A link never plays the video. What it does depends on the terminal:
+
+- **Windows Terminal**: Ctrl+click opens Explorer with the video selected. It can open behind other windows.
+- **Terminal of macOS**: a URL such as `file:///.file/id=6571367.96720/` is on the line below the path.
+  ⌘-double-click it, or choose "Open URL" from its right-click menu, to open the Finder with the video
+  selected. The URL may stop working when the Mac restarts.
+- **Other terminals**: only the folder is opened.
+
+The links that select a video work for the newest 50. There are no links when connected over SSH. Where links
+do not work, [`recslot show`](/recslot/cli/show/) shows the last video.
+
+Pointing at a link can show the full path, with your user name. The log text and the `--log-file`
+file show the home folder as a variable.
+
 The log is kept in a file only with `--log-file`; without it, the log is gone when the terminal
 closes. Each run appends to the `--log-file` file.
 

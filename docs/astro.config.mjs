@@ -62,6 +62,7 @@ export default defineConfig({
           items: [
             { slug: "cli/run" },
             { slug: "cli/stop-and-status" },
+            { slug: "cli/show" },
             { slug: "cli/crop-and-resize" },
             { slug: "cli/detect-crop" },
           ],
