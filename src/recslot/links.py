@@ -1,9 +1,10 @@
 """Paths in the output of the command line, as links that a terminal opens with a click.
 
-A link always leads to a folder, never to the file in it, so that a click cannot start anything.
+A click shows a file selected in its folder, where the terminal is known to open the small file that
+does it (``recslot.launcher``), and else opens the folder. It never opens the file itself.
 Terminals that do not know links (OSC 8) show the text alone. Terminal of macOS is one of them, but
-it opens an address that is written out. It gets one that names the folder by a number, as the
-usual one would show the name of the user.
+it opens an address that is written out. It gets one that names its target by a number, as the usual
+one would show the name of the user.
 """
 
 import os
@@ -14,6 +15,7 @@ from typing import TextIO
 from urllib.parse import quote
 
 from recslot.home import hide_home
+from recslot.launcher import launcher_for
 from recslot.terminal import positions_work
 
 # Terminals ignore longer ones.
@@ -47,9 +49,27 @@ def folder_uri(path: Path, environ: Mapping[str, str] | None = None) -> str | No
     return uri if len(uri) <= MAX_LENGTH else None
 
 
-def numbered_uri(folder: Path) -> str | None:
-    """The file reference URL of a folder on a Mac, such as ``file:///.file/id=6571367.96720/``.
+def _selecting_launcher(path: Path) -> Path | None:
+    """What a click has to open to select ``path``; None to open its folder."""
+    if not os.path.isfile(path):
+        return None
+    if sys.platform == "win32":
+        # Windows Terminal does not always tell that it is there. Others name themselves, such as
+        # the one in Visual Studio Code, which would open the shortcut as a text.
+        if os.environ.get("TERM_PROGRAM") or os.environ.get("TERMINAL_EMULATOR"):
+            return None
+        return launcher_for(path)
+    return launcher_for(path) if _in_terminal_of_macos() else None
 
+
+def _in_terminal_of_macos() -> bool:
+    return sys.platform == "darwin" and os.environ.get("TERM_PROGRAM") == "Apple_Terminal"
+
+
+def numbered_uri(folder: Path) -> str | None:
+    """The file reference URL of a folder or an app on a Mac.
+
+    An example is ``file:///.file/id=6571367.96720/``.
     It holds no names. None if the folder does not exist. It may end with a restart of the Mac.
     """
     try:
@@ -70,7 +90,7 @@ def numbered_uri(folder: Path) -> str | None:
 
 
 def with_link(text: str, path: Path | None, stream: TextIO) -> str:
-    """``text``, as ``hide_home`` made it, with ``path`` in it as a link to its folder.
+    """``text``, as ``hide_home`` made it, with ``path`` in it as a link that shows it.
 
     In Terminal of macOS, the address follows on a line of its own instead: after a path on the same
     line it did not open.
@@ -85,7 +105,10 @@ def with_link(text: str, path: Path | None, stream: TextIO) -> str:
     uri = folder_uri(path)
     if uri is None:
         return text
-    if sys.platform == "darwin" and os.environ.get("TERM_PROGRAM") == "Apple_Terminal":
-        numbered = numbered_uri(_folder_of(path))
+    launcher = _selecting_launcher(path)
+    if _in_terminal_of_macos():
+        numbered = numbered_uri(launcher or _folder_of(path))
         return f"{text}\n  {UNDERLINE}{numbered}{NO_UNDERLINE}" if numbered else text
+    if launcher is not None:
+        uri = launcher.as_uri()
     return f"{before}\x1b]8;;{uri}\x1b\\{UNDERLINE}{shown}{NO_UNDERLINE}\x1b]8;;\x1b\\{after}"

@@ -82,6 +82,7 @@ from recslot.portal import TokenStore, on_wayland
 from recslot.power import prevent_sleep
 from recslot.processes import launchers
 from recslot.prompt import ConsolePrompter, Prompter
+from recslot.reveal import select_in_explorer
 from recslot.runner import DirectRecorder, Outcome, Runner, RunOptions
 from recslot.schedule import (
     ScheduleError,
@@ -926,7 +927,8 @@ def cmd_show(*, store: StateStore | None = None) -> int:
     if command is None:
         _print_err(t("cli.show.no_folder", path=video))
         return EXIT_ERROR
-    start_file_manager(command)
+    if not (video.is_file() and select_in_explorer(str(video))):  # Explorer: Windows only
+        start_file_manager(command)
     if video.is_file():
         _echo(str(video))
         return 0
@@ -960,7 +962,7 @@ def _describe_state(state: RunState, clock: Clock) -> str:
 def _echo(message: str, file: TextIO | None = None, link: Path | None = None) -> None:
     """``print`` with the home folder shown as %USERPROFILE% (paths are common here).
 
-    ``link`` is a path in ``message`` whose folder a click in the terminal opens.
+    ``link`` is a path in ``message`` that a click in the terminal shows in its folder.
     """
     print(with_link(hide_home(message), link, file or sys.stdout), file=file)
 

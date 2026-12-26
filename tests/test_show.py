@@ -20,6 +20,7 @@ from tests.test_runner_direct import Direct
 def opened(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """What would be opened, on Windows."""
     calls: list[Any] = []
+    monkeypatch.setattr(cli, "select_in_explorer", lambda path: False)
     monkeypatch.setattr(session, "start_file_manager", calls.append)
     return calls
 
@@ -88,6 +89,21 @@ def test_resize_and_show(tmp_path: Path, opened: list[Any]) -> None:
     assert opened == []
     assert cli.main(["show"]) == 0
     assert opened == [f'explorer /select,"{videos / "resized" / "a_resize.mp4"}"']
+
+
+def test_explorer_selects_by_itself(
+    tmp_path: Path, opened: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks: show on Windows, where recslot asks Explorer to select the video.
+    Expected: the video is asked for, and nothing else is started.
+    """
+    asked: list[str] = []
+    monkeypatch.setattr(cli, "select_in_explorer", lambda path: asked.append(path) or True)
+    video, store = tmp_path / "a.mp4", StateStore(tmp_path / "state")
+    video.touch()
+    store.remember_video(video)
+    assert cli.cmd_show(store=store) == 0
+    assert (asked, opened) == ([str(video)], [])
 
 
 @pytest.mark.lang("en")

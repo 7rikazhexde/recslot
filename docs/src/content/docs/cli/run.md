@@ -205,14 +205,16 @@ While `run` is active, the computer and its display are kept awake. Closing the 
 sleep.
 
 In terminals that support links, such as Windows Terminal, the paths of the recording folder and of
-finished videos are underlined links that open the folder. In Windows Terminal, use Ctrl+click; other terminals
-may differ. The video itself is never opened. There are no links when connected over SSH.
+finished videos are underlined links. A link never plays the video. What it does depends on the terminal:
 
-Terminal of macOS does not support these links. There, a URL such as `file:///.file/id=6571367.96720/`
-is on the line below the path. ⌘-double-click it, or choose "Open URL" from its right-click menu, to
-open the folder. It names the folder by a number and may stop working when the Mac restarts.
+- **Windows Terminal**: Ctrl+click opens Explorer with the video selected. It can open behind other windows.
+- **Terminal of macOS**: a URL such as `file:///.file/id=6571367.96720/` is on the line below the path.
+  ⌘-double-click it, or choose "Open URL" from its right-click menu, to open the Finder with the video
+  selected. The URL may stop working when the Mac restarts.
+- **Other terminals**: only the folder is opened.
 
-To open the folder with the video selected, use [`recslot show`](/recslot/cli/show/).
+The links that select a video work for the newest 50. There are no links when connected over SSH. Where links
+do not work, [`recslot show`](/recslot/cli/show/) shows the last video.
 
 Pointing at a link can show the full path, with your user name. The log text and the `--log-file`
 file show the home folder as a variable.

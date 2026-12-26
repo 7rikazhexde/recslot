@@ -26,7 +26,7 @@ class EventLogger:
         self._live_status = bool(isatty and isatty())
 
     def event(self, kind: str, message: str, link: Path | None = None) -> None:
-        """``link`` is a path in ``message`` whose folder a click in the terminal opens."""
+        """``link`` is a path in ``message`` that a click in the terminal shows in its folder."""
         timestamp = self._clock.now().strftime("%Y-%m-%d %H:%M:%S")
         line = f"[{timestamp}] {kind} {hide_home(message)}"
         self.clear_status()

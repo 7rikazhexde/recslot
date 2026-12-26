@@ -23,9 +23,16 @@ class Terminal(io.StringIO):
 
 @pytest.fixture
 def terminal(monkeypatch: pytest.MonkeyPatch) -> Terminal:
-    for name in ("SSH_CONNECTION", "TERM_PROGRAM", "WSL_DISTRO_NAME", "WT_SESSION"):
+    for name in (
+        "SSH_CONNECTION",
+        "TERMINAL_EMULATOR",
+        "TERM_PROGRAM",
+        "WSL_DISTRO_NAME",
+        "WT_SESSION",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(links, "positions_work", lambda stream: stream.isatty())
+    monkeypatch.setattr(links, "launcher_for", lambda path: None)
     return Terminal()
 
 
@@ -109,6 +116,38 @@ def test_terminal_of_macos(
     monkeypatch.setenv("SSH_CONNECTION", "a 1 b 22")
     assert with_link(text, video, terminal) == text
     assert asked == [tmp_path, tmp_path]
+
+
+def test_a_click_selects(
+    terminal: Terminal, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks: a video and a missing one, on Windows, in another terminal there and on Linux, and
+    in Terminal of macOS.
+    Expected: the link leads to the launcher for a video that exists; else to the folder.
+    """
+    launcher, video = tmp_path / "x.lnk", tmp_path / "a.mp4"
+    video.touch()
+    monkeypatch.setattr(links, "launcher_for", lambda path: launcher)
+
+    def target(path: Path) -> str:
+        return with_link(str(path), path, terminal).split(";;", 1)[1].split("\x1b", 1)[0]
+
+    folder = tmp_path.as_uri()
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert target(video) == launcher.as_uri()
+    assert target(tmp_path / "missing.mp4") == folder
+    assert target(tmp_path) == folder
+    for name in ("TERM_PROGRAM", "TERMINAL_EMULATOR"):
+        monkeypatch.setenv(name, "other")
+        assert target(video) == folder
+        monkeypatch.delenv(name)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert target(video) == folder
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert target(video) == folder
+    monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")
+    monkeypatch.setattr(links, "numbered_uri", lambda path: f"file:///.file/id={path.name}/")
+    assert "id=x.lnk/" in with_link(str(video), video, terminal)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")

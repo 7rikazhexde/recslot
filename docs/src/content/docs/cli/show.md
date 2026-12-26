@@ -19,4 +19,4 @@ recording is moved or processed afterwards, it is the moved or processed file.
 If the video has been deleted or moved elsewhere, only the folder it was in is opened, and the command exits
 with code 1. It also exits with code 1 when there is no video or folder to show.
 
-To open the folder from the paths in the output instead, see [Where the log goes](/recslot/cli/run/#where-the-log-goes).
+To use the paths in the output instead, see [Where the log goes](/recslot/cli/run/#where-the-log-goes).
