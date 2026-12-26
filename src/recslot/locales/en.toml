@@ -94,7 +94,7 @@ checkbox = "Notify Discord"
 not_set = "Notify Discord (not set)"
 test = "Send a test"
 test_hint = "Right-click to send a test notification"
-hint = "Set the RECSLOT_DISCORD_WEBHOOK_URL environment variable or [notify.discord] in config.toml"
+hint = "Set the webhook URL in the settings, or the RECSLOT_DISCORD_WEBHOOK_URL environment variable"
 
 [gui.button]
 start = "Start reservation"
@@ -106,6 +106,7 @@ yes = "Yes"
 no = "No"
 
 [gui.log]
+secrets_left = "{names} is still in your Windows user environment variables, which every program you start gets. Move or delete it in the settings, under \"Values left in environment variables\""
 show = "Show log"
 hide = "Hide log"
 source_tooltip = "Which lines to show, recording or processing (warnings and errors are always shown)"
@@ -201,8 +202,13 @@ remove_url = "Delete the saved webhook URL (when you press Save)"
 url_by_hand = "Set the webhook URL in the RECSLOT_DISCORD_WEBHOOK_URL environment variable."
 token_by_hand = "Set the bot token in the RECSLOT_DISCORD_BOT_TOKEN environment variable."
 remove_bot = "Delete the saved bot token and user ID (when you press Save)"
-url_env = "Environment variable: {url}"
-url_file = "config.toml: {url} (the environment variable wins)"
+url_env = "Credential Manager: {url}"
+url_file = "config.toml: {url} (the Credential Manager wins)"
+left = "Values left in environment variables"
+left_help = "{names} is still in your Windows user environment variables. Every program you start gets their values."
+left_keep = "Leave as it is"
+left_move = "Move to the Credential Manager"
+left_delete = "Only delete from the environment variables"
 events = "Events to notify"
 crop = "Crop and resize"
 crop_help = "Register crop areas as presets. An area is in the original video's coordinates: width:height:left X:top Y. The width is the default for resize."
@@ -311,8 +317,10 @@ other_running = "Another recslot is running (pid {pid}, {status})"
 invalid = "Some values are not valid"
 
 [settings]
-env_set = "Set the {name} environment variable ({url})"
-env_removed = "Removed the {name} environment variable"
+env_set = "Saved {name} in the Credential Manager ({url})"
+env_removed = "Removed the saved {name}"
+left_moved = "Moved {name} from the environment variables to the Credential Manager"
+left_deleted = "Removed the {name} environment variable"
 
 [settings.error]
 resize_width = "Enter the resize width as a whole number (px)"
@@ -429,7 +437,7 @@ output_needs_watch_dir = "--output needs the folder the recorder saves to; it co
 crop_needs_watch_dir = "--crop and --resize-width need the folder the recorder saves to; it could not be read from NVIDIA App, so set watch_dir in config.toml or pass --watch-dir"
 resize_width = "--resize-width must be 2 or more"
 unknown_preset = "unknown crop preset {preset} (presets: {known})"
-no_webhook = "error: no Discord webhook URL; set RECSLOT_DISCORD_WEBHOOK_URL or webhook_url under [notify.discord] in config.toml"
+no_webhook = "error: no Discord webhook URL; set it in the settings of the GUI, or set RECSLOT_DISCORD_WEBHOOK_URL"
 no_width = "give the width with -w (or set width under [resize] in config.toml)"
 not_a_file = "not a file: {path}"
 no_rect = "error: no crop rectangle found; use a preset or choose it by hand"
@@ -454,7 +462,7 @@ stale = "(A stale state file from PID {pid} exists; the next run will remove it.
 recording = "Recording (estimated from {path}, {source}): {state}"
 not_recording = "            The reservation is recording, but no file is growing: the recording may have stopped."
 notifications = "Notifications: {value}"
-notify_off = "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config.toml)"
+notify_off = "off (set the webhook URL in the settings of the GUI, or RECSLOT_DISCORD_WEBHOOK_URL)"
 
 [cli.state]
 status = "Status:     {value}"
@@ -848,18 +856,13 @@ cancelled = "Reservation cancelled before recording."
 direct = "The recording ended early at {time}: the window was closed, or macOS stopped it. What was recorded is saved"
 direct_body = "The window was closed, or macOS stopped the recording. What was recorded is saved."
 
-[mac.gui.notify]
-hint = "Set the webhook URL in the settings, or the RECSLOT_DISCORD_WEBHOOK_URL environment variable"
-
 [mac.settings]
 env_set = "Saved {name} in the keychain ({url})"
 env_removed = "Removed {name} from the keychain"
 
-[mac.cli.error]
-no_webhook = "error: no Discord webhook URL; set it in the settings of the GUI, or set RECSLOT_DISCORD_WEBHOOK_URL"
-
-[mac.cli.status]
-notify_off = "off (set the webhook URL in the settings of the GUI, or RECSLOT_DISCORD_WEBHOOK_URL)"
+[error.credentials]
+save = "Could not save {name} in the Credential Manager (Windows error {code})"
+remove = "Could not remove {name} from the Credential Manager (Windows error {code})"
 
 [error.keychain]
 save = "Could not save {name} in the keychain (security code {code})"
@@ -883,6 +886,8 @@ video_target = "Videos to process (file or folder)"
 show_file = "Open the folder of {name}"
 
 [linux.gui.settings]
+url_env = "Environment variable: {url}"
+url_file = "config.toml: {url} (the environment variable wins)"
 remove_bot = "Delete the saved Discord user ID (when you press Save)"
 language_auto = "Automatic (the system)"
 
@@ -904,3 +909,12 @@ no_ffmpeg = "ffmpeg was not found. On Ubuntu, sudo apt install ffmpeg installs i
 
 [linux.error.config]
 env_windows_only = "{name} cannot be saved from here on Linux; set the environment variable yourself before starting recslot"
+
+[linux.gui.notify]
+hint = "Set the RECSLOT_DISCORD_WEBHOOK_URL environment variable or [notify.discord] in config.toml"
+
+[linux.cli.error]
+no_webhook = "error: no Discord webhook URL; set RECSLOT_DISCORD_WEBHOOK_URL or webhook_url under [notify.discord] in config.toml"
+
+[linux.cli.status]
+notify_off = "off (set RECSLOT_DISCORD_WEBHOOK_URL or [notify.discord] in config.toml)"

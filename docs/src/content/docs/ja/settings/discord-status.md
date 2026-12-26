@@ -60,7 +60,7 @@ Discord に自分専用の bot を作り、そのトークンを recslot に設�
 
 トークンの保存先は OS によって違います。
 
-- **Windows の場合**：ユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`
+- **Windows の場合**：資格情報マネージャーの `recslot:RECSLOT_DISCORD_BOT_TOKEN` という項目
 - **macOS の場合**：キーチェーンの `recslot` という項目
 - **Linux の場合**：環境変数 `RECSLOT_DISCORD_BOT_TOKEN`。GUI からは保存しません
 
