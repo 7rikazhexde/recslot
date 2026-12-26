@@ -301,7 +301,7 @@ class TestCropQueue:
         for name in ("a", "b"):
             job = CropJob(tmp_path / f"{name}.mp4", tmp_path / f"{name}_crop.mp4", PLAN.rect)
             queue.submit(job, lines.append, results.append)
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
         assert queue.pending == 0
         assert order == [str(tmp_path / "a_crop.mp4"), str(tmp_path / "b_crop.mp4")]
         assert [r.ok for r in results] == [True, True]
@@ -322,7 +322,7 @@ class TestCropQueue:
         results: list[CropResult] = []
         job = CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", PLAN.rect)
         queue.submit(job, lambda line: None, results.append)
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
         assert not results[0].ok and "ffmpeg could not start" in results[0].error
 
     def test_auto_job_reports_the_detected_rectangle(self, tmp_path: Path) -> None:
@@ -344,7 +344,7 @@ class TestCropQueue:
         results: list[CropResult] = []
         job = CropJob(tmp_path / "a.mp4", tmp_path / "a_crop.mp4", None, detect=True)
         queue.submit(job, lambda line: None, results.append)
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
         assert results[0].ok and results[0].detected == detected
         assert results[0].detected_fields() == (("範囲", "crop=917:516:42:311 (frames)"),)
 

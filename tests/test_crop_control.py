@@ -255,7 +255,7 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
             assert cropper.control is not None
             cropper.control.attach(process)  # type: ignore[arg-type]
             started.set()
-            assert process.killed.wait(10)
+            assert process.killed.wait(60)
             cropper.control.finish(1, False)
             return 1
 
@@ -268,9 +268,9 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
     for name in ("a", "b", "c"):
         job = CropJob(tmp_path / f"{name}.mp4", tmp_path / f"{name}_crop.mp4", RECT)
         queue.submit(job, lines.append, results.append)
-    assert started.wait(10)
+    assert started.wait(60)
     assert queue.cancel_all() == 3
-    assert queue.wait(timeout=10)
+    assert queue.wait(timeout=60)
 
     assert [(r.job.source.name, r.cancelled, r.error) for r in results] == [
         ("a.mp4", True, "cancelled"),
@@ -285,7 +285,7 @@ def test_cancel_all_stops_the_running_job_and_the_queued_ones(tmp_path: Path) ->
     queue.submit(
         CropJob(tmp_path / "d.mp4", tmp_path / "d_crop.mp4", RECT), lines.append, results.append
     )
-    assert queue.wait(timeout=10)
+    assert queue.wait(timeout=60)
     assert results[-1].ok and not results[-1].cancelled
     assert queue.cancel_all() == 0
 
@@ -323,7 +323,7 @@ def test_cancel_one_job_leaves_the_others(tmp_path: Path) -> None:
     for name in "abcd":
         job = CropJob(tmp_path / f"{name}.mp4", tmp_path / f"{name}_crop.mp4", RECT)
         queue.submit(job, lambda line: None, results.append)
-    assert started["a"].wait(10)
+    assert started["a"].wait(60)
 
     # A waiting job shows as cancelled at once, and can be cleared before its turn.
     assert queue.cancel(2) and queue.cancel(4)
@@ -340,9 +340,9 @@ def test_cancel_one_job_leaves_the_others(tmp_path: Path) -> None:
 
     # The running job: the next waiting one takes over.
     assert queue.cancel(1)
-    assert started["c"].wait(10)
+    assert started["c"].wait(60)
     release.set()
-    assert queue.wait(timeout=10)
+    assert queue.wait(timeout=60)
 
     assert [(r.job.source.name, r.ok, r.cancelled) for r in results] == [
         ("a.mp4", False, True),
@@ -476,7 +476,7 @@ def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
             made.control.begin("gpu", 100.0)
             made.control.progress(40, 2.0)
             started.set()
-            assert release.wait(5)
+            assert release.wait(60)
             return next(code for name, code in codes.items() if any(name in c for c in command))
 
         made.runner = run
@@ -490,7 +490,7 @@ def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
             lambda line: None,
             lambda result: None,
         )
-    assert started.wait(5)
+    assert started.wait(60)
     running, waiting = jobs.snapshot()
     assert (running.state, running.percent, running.seconds_left) == (JobState.RUNNING, 40, 30.0)
     assert (waiting.state, waiting.percent) == (JobState.WAITING, None)
@@ -499,7 +499,7 @@ def test_snapshot_follows_the_jobs(tmp_path: Path) -> None:
     assert len(jobs.snapshot()) == 2
 
     release.set()
-    assert jobs.wait(5)
+    assert jobs.wait(60)
     good, bad = jobs.snapshot()
     assert (good.state, good.percent) == (JobState.DONE, None)
     assert bad.state is JobState.FAILED
@@ -536,7 +536,7 @@ def test_snapshot_of_cancelled_jobs(tmp_path: Path) -> None:
             lambda line: None,
             lambda result: None,
         )
-    assert started.wait(5)
+    assert started.wait(60)
     assert jobs.cancel_all() == 2
-    assert jobs.wait(5)
+    assert jobs.wait(60)
     assert [status.state for status in jobs.snapshot()] == [JobState.CANCELLED] * 2

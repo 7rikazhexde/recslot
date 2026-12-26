@@ -94,14 +94,17 @@ class TestHelperScreen:
         kinds = iter(["hang", "good", "hang", "hang"])
 
         def make() -> Helper:
-            made.append(helper(next(kinds)))
-            return made[-1]
+            kind = next(kinds)
+            one = helper(kind)
+            if kind == "hang":  # only this one is not waited for
+                ask = one.ask
+                monkeypatch.setattr(one, "ask", lambda limit, *request: ask(0.2, *request))
+            made.append(one)
+            return one
 
-        monkeypatch.setattr("recslot.sckhelper.PICTURE_LIMIT", 4.0)
         HelperScreen(FakeScreen(), make).picture(BROWSER)
         assert not made[0].alive()
         made[1].close()
-        monkeypatch.setattr("recslot.sckhelper.PICTURE_LIMIT", 0.2)
         with pytest.raises(CaptureError) as info:
             HelperScreen(FakeScreen(), make).picture(BROWSER)
         assert info.value.key == "no_answer"

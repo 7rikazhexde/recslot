@@ -22,6 +22,9 @@ from recslot.state import StateStore
 
 JST = timezone(timedelta(hours=9))
 T0 = datetime(2026, 12, 11, 20, 59, 0, tzinfo=JST)
+# How long a test waits for a thread or a process, in seconds. The computers of the CI can stand
+# still for seconds. A long limit costs nothing: each wait ends as soon as the thing happens.
+PATIENCE = 60.0
 # Not a parent of tmp_path, so output about test files keeps their real paths.
 TEST_HOME = "C:\\Users\\recslot-test-home"
 
@@ -32,6 +35,23 @@ def _test_home(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("USERPROFILE", TEST_HOME)
     monkeypatch.setenv("HOME", TEST_HOME)
     monkeypatch.setattr("recslot.home.HOME_VARIABLE", "%USERPROFILE%")  # as on Windows
+
+
+@pytest.fixture(autouse=True)
+def _patience(monkeypatch: pytest.MonkeyPatch) -> None:
+    """recslot gives up on a process after a few seconds; in the tests a slow start is no failure.
+
+    A test about giving up sets a short limit itself.
+    """
+    for limit in (
+        "macmute.ANSWER_SECONDS",
+        "ffrecord.FIRST_PICTURE_TIMEOUT",
+        "ffrecord.PART_TIMEOUT",
+        "sckhelper.PICTURE_LIMIT",
+        "sckhelper.START_LIMIT",
+        "sckhelper.ASK_LIMIT",
+    ):
+        monkeypatch.setattr(f"recslot.{limit}", PATIENCE)
 
 
 def pytest_configure(config: pytest.Config) -> None:
