@@ -65,6 +65,7 @@ from recslot.i18n import (
     system_language,
     t,
 )
+from recslot.links import with_link
 from recslot.log import EventLogger
 from recslot.notify import (
     ENV_WEBHOOK_URL,
@@ -81,6 +82,7 @@ from recslot.portal import TokenStore, on_wayland
 from recslot.power import prevent_sleep
 from recslot.processes import launchers
 from recslot.prompt import ConsolePrompter, Prompter
+from recslot.reveal import select_in_explorer
 from recslot.runner import DirectRecorder, Outcome, Runner, RunOptions
 from recslot.schedule import (
     ScheduleError,
@@ -246,6 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--save-preset", metavar="NAME", help=_help("save_preset"))
 
     sub.add_parser("windows", help=_help("windows"))
+
+    sub.add_parser("show", help=_help("show"))
 
     status = sub.add_parser("status", help=_help("status"))
     status.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("status_watch_dir"))
@@ -756,8 +760,8 @@ def cmd_status(
 
 
 def _notify_environ() -> Mapping[str, str]:
-    """The environment; on a Mac with the webhook URL from the keychain, if it has none."""
-    return with_saved([ENV_WEBHOOK_URL]) if _on_a_mac() else os.environ
+    """The environment, with the webhook URL saved for the user if it has none."""
+    return with_saved([ENV_WEBHOOK_URL])
 
 
 def describe_notifications(config: Config, environ: Mapping[str, str] | None = None) -> str:
@@ -869,7 +873,7 @@ def cmd_detect_crop(
             args.input.stem + DETECT_PREVIEW_SUFFIX + ".png"
         )
         if detector.preview(args.input, rect, preview, found.size):
-            _echo(t("cli.detect.preview", path=preview))
+            _echo(t("cli.detect.preview", path=preview), link=preview)
         else:
             _print_err(t("cli.detect.preview_failed", path=preview))
     if args.save_preset is not None:
@@ -900,9 +904,36 @@ def _process(
         if not ok:
             failed += 1
             _print_err(t("cli.error.not_processed", path=source))
+        else:
+            StateStore().remember_video(output)
+            _echo(t("cli.saved", path=output), link=output)
     if len(pairs) > 1:
         _echo(t("cli.finished", done=len(pairs) - failed, failed=failed))
     return EXIT_ERROR if failed else 0
+
+
+def cmd_show(*, store: StateStore | None = None) -> int:
+    """Open the folder of the last finished video with the video selected, as the GUI does.
+
+    On Linux only the folder is opened. The video itself is never opened.
+    """
+    from recslot.gui.session import reveal_command, start_file_manager  # needs no Flet
+
+    video = (store or StateStore()).last_video()
+    if video is None:
+        _print_err(t("cli.show.none"))
+        return EXIT_ERROR
+    command = reveal_command(str(video))
+    if command is None:
+        _print_err(t("cli.show.no_folder", path=video))
+        return EXIT_ERROR
+    if not (video.is_file() and select_in_explorer(str(video))):  # Explorer: Windows only
+        start_file_manager(command)
+    if video.is_file():
+        _echo(str(video))
+        return 0
+    _print_err(t("cli.show.gone", path=video))
+    return EXIT_ERROR
 
 
 def _describe_state(state: RunState, clock: Clock) -> str:
@@ -928,9 +959,12 @@ def _describe_state(state: RunState, clock: Clock) -> str:
     return "\n".join(lines)
 
 
-def _echo(message: str, file: TextIO | None = None) -> None:
-    """``print`` with the home folder shown as %USERPROFILE% (paths are common here)."""
-    print(hide_home(message), file=file)
+def _echo(message: str, file: TextIO | None = None, link: Path | None = None) -> None:
+    """``print`` with the home folder shown as %USERPROFILE% (paths are common here).
+
+    ``link`` is a path in ``message`` that a click in the terminal shows in its folder.
+    """
+    print(with_link(hide_home(message), link, file or sys.stdout), file=file)
 
 
 def _is_inside(folder: Path, parent: Path) -> bool:
@@ -990,6 +1024,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_detect_crop(args, config)
         if args.command == "windows":
             return cmd_windows()
+        if args.command == "show":
+            return cmd_show()
         if args.command == "gui":
             from recslot.gui import main as gui_main
 

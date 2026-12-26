@@ -60,7 +60,7 @@ leaked, reset it in the Developer Portal; the old one then stops working.
 
 Where the token is saved depends on the system.
 
-- **On Windows**: the user environment variable `RECSLOT_DISCORD_BOT_TOKEN`
+- **On Windows**: the Credential Manager, under the name `recslot:RECSLOT_DISCORD_BOT_TOKEN`
 - **On macOS**: the keychain, under the name `recslot`
 - **On Linux**: the environment variable `RECSLOT_DISCORD_BOT_TOKEN`. The GUI does not save it
 

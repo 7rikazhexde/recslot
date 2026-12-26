@@ -19,6 +19,8 @@ from recslot.settings import (
     form_from_raw,
     read_raw,
     save,
+    secrets_left_over,
+    settle_left_over,
     update_webhook_env,
 )
 
@@ -29,11 +31,13 @@ OTHER = "https://discord.com/api/webhooks/987654321098765432/ZyXwVuTsRqPoNmLkJiH
 
 # Taken before the fixtures replace them, so that no test reads or changes the real ones.
 REAL_READ, REAL_WRITE = UserEnvironment.read, UserEnvironment.write
+REAL_LEFT_OVER, REAL_FORGET = UserEnvironment.left_over, UserEnvironment.forget_left_over
 
 
 class FakeEnvironment:
     def __init__(self, **values: str) -> None:
         self.values = dict(values)
+        self.left: dict[str, str] = {}
 
     def read(self, name: str) -> str | None:
         return self.values.get(name)
@@ -43,6 +47,13 @@ class FakeEnvironment:
             self.values.pop(name, None)
         else:
             self.values[name] = value
+        self.left.pop(name, None)
+
+    def left_over(self, name: str) -> str | None:
+        return self.left.get(name)
+
+    def forget_left_over(self, name: str) -> None:
+        self.left.pop(name, None)
 
 
 class TestForm:
@@ -175,14 +186,15 @@ class TestWebhookEnvironment:
         assert update_webhook_env("", False, env, {}) is None  # type: ignore[arg-type]
         assert env.values[ENV_WEBHOOK_URL] == URL
 
-    def test_set_and_apply_to_this_process(self) -> None:
+    def test_set_and_keep_out_of_this_process(self) -> None:
         """Checks: a new URL with spaces around it.
-        Expected: it is saved to the user environment and to this process; the message shows the URL
-            masked, without the ID or the URL.
+        Expected: it is saved for the user, and the old one is taken out of the environment of this
+            process, which the programs it starts get; the message shows the URL masked, without the
+            ID or the URL.
         """
-        env, process = FakeEnvironment(), {}
+        env, process = FakeEnvironment(), {ENV_WEBHOOK_URL: URL}
         message = update_webhook_env(f" {OTHER} ", False, env, process)  # type: ignore[arg-type]
-        assert env.values[ENV_WEBHOOK_URL] == OTHER and process[ENV_WEBHOOK_URL] == OTHER
+        assert env.values[ENV_WEBHOOK_URL] == OTHER and process == {}
         assert message is not None and "****/****" in message
         assert "9876" not in message and OTHER not in message
 
@@ -202,6 +214,36 @@ class TestWebhookEnvironment:
         with pytest.raises(ConfigError) as info:
             update_webhook_env("https://example.com/hook/SECRET", False, env, {})  # type: ignore[arg-type]
         assert env.values == {} and "SECRET" not in str(info.value)
+
+
+class TestLeftOver:
+    @pytest.mark.parametrize("move", [True, False])
+    def test_settle(self, move: bool) -> None:
+        """Checks: the webhook URL still in the environment variables, moved or only deleted.
+        Expected: it is gone from there and from this process, and saved for the user only when it
+            is moved; one message, without the URL.
+        """
+        env, process = FakeEnvironment(), {ENV_WEBHOOK_URL: URL}
+        env.left[ENV_WEBHOOK_URL] = URL
+        assert secrets_left_over(env) == [ENV_WEBHOOK_URL]  # type: ignore[arg-type]
+        messages = settle_left_over(move, env, process)  # type: ignore[arg-type]
+        assert env.left == process == {} and len(messages) == 1 and URL not in messages[0]
+        assert env.values == ({ENV_WEBHOOK_URL: URL} if move else {})
+
+    def test_kept_when_it_cannot_be_moved(self) -> None:
+        """Checks: moving a URL when saving fails.
+        Expected: the error is raised, and the URL stays where it was.
+        """
+        env, process = FakeEnvironment(), {ENV_WEBHOOK_URL: URL}
+        env.left[ENV_WEBHOOK_URL] = URL
+
+        def fail(name: str, value: str | None) -> None:
+            raise ConfigError("no")
+
+        env.write = fail  # type: ignore[method-assign]
+        with pytest.raises(ConfigError):
+            settle_left_over(True, env, process)  # type: ignore[arg-type]
+        assert env.left == process == {ENV_WEBHOOK_URL: URL}
 
 
 def test_no_user_environment_on_other_systems(monkeypatch: pytest.MonkeyPatch) -> None:

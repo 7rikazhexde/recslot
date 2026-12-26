@@ -99,6 +99,8 @@ from recslot.settings import (
     check_new_bot_user_id,
     form_from_raw,
     read_raw,
+    secrets_left_over,
+    settle_left_over,
     update_bot_token_env,
     update_webhook_env,
     with_saved,
@@ -272,6 +274,8 @@ class RecslotApp:
         self._build(defaults_from_config(config))
         if config_error:
             self._log(t("gui.log.config_unreadable", error=config_error), "warn")
+        if left := secrets_left_over(self.environment):
+            self._log(t("gui.log.secrets_left", names=", ".join(left)), "warn")
         self._log_config("settings at startup")
 
     # ------------------------------------------------------------------ layout
@@ -1080,6 +1084,19 @@ class RecslotApp:
         env_token = self.environment.read(ENV_BOT_TOKEN)
         # On Linux only the user can set these variables, so there are no fields for them.
         can_save = not config_module.on_linux()
+        left = secrets_left_over(self.environment)
+        left_choice = ft.Dropdown(
+            label=t("gui.settings.left"),
+            value="",
+            options=[
+                ft.DropdownOption(key="", text=t("gui.settings.left_keep")),
+                ft.DropdownOption(key="move", text=t("gui.settings.left_move")),
+                ft.DropdownOption(key="delete", text=t("gui.settings.left_delete")),
+            ],
+            dense=True,
+            text_size=13,
+            visible=bool(left),
+        )
         file_url = self.config.discord.webhook_url if self.config.discord else None
         new_url = ft.TextField(
             label=t("gui.settings.new_url"),
@@ -1237,6 +1254,8 @@ class RecslotApp:
                         new_token.typed(), bool(remove_bot.value), self.environment
                     ),
                 ]
+                if left_choice.value:
+                    env_messages += settle_left_over(left_choice.value == "move", self.environment)
                 config = save_settings(self.config_path, data)
             except (ConfigError, OSError) as exc:
                 error.value = str(exc)
@@ -1270,6 +1289,10 @@ class RecslotApp:
                 t("gui.settings.discord"),
                 ft.Text(url_status(), size=12, selectable=False),
                 ft.Text(t("gui.settings.url_by_hand"), size=12, visible=not can_save),
+                ft.Text(
+                    t("gui.settings.left_help", names=", ".join(left)), size=12, visible=bool(left)
+                ),
+                left_choice,
                 new_url,
                 remove_url,
                 ft.Row([username, mention], spacing=8),

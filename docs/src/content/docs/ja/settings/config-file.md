@@ -113,11 +113,13 @@ Windows の場合は、NVIDIA App 用に次の欄もあります。
 
 ### Discord 通知
 
-Webhook URL は、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`、macOS の場合はキーチェーンに保存します。
+Webhook URL は、Windows の場合は資格情報マネージャー、macOS の場合はキーチェーンに保存します。
 Linux の場合は入力する欄がありません。[環境変数のファイル](/recslot/ja/settings/notifications/#環境変数のファイルに書くlinux-の場合)に書いてください。
 
-- **環境変数**（Windows、Linux）、**キーチェーン**（macOS）：今の Webhook URL を伏せ字で表示します。
+- **資格情報マネージャー**（Windows）、**キーチェーン**（macOS）、**環境変数**（Linux）：今の Webhook URL を伏せ字で表示します。
   `config.toml` にも `webhook_url` がある場合は、その行も表示します。
+- **環境変数に残っている値**（Windows）：以前の版がユーザー環境変数に保存した Webhook URL や bot トークンを、移すか消すかを選びます。
+  残っているときだけ表示します（[環境変数に残っている値を移す](/recslot/ja/settings/notifications/#環境変数に残っている値を移すwindows-の場合)を参照）。
 - **新しい Webhook URL**（Windows、macOS）：URL を変えるときだけ入力します。
   入力した文字は伏せて表示します。
 - **保存済みの Webhook URL を削除する**（Windows、macOS）：チェックを入れて「保存」を押すと、保存した URL を削除し、通知を送らない状態に戻ります。
@@ -138,7 +140,7 @@ Webhook URL そのものは、この画面のどこにも表示しません。
 - **状態**：bot が Discord に接続しているかを表示します。
 - **bot トークン**（Windows、macOS）：トークンを変えるときだけ入力します。
   設定済みなら `XXXX` のように表示します。
-  保存すると、Windows の場合はユーザー環境変数 `RECSLOT_DISCORD_BOT_TOKEN`、macOS の場合はキーチェーンに書き込みます。
+  保存すると、Windows の場合は資格情報マネージャー、macOS の場合はキーチェーンに書き込みます。
   Linux の場合は、環境変数 `RECSLOT_DISCORD_BOT_TOKEN` で設定します。
 - **Discord ユーザー ID**：`/status` を送る自分の Discord アカウントの ID です（`[discord_bot]` の `user_id`）。
   変えるときだけ入力します。
@@ -239,6 +241,10 @@ recslot が作るファイルを、消してよいかどうかで分けると次
 - **`config.toml.bak`**（設定ファイルと同じ場所）：GUI で保存する直前の設定のバックアップ
 - **処理した動画**：`名前_crop.mp4` など（元の動画は残っています）
 - **確認用の画像**：`recslot detect-crop` が書き出す `名前_detect.png` など
+- **`last-video.txt`**（下の `state.json` と同じ場所）：最後にできた動画の場所です。`recslot show` で使います
+- **`links` フォルダ**（Windows、macOS の場合）：`recslot run` などの出力のリンクから、動画を選んだ状態で開くためのファイルです。新しいものから 50 個まで残します。消すと、それまでのリンクは使えなくなります
+  - **Windows の場合**：`%LOCALAPPDATA%\recslot\links`
+  - **macOS の場合**：`$HOME/Library/Caches/recslot/links`
 
 ### 予約録画の実行中でなければ消してよいもの
 

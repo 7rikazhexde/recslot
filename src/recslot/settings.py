@@ -5,7 +5,6 @@ webhook URL above all) are kept exactly as they are. Every change is checked wit
 ``parse_config`` before anything is written, and the previous file is kept as ``.bak``.
 """
 
-import contextlib
 import json
 import os
 import sys
@@ -14,7 +13,7 @@ from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from recslot import keychain
+from recslot import credentials, keychain
 from recslot.config import Config, ConfigError, parse_config
 from recslot.discord_bot import ENV_BOT_TOKEN, check_bot_token, check_user_id
 from recslot.i18n import t
@@ -263,14 +262,16 @@ def save(path: Path, data: dict[str, object]) -> Config:
     return config
 
 
-# --------------------------- secrets: environment variables (Windows), keychain (macOS)
+# --------------------------- secrets: Credential Manager (Windows), keychain (macOS)
 
 
 @dataclass
 class UserEnvironment:
-    """The user's persistent environment variables (HKCU\\Environment), like setx.
+    """Where the secrets of the user are kept, by the name of their environment variable.
 
-    On a Mac the values are in the keychain. Linux has no such place that recslot could
+    Windows: the Credential Manager. Before 0.11 it was the user's environment variables
+    (HKCU\\Environment), which every program gets; a value left there is still used, and
+    ``left_over`` finds it. On a Mac: the keychain. Linux has no such place that recslot could
     change: there the variables of this process are read, and saving is refused with a message.
     """
 
@@ -279,14 +280,7 @@ class UserEnvironment:
             return keychain.read(name)
         if sys.platform != "win32":
             return os.environ.get(name) or None
-        import winreg
-
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-                value, _ = winreg.QueryValueEx(key, name)
-        except OSError:
-            return None
-        return str(value) if value else None
+        return self.left_over(name) or credentials.read(name)
 
     def write(self, name: str, value: str | None) -> None:
         if sys.platform == "darwin":
@@ -296,16 +290,35 @@ class UserEnvironment:
             if value is None:
                 return
             raise ConfigError(t("error.config.env_windows_only", name=name))
+        credentials.write(name, value)  # raises unless it can be read back
+        self.forget_left_over(name)
+
+    def left_over(self, name: str) -> str | None:
+        """The value of ``name`` in the user's environment variables of Windows, if any."""
+        if sys.platform != "win32":
+            return None
         import winreg
 
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
-        ) as key:
-            if value is None:
-                with contextlib.suppress(FileNotFoundError):
-                    winreg.DeleteValue(key, name)
-            else:
-                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                value, _ = winreg.QueryValueEx(key, name)
+        except OSError:
+            return None
+        return str(value) if value else None
+
+    def forget_left_over(self, name: str) -> None:
+        """Remove ``name`` from the user's environment variables of Windows, if it is there."""
+        if sys.platform != "win32":
+            return
+        import winreg
+
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
+            ) as key:
+                winreg.DeleteValue(key, name)
+        except FileNotFoundError:
+            return
         _broadcast_environment_change()
 
 
@@ -347,10 +360,11 @@ def update_webhook_env(
     store: UserEnvironment,
     environ: MutableMapping[str, str] | None = None,
 ) -> str | None:
-    """Save or remove RECSLOT_DISCORD_WEBHOOK_URL. Returns a message for the log, or None.
+    """Save or remove the webhook URL. Returns a message for the log, or None.
 
     ``new_url`` empty and ``remove`` false means "leave it as it is". The URL is checked
-    first, and never appears in messages or errors.
+    first, and never appears in messages or errors. It is taken out of the environment of this
+    process rather than put there: the programs recslot starts would get it.
     """
     env: MutableMapping[str, str] = os.environ if environ is None else environ
     url = new_url.strip()
@@ -360,7 +374,7 @@ def update_webhook_env(
         except ValueError as exc:
             raise ConfigError(f"Webhook URL: {exc}") from None
         store.write(ENV_WEBHOOK_URL, url)
-        env[ENV_WEBHOOK_URL] = url
+        env.pop(ENV_WEBHOOK_URL, None)
         return t("settings.env_set", name=ENV_WEBHOOK_URL, url=mask_webhook_url(url))
     if remove:
         store.write(ENV_WEBHOOK_URL, None)
@@ -375,7 +389,7 @@ def update_bot_token_env(
     store: UserEnvironment,
     environ: MutableMapping[str, str] | None = None,
 ) -> str | None:
-    """Save or remove RECSLOT_DISCORD_BOT_TOKEN, like the webhook URL; the message never shows it.
+    """Save or remove the bot token, like the webhook URL; the message never shows it.
 
     Raises ConfigError for something that cannot be a token.
     """
@@ -384,13 +398,43 @@ def update_bot_token_env(
     if token:
         check_new_bot_token(token)
         store.write(ENV_BOT_TOKEN, token)
-        env[ENV_BOT_TOKEN] = token
+        env.pop(ENV_BOT_TOKEN, None)
         return t("settings.env_set", name=ENV_BOT_TOKEN, url="****")
     if remove:
         store.write(ENV_BOT_TOKEN, None)
         env.pop(ENV_BOT_TOKEN, None)
         return t("settings.env_removed", name=ENV_BOT_TOKEN)
     return None
+
+
+SECRETS = (ENV_WEBHOOK_URL, ENV_BOT_TOKEN)
+
+
+def secrets_left_over(store: UserEnvironment) -> list[str]:
+    """The names of the secrets still in the user's environment variables of Windows."""
+    return [name for name in SECRETS if store.left_over(name)]
+
+
+def settle_left_over(
+    move: bool, store: UserEnvironment, environ: MutableMapping[str, str] | None = None
+) -> list[str]:
+    """Move the secrets left in the environment variables, or only delete them there.
+
+    Returns messages for the log, without the secrets.
+    """
+    env: MutableMapping[str, str] = os.environ if environ is None else environ
+    messages = []
+    for name in SECRETS:
+        value = store.left_over(name)
+        if not value:
+            continue
+        if move:
+            store.write(name, value)
+        else:
+            store.forget_left_over(name)
+        env.pop(name, None)
+        messages.append(t("settings.left_moved" if move else "settings.left_deleted", name=name))
+    return messages
 
 
 def check_new_bot_user_id(new_user_id: str) -> None:

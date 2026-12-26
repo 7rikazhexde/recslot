@@ -14,6 +14,7 @@ from recslot.i18n import t
 
 STATE_FILE_NAME = "state.json"
 STOP_REQUEST_FILE_NAME = "stop.request"
+LAST_VIDEO_FILE_NAME = "last-video.txt"
 
 ProcessChecker = Callable[[int], bool]
 
@@ -133,6 +134,25 @@ class StateStore:
     @property
     def stop_request_path(self) -> Path:
         return self.directory / STOP_REQUEST_FILE_NAME
+
+    @property
+    def last_video_path(self) -> Path:
+        return self.directory / LAST_VIDEO_FILE_NAME
+
+    def remember_video(self, video: Path) -> None:
+        """Keep where the last finished video is, for ``recslot show``. Never an error."""
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            self.last_video_path.write_text(str(video.absolute()), encoding="utf-8")
+        except (OSError, ValueError):
+            pass  # the video itself is saved
+
+    def last_video(self) -> Path | None:
+        try:
+            text = self.last_video_path.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            return None
+        return Path(text) if text else None
 
     def read(self) -> RunState | None:
         """Return the stored state, or ``None`` if there is none.
