@@ -15,16 +15,17 @@ URL を知っている人は誰でも、そのチャンネルに投稿できま�
 
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
-| | Windows の場合 | macOS の場合 |
+| | Windows、Linux の場合 | macOS の場合 |
 | --- | --- | --- |
 | 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
 | 2 | 設定ファイルの `[notify.discord]` にある `webhook_url` | キーチェーンの `recslot` という項目 |
 | 3 | なし | 設定ファイルの `[notify.discord]` にある `webhook_url` |
 
-設定するには、GUI の設定画面で「新しい Webhook URL」に貼り付けて保存します（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
+Windows と macOS では、GUI の設定画面で「新しい Webhook URL」に貼り付けて保存します（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
 
 - **Windows の場合**：ユーザー環境変数に保存します。
 - **macOS の場合**：キーチェーンに保存します。
+- **Linux の場合**：[環境変数のファイル](#環境変数のファイルに書くlinux-の場合)に書きます。
 
 ### コマンドで設定する（Windows の場合）
 
@@ -36,6 +37,36 @@ recslot は、次の場所から URL を読み取ります（先に見つかっ�
 ```
 
 設定したあとに開いたターミナルから有効になります。
+
+### 環境変数のファイルに書く（Linux の場合）
+
+Ubuntu のデスクトップは、ログインしたときに `$HOME/.config/environment.d/` にある `.conf` ファイルから環境変数を読み込みます（[environment.d の説明](https://manpages.ubuntu.com/manpages/resolute/en/man5/environment.d.5.html)）。
+ここに書くと、ターミナルから開いた recslot でも使えます。
+
+1. 自分だけが読めるファイルを作ります。
+
+   ```sh
+   mkdir -p ~/.config/environment.d
+   touch ~/.config/environment.d/recslot.conf
+   chmod 600 ~/.config/environment.d/recslot.conf
+   ```
+
+2. ファイルをテキストエディターで開きます。
+
+   ```sh
+   nano ~/.config/environment.d/recslot.conf
+   ```
+
+3. 次の 1 行を書いて保存します。
+   `<id>` と `<token>` は、Discord で作った Webhook の URL に合わせて置き換えてください。
+
+   ```ini
+   RECSLOT_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/<id>/<token>
+   ```
+
+4. ログアウトして、ログインし直します。
+
+URL をコマンドに直接書くと、ターミナルの履歴に残ります。上の手順のように、ファイルに書いてください。
 
 ### URL の表示
 

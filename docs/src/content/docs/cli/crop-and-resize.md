@@ -7,10 +7,11 @@ the aspect ratio (resize). They work on any video, recorded by recslot or not: a
 every mp4/mov directly inside a folder.
 
 :::note[What you need]
-Both systems use `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)).
+All systems use `ffmpeg` and `ffprobe` ([how to set up](/recslot/getting-started/installation/#ffmpeg)).
 
 - **On Windows**: an NVIDIA GPU, and ffmpeg 5.1 or later with NVENC and CUDA.
 - **On macOS**: no NVIDIA GPU is needed, as the media engine of the Mac (VideoToolbox) is used.
+- **On Linux**: an NVIDIA GPU is used if there is one, else the CPU.
 
 :::
 
@@ -62,10 +63,10 @@ videos in a `today` folder to a width of 640 and writes them to the `resized` fo
   recslot resize "C:\Videos\today" -w 640
   ```
 
-- **On macOS**:
+- **On macOS and Linux**:
 
   ```sh
-  recslot resize "$HOME/Movies/today" -w 640
+  recslot resize "$HOME/recordings/today" -w 640
   ```
 
 ### Choose the output
@@ -79,7 +80,7 @@ videos in a `today` folder to a width of 640 and writes them to the `resized` fo
   recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4
   ```
 
-- **On macOS**:
+- **On macOS and Linux**:
 
   ```sh
   recslot crop video.mp4 -c ip -o "$HOME/clips/video-ip.mp4"
@@ -93,7 +94,7 @@ videos in a `today` folder to a width of 640 and writes them to the `resized` fo
 | `-w`, `--resize-width` | resize to this width, keeping the aspect ratio. With `crop`, optional (no resize without it); with `resize`, the default is `width` in `[resize]` |
 | `-o`, `--output` | output file, or output folder for a folder input |
 | `--crf` | quality, lower is better (default 23) |
-| `--nvenc-preset` | NVENC preset (default `p4`). Has an effect on Windows only |
+| `--nvenc-preset` | NVENC preset (default `p4`). Has an effect only when an NVIDIA GPU writes the video |
 | `--method` | `auto` (default), `gpu` or `legacy`; see below |
 | `-y`, `--overwrite` | overwrite existing outputs |
 
@@ -109,12 +110,12 @@ kept.
 
 These are the methods of `--method`. The default, `auto`, uses `gpu`, and `legacy` if that is not possible.
 
-| | On Windows | On macOS |
-| --- | --- | --- |
-| `gpu` | The NVIDIA GPU does everything | VideoToolbox decodes and encodes, the CPU crops and resizes |
-| `legacy` | The CPU crops and resizes, the GPU does the rest | The CPU does everything |
+| | On Windows | On macOS | On Linux |
+| --- | --- | --- | --- |
+| `gpu` | The NVIDIA GPU does everything | VideoToolbox decodes and encodes, the CPU crops and resizes | The NVIDIA GPU does everything |
+| `legacy` | The CPU crops and resizes, the GPU does the rest | The CPU does everything | The CPU does everything |
 
-On both systems the output keeps each frame's timestamp (`-fps_mode passthrough`): recordings have a variable
+On all systems the output keeps each frame's timestamp (`-fps_mode passthrough`): recordings have a variable
 frame rate, and turning a long one into a constant rate could repeat frames up to 90000 times a second.
 
 ### On Windows
@@ -133,6 +134,12 @@ On a 60-second 1080p 120 fps AV1 recording `gpu` took 4.6 s against 14.5 s for
 ### On macOS
 
 The audio is copied. An output wider than 4096 pixels is saved as H.265.
+
+### On Linux
+
+`gpu` uses an NVIDIA GPU in the same way as on Windows. Without one, `gpu` fails at once, and `legacy` does the work.
+The log then says `falling back to the legacy method`. To check whether the GPU can be used, see
+[Use the GPU](/recslot/getting-started/installation/#use-the-gpu).
 
 ## Presets and the resize width
 

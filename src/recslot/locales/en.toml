@@ -124,6 +124,8 @@ test_sent = "Test notification sent ({url})"
 videos_queued = "Accepted {count} video(s) for processing (one at a time)"
 folder_missing = "Folder not found: {path}"
 explorer_failed = "Could not open Explorer: {error}"
+no_file_manager = "xdg-open is missing. On Ubuntu, install it with sudo apt install xdg-utils"
+no_file_manager_wsl = "Explorer of Windows cannot be started. If enabled is false under [interop] in /etc/wsl.conf, set it to true, run wsl --shutdown in PowerShell and open it again"
 error = "Error: {error}"
 closing_stop = "Stopping because the window is closing"
 close_after = "Closing when crop and resize are done"
@@ -196,6 +198,8 @@ mention_hint = "<@user ID>"
 new_url = "New webhook URL"
 new_url_hint = "Only to change it"
 remove_url = "Delete the saved webhook URL (when you press Save)"
+url_by_hand = "Set the webhook URL in the RECSLOT_DISCORD_WEBHOOK_URL environment variable."
+token_by_hand = "Set the bot token in the RECSLOT_DISCORD_BOT_TOKEN environment variable."
 remove_bot = "Delete the saved bot token and user ID (when you press Save)"
 url_env = "Environment variable: {url}"
 url_file = "config.toml: {url} (the environment variable wins)"
@@ -244,6 +248,7 @@ title = "Test notification"
 confirm = "This sends to {url}.\nSend it?"
 
 [gui.dialog]
+missing = "The dialog for choosing files and folders cannot be opened. On Ubuntu, install it with sudo apt install xdg-desktop-portal-gtk. You can also type the path into the field."
 save_folder = "Folder to save recordings in"
 output = "Move to"
 video = "Video to process"
@@ -428,6 +433,8 @@ no_width = "give the width with -w (or set width under [resize] in config.toml)"
 not_a_file = "not a file: {path}"
 no_rect = "error: no crop rectangle found; use a preset or choose it by hand"
 not_processed = "error: could not process {path}"
+wayland = "on this desktop (Wayland) the window or screen is chosen in a dialog of the system: use --window without a title, and no --display"
+choose_screen = "--choose-screen works on a Linux desktop with Wayland only"
 
 [cli.stop]
 stopped_ffmpeg = "Stopped (the recording is saved)"
@@ -535,6 +542,7 @@ crf = "NVENC quality (default: {default})"
 nvenc_preset = "NVENC preset (default: {default})"
 encode_method = "auto: GPU, falling back to legacy (default); gpu: GPU only; legacy: crop and resize on the CPU, encode with NVENC"
 overwrite = "overwrite existing output files"
+choose_screen = "ask again which screen to record, instead of taking the one chosen last (Wayland)"
 
 [cli.help_mac]
 crop_description = "Crop the given videos with ffmpeg. The media engine of the Mac (VideoToolbox) decodes and encodes; if that is not possible the CPU does everything. Add -w to resize in the same pass."
@@ -550,6 +558,24 @@ sound = "whether the sound is recorded (default: yes)"
 mute = "mute the speakers of the Mac while recording, and put the sound back afterwards; the recording has the sound (default: no)"
 config = "config file (default: {path})"
 lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the language of macOS)"
+watch_dir = "folder to save to (default: folder in [recorder] of config.toml, then {path})"
+output = "move the finished recording to DIR"
+dry_run = "write the log only and record nothing"
+margin = "start this much earlier and stop this much later (seconds such as 2 or 1.5, or a duration such as 2s; default 0)"
+
+[cli.help_linux]
+crop_description = "Crop the given videos with ffmpeg. An NVIDIA GPU does it if there is one; otherwise the CPU does everything. Add -w to resize in the same pass."
+resize_description = "Resize the given videos with ffmpeg, keeping the aspect ratio. An NVIDIA GPU does it if there is one; otherwise the CPU does everything."
+crf = "Quality, lower is better (default: {default})"
+encode_method = "auto: NVIDIA GPU, falling back to legacy (default); gpu: NVIDIA GPU only; legacy: the CPU only"
+description = "Schedule screen recordings. recslot records with ffmpeg from the given time on."
+run = "schedule a recording and wait for it"
+recorder = "recorder (Linux has only this one)"
+window = "window to record: a part of its title. Without a title, or if several windows have it, choose it from a list. On Wayland give no title: a dialog of the system asks for the window"
+display = "number of the display to record (default: the main one; on Wayland a dialog of the system asks for it)"
+sound = "whether the sound is recorded, always that of the whole PC (default: yes)"
+config = "config file (default: {path})"
+lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the language of the system)"
 watch_dir = "folder to save to (default: folder in [recorder] of config.toml, then {path})"
 output = "move the finished recording to DIR"
 dry_run = "write the log only and record nothing"
@@ -704,6 +730,14 @@ sck_failed = "ScreenCaptureKit reported an error ({error})"
 sck_ended = "ScreenCaptureKit ended the recording ({error}). What was recorded until then may be in {file}"
 not_finished = "macOS did not complete the recording. It may not play: {file}"
 not_joined = "The recording could not be made into an MP4. The picture is still in {file}"
+no_x11grab = "This ffmpeg cannot record the screen (x11grab is missing). Install the ffmpeg of the distribution"
+no_encoder = "This ffmpeg cannot make H.264 video (neither NVENC nor libx264 works)"
+no_gstreamer = "GStreamer was not found, which recording on this desktop (Wayland) needs. On Ubuntu: sudo apt install gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
+no_gst_element = "A part of GStreamer is missing ({name}). On Ubuntu: sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
+no_portal = "The desktop does not let programs record the screen: xdg-desktop-portal does not answer ({error})"
+not_chosen = "Nothing was chosen in the dialog of the system"
+cast_ended = "The desktop ended the sharing of the screen"
+cast_kind = "This desktop does not offer this kind of recording. Try the whole screen instead of a window, or the other way round"
 
 [notify.not_recorded]
 title = "Not recorded"
@@ -750,6 +784,7 @@ main_display = "{number}: {width}x{height} (main)"
 windows = "Windows:"
 size = "{width}x{height}"
 minimized = "minimized"
+wayland = "This desktop (Wayland) does not tell programs which windows there are. A dialog of the system asks what to record when recslot run starts."
 
 [gui.recorder]
 recorder = "Recorder"
@@ -773,6 +808,10 @@ sound_hint = "The windows and tabs of one program cannot be recorded with separa
 no_sound = "None"
 mute = "Mute the Mac while recording"
 mute_hint = "Only the speakers or headphones are silent: the recording has the sound. It comes back when the recording ends"
+dialog_screen = "A dialog of the system asks which screen to record when you make the reservation."
+dialog_same_screen = "The screen chosen last is recorded."
+dialog_window = "A dialog of the system asks which window to record when you make the reservation."
+choose_again = "Choose another screen"
 
 # The words for a Mac: used there in place of the message with the same key.
 [mac.gui.about]
@@ -822,3 +861,39 @@ no_answer = "The keychain did not answer ({error})"
 
 [mac.error]
 ffmpeg_missing = "ffmpeg not found; with Homebrew, brew install ffmpeg installs it"
+
+# The words for Linux, in the same way.
+[linux.gui.about]
+description = "Schedules screen recordings with ffmpeg, then crops and resizes them."
+
+[linux.gui.log]
+explorer_failed = "Could not open the file manager: {error}"
+
+[linux.gui.crop]
+video_target = "Videos to process (file or folder)"
+
+[linux.gui.queue]
+show_file = "Open the folder of {name}"
+
+[linux.gui.settings]
+remove_bot = "Delete the saved Discord user ID (when you press Save)"
+language_auto = "Automatic (the system)"
+
+[linux.recorder.sound]
+window = "sound of the PC"
+
+[linux.cli.stop]
+cancelled = "Reservation cancelled before recording."
+
+[linux.notify.ended_early]
+direct = "The recording ended early at {time}: the window was closed (on X11 also: minimized or made smaller), the sharing of the screen was stopped, or ffmpeg stopped. What was recorded is saved"
+direct_body = "The window was closed (on X11 also: minimized or made smaller), the sharing of the screen was stopped, or ffmpeg stopped. What was recorded is saved."
+
+[linux.error]
+ffmpeg_missing = "ffmpeg not found; on Ubuntu, sudo apt install ffmpeg installs it"
+
+[linux.error.capture]
+no_ffmpeg = "ffmpeg was not found. On Ubuntu, sudo apt install ffmpeg installs it"
+
+[linux.error.config]
+env_windows_only = "{name} cannot be saved from here on Linux; set the environment variable yourself before starting recslot"

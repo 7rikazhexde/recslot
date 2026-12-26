@@ -11,7 +11,7 @@
 <p align="center">
 <a href="https://github.com/7rikazhexde/recslot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
 <a href="https://pypi.org/project/recslot/"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12+"/></a>
-<img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6" alt="Platform: Windows and macOS"/>
+<img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6" alt="Platform: Windows, macOS and Linux"/>
 <a href="https://flet.dev"><img src="https://img.shields.io/badge/GUI-Flet-5c6bc0" alt="GUI: Flet"/></a>
 <img src="https://img.shields.io/badge/i18n-ja%20%7C%20en-informational" alt="i18n: ja | en"/>
 <a href="https://7rikazhexde.github.io/recslot/ja/"><img src="https://img.shields.io/badge/docs-Starlight-8B5CF6?logo=astro&logoColor=white" alt="Docs: Starlight"/></a>
@@ -25,16 +25,17 @@
 
 [English README](https://github.com/7rikazhexde/recslot/blob/main/README.md)
 
-画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする、Windows と macOS 用の Python ツールです。
+画面の録画を予約し、録画した動画を ffmpeg でクロップ、リサイズする、Windows、macOS、Linux 用の Python ツールです。
 
 <a href="https://7rikazhexde.github.io/recslot/ja/gui/overview/">
 <img alt="recslot が予約した録画の開始までカウントダウンし、録画のあとに動画をクロップしてリサイズする様子" src="https://raw.githubusercontent.com/7rikazhexde/recslot/main/docs/assets/img/demo-ja.webp" width="960">
 </a>
 
 - **機能**：予約録画、クロップ、リサイズ、Discord 通知（GUI / CLI）、Discord の `/status`（GUI）
-- **処理の流れ**：NVIDIA App か ffmpeg（Windows）、ScreenCaptureKit（macOS）で録画 → ffmpeg でクロップ、リサイズ
+- **処理の流れ**：NVIDIA App か ffmpeg（Windows）、ScreenCaptureKit（macOS）、ffmpeg（Linux）で録画 → ffmpeg でクロップ、リサイズ
 - **動作環境（Windows）**：Windows 10 / 11、NVIDIA GPU、ffmpeg、NVIDIA App（8.1 以降の ffmpeg で録画するなら不要。[録画ソフトの選び方](https://7rikazhexde.github.io/recslot/ja/getting-started/recorders/)）
 - **動作環境（macOS）**：Apple シリコン、macOS 15 以降、ffmpeg（クロップとリサイズ）。0.9.0 以降で使えます（[概要](https://7rikazhexde.github.io/recslot/ja/getting-started/overview/#macos-の場合)）
+- **動作環境（Linux）**：Ubuntu 24.04 以降、ffmpeg、Wayland では GStreamer も。0.11.0 以降で使えます（[概要](https://7rikazhexde.github.io/recslot/ja/getting-started/overview/#linux-の場合)）
 
 ## 📦 インストール
 
@@ -42,7 +43,7 @@
 
 Windows では、[最新のリリース](https://github.com/7rikazhexde/recslot/releases/latest)の `recslot-Setup-X.Y.Z.exe` を実行します（推奨）。
 
-macOS の場合や、インストーラーを使わない場合は、[uv](https://docs.astral.sh/uv/) でインストールします。
+macOS、Linux の場合や、インストーラーを使わない場合は、[uv](https://docs.astral.sh/uv/) でインストールします。
 次のコマンドは、GUI と CLI の両方をインストールします。
 
 ```sh
@@ -81,6 +82,7 @@ pip install recslot
 1. recslot を開きます。
    - **Windows の場合**：スタートメニューから開きます（uv でインストールした場合は `recslot-gui`）。
    - **macOS の場合**：ターミナルで `recslot-gui` を実行します。最初に、[画面の録画を許可](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#画面の録画の許可)してください。
+   - **Linux の場合**：先に[必要なもの](https://7rikazhexde.github.io/recslot/ja/getting-started/installation/#linux-の場合)をインストールし、ターミナルで `recslot-gui` を実行します。
 2. 開始時刻と、終了時刻または録画時間を設定します。
 3. 「予約を開始」を押します。指定した時刻に録画が始まり、終わります。
 

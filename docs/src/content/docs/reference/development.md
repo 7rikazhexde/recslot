@@ -41,7 +41,7 @@ uv run prek install
 | Lint | `uv run ruff check` |
 | Format | `uv run ruff format` |
 | Run all checks (on Windows) | `scripts\check.ps1` |
-| Run all checks (on macOS) | `uv run prek run --all-files` and `uv run pytest` |
+| Run all checks (on macOS and Linux) | `uv run prek run --all-files` and `uv run pytest` |
 | Build the installer (on Windows) | `uv run python packaging/windows/build.py` |
 | Show this site (in `docs/`) | `npm ci`, then `npm run dev` |
 
@@ -80,6 +80,12 @@ instead, which is easier to get. This does not mean that recslot supports Intel 
   recording is checked.
 - Apple silicon is checked on a real Mac. After a change to the macOS parts, run `uv run pytest`
   and make a short recording on a Mac with Apple silicon before a release.
+
+## Tests on Linux
+
+CI also runs the tests on Ubuntu. They use a fake desktop, so no real recording is checked. After a change to
+the Linux parts, make a short recording of a screen and of a window on an Ubuntu desktop, with Wayland and with
+X11, before a release.
 
 ## Checks for secrets and personal data
 

@@ -4,8 +4,10 @@ An ffmpeg that records would otherwise go on, and fill the disk, after recslot w
 """
 
 import ctypes
+import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from ctypes import wintypes
 
 _EXTENDED_LIMITS = 9
@@ -65,3 +67,12 @@ def end_with_recslot(process: "subprocess.Popen[bytes]") -> bool:
         _job = job  # never closed: Windows closes it when recslot ends
     handle = int(process._handle)  # type: ignore[attr-defined]
     return bool(kernel32.AssignProcessToJobObject(_job, handle))
+
+
+def tied(command: Sequence[str]) -> list[str]:
+    """``command``, on Linux so that it is ended when recslot is gone.
+
+    There the system ends it with the thread that started it, so that thread must last as long.
+    """
+    setpriv = shutil.which("setpriv") if sys.platform == "linux" else None
+    return [setpriv, "--pdeathsig", "KILL", "--", *command] if setpriv else list(command)

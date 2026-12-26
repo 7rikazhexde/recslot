@@ -4,17 +4,17 @@ title: Important notes
 
 Which of these notes matter depends on the recorder.
 
-| Note | Windows: NVIDIA App | Windows: ffmpeg | macOS |
-| --- | --- | --- | --- |
-| [Sleep during a recording](#sleep-during-a-recording) | Yes | Yes | Yes |
-| [Free disk space](#free-disk-space) | Yes | Yes | Yes |
-| [When a recording stops early](#when-a-recording-stops-early) | Yes | Yes | Yes |
-| [Automatic crop detection](#automatic-crop-detection) | Yes | Yes | Yes |
-| [How the hotkey works](#how-the-hotkey-works) | Yes | No | No |
-| [When the hotkey cannot be sent](#when-the-hotkey-cannot-be-sent) | Yes | No | No |
-| [Estimating whether a recording is in progress](#estimating-whether-a-recording-is-in-progress) | Yes | No | No |
+| Note | Windows: NVIDIA App | Windows: ffmpeg | macOS | Linux |
+| --- | --- | --- | --- | --- |
+| [Sleep during a recording](#sleep-during-a-recording) | Yes | Yes | Yes | Yes |
+| [Free disk space](#free-disk-space) | Yes | Yes | Yes | Yes |
+| [When a recording stops early](#when-a-recording-stops-early) | Yes | Yes | Yes | Yes |
+| [Automatic crop detection](#automatic-crop-detection) | Yes | Yes | Yes | Yes |
+| [How the hotkey works](#how-the-hotkey-works) | Yes | No | No | No |
+| [When the hotkey cannot be sent](#when-the-hotkey-cannot-be-sent) | Yes | No | No | No |
+| [Estimating whether a recording is in progress](#estimating-whether-a-recording-is-in-progress) | Yes | No | No | No |
 
-For the limits of ffmpeg on Windows and of macOS, see also
+For the limits of ffmpeg on Windows, of macOS and of Linux, see also
 [Choose the recorder](/recslot/getting-started/recorders/#limitations).
 
 ## Sleep during a recording
@@ -23,6 +23,8 @@ While recslot waits and records, it keeps the computer and its display awake.
 
 - **On Windows**: keep the PC running until the recording has ended.
 - **On macOS**: closing the lid still puts a laptop to sleep. If you lock the screen, it may not be recorded.
+- **On Linux**: on Wayland, locking the screen ends the recording, and what was recorded is saved. Keep the PC running
+  and do not lock it until the recording has ended.
 
 :::caution[Keep the terminal running]
 If you close the terminal window running `recslot run` during a recording, the recording is not stopped
@@ -124,10 +126,10 @@ The reservation ends at once. To go on recording, make a new reservation. What w
 processed as the reservation says. The log, the GUI and a Discord notification tell you, and `recslot run`
 exits with code 4.
 
-### ffmpeg on Windows, and macOS
+### ffmpeg on Windows, macOS and Linux
 
-The recording stops, for example, when the recorded window is closed. recslot records by itself, so it knows at
-once.
+The recording stops, for example, when the recorded window is closed. On Linux with Wayland, it also stops when the
+screen is locked or the sharing of the screen is stopped. recslot records by itself, so it knows at once.
 
 ### NVIDIA App on Windows
 
@@ -154,7 +156,7 @@ early stop goes unnoticed, and the stop hotkey is sent at the planned time.
 
 ## Estimating whether a recording is in progress
 
-This is about NVIDIA App on Windows. With ffmpeg on Windows and on macOS, recslot records by itself and
+This is about NVIDIA App on Windows. With ffmpeg on Windows, and on macOS and Linux, recslot records by itself and
 estimates nothing.
 
 Right before the start time, recslot estimates whether a recording is already in progress. If one

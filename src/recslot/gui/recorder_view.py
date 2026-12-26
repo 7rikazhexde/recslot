@@ -6,6 +6,7 @@ from collections.abc import Callable
 import flet as ft
 
 from recslot import config as config_module
+from recslot import x11
 from recslot.captureerror import CaptureError
 from recslot.config import (
     FFMPEG,
@@ -18,6 +19,7 @@ from recslot.config import (
 from recslot.gui.session import FormError, FormValues
 from recslot.home import hide_home
 from recslot.i18n import t
+from recslot.portal import TokenStore, on_wayland
 from recslot.sckrecord import check_allowed, mac_screen
 from recslot.screens import (
     Display,
@@ -89,6 +91,17 @@ def mac_sources() -> tuple[Windows, Displays]:
     return windows, displays
 
 
+def system_sources() -> tuple[Windows, Displays]:
+    """What lists the windows and displays of this system."""
+    if config_module.on_mac():
+        return mac_sources()
+    if on_wayland():  # it tells no program; the dialog of the desktop lets the user choose
+        return list, list
+    if config_module.on_linux():
+        return x11.list_windows, x11.list_displays
+    return list_windows, list_displays
+
+
 class RecorderPanel:
     """The controls and their state. ``on_change`` is called when the form must be laid out anew."""
 
@@ -103,13 +116,14 @@ class RecorderPanel:
         windows: Windows | None = None,
         displays: Displays | None = None,
         monotonic: Callable[[], float] = time.monotonic,
+        tokens: TokenStore | None = None,
     ) -> None:
         self._on_event = on_event
         self._on_change = on_change
         if windows is None or displays is None:
-            windows, displays = (
-                mac_sources() if config_module.on_mac() else (list_windows, list_displays)
-            )
+            windows, displays = system_sources()
+        self._by_dialog = on_wayland()
+        self._tokens = tokens or TokenStore()
         self._windows = windows
         self._displays = displays
         self._problem = ""  # why nothing can be listed
@@ -151,6 +165,12 @@ class RecorderPanel:
             tooltip=t("gui.recorder.window_hint"),
             on_select=self._select_window,
         )
+        self.dialog_note = ft.Text(
+            size=12, color=ft.Colors.ON_SURFACE_VARIANT, expand=True, visible=False
+        )
+        self.choose_again = ft.TextButton(
+            t("gui.recorder.choose_again"), visible=False, on_click=self._forget_screen
+        )
         self.window_error = ft.Text("", color=ft.Colors.ERROR, size=12, visible=False)
         self.sound = ft.Dropdown(
             label=t("gui.recorder.sound"),
@@ -179,6 +199,7 @@ class RecorderPanel:
                 title,
                 ft.Row([self.kind, self.sound], spacing=12),
                 ft.Row([self.display, self.window]),
+                ft.Row([self.dialog_note, self.choose_again], visible=self._by_dialog),
                 self.window_error,
                 self.mute,
             ],
@@ -214,6 +235,9 @@ class RecorderPanel:
         values.sound = self.sound.value != SOUND_OFF
         values.mute = bool(self.mute.value) if config_module.on_mac() else None
         values.save_dir = self.folder.value or ""
+        if self._by_dialog:
+            values.window = WindowTarget("") if self._with_window else None
+            return values
         if not self._with_window:
             if self._problem:
                 raise FormError(self._problem)
@@ -244,6 +268,10 @@ class RecorderPanel:
 
     def refresh(self, force: bool = False) -> bool:
         """Follow windows being opened and closed; True if the list changed."""
+        if self._by_dialog:  # a screen may have been chosen since
+            before_note = self.dialog_note.value
+            self._show_dialog_note()
+            return self.dialog_note.value != before_note
         if not self.records_itself or not self._with_window:
             return False
         now = self._monotonic()
@@ -324,20 +352,41 @@ class RecorderPanel:
     def _layout(self) -> None:
         for control in (self.source, self.folder_row):
             control.visible = self.records_itself
-        self.display.visible = not self._with_window
-        self.window.visible = self._with_window
+        self.display.visible = not self._with_window and not self._by_dialog
+        self.window.visible = self._with_window and not self._by_dialog
+        if self._by_dialog:
+            self._show_dialog_note()
         self._show_note()
         self._show_sound_hint()
-        what = "sound_program" if self._with_window else "sound_pc"
+        # Linux has no sound per program here.
+        per_program = self._with_window and not config_module.on_linux()
+        what = "sound_program" if per_program else "sound_pc"
         self.sound.options = [
             ft.DropdownOption(key=SOUND_ON, text=t(f"gui.recorder.{what}")),
             ft.DropdownOption(key=SOUND_OFF, text=t("gui.recorder.no_sound")),
         ]
 
+    def _show_dialog_note(self) -> None:
+        """When the dialog of the desktop asks what to record."""
+        known = not self._with_window and bool(self._tokens.read())
+        which = "window" if self._with_window else "same_screen" if known else "screen"
+        self.dialog_note.value = t(f"gui.recorder.dialog_{which}")
+        self.dialog_note.visible = True
+        self.choose_again.visible = known
+
+    def _forget_screen(self, e: ft.Event[ft.TextButton]) -> None:
+        self._on_event("choose the screen again")
+        self._tokens.forget()
+        self._show_dialog_note()
+        self._on_change()
+
     def _show_sound_hint(self) -> None:
         # Windows gives the sound per program, which nobody would guess from "This program".
-        hint = t("gui.recorder.sound_hint") if self._with_window else None
-        if hint is None and config_module.on_mac() and self.sound.value == SOUND_ON:
+        # On Linux it is always the sound of everything.
+        everything = config_module.on_mac() or config_module.on_linux()
+        per_program = self._with_window and not config_module.on_linux()
+        hint = t("gui.recorder.sound_hint") if per_program else None
+        if hint is None and everything and self.sound.value == SOUND_ON:
             hint = t("gui.recorder.sound_all_hint")
         self.sound.tooltip = hint
 

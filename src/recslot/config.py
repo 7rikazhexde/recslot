@@ -27,9 +27,20 @@ def on_mac() -> bool:
     return sys.platform == "darwin"
 
 
+def on_linux() -> bool:
+    return sys.platform.startswith("linux")
+
+
 def recorders() -> tuple[str, ...]:
     """The recorders that work on this system; the first one is the default."""
-    return (SCREENCAPTUREKIT,) if on_mac() else (NVIDIA, FFMPEG)
+    if on_mac():
+        return (SCREENCAPTUREKIT,)
+    return (FFMPEG,) if on_linux() else (NVIDIA, FFMPEG)
+
+
+def with_hotkey() -> bool:
+    """Whether this system has a recorder that recslot starts with a hotkey."""
+    return NVIDIA in recorders()
 
 
 def default_recorder() -> str:
@@ -65,7 +76,23 @@ class RecorderConfig:
 
     @property
     def save_folder(self) -> Path:
-        return self.folder or Path.home() / ("Movies" if on_mac() else "Videos") / "recslot"
+        return self.folder or videos_folder() / "recslot"
+
+
+def videos_folder() -> Path:
+    """The folder for videos of the user. On Linux it has a name in the user's language."""
+    if on_linux():
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        try:
+            text = (base / "user-dirs.dirs").read_text("utf-8")
+        except (OSError, UnicodeError):
+            text = ""
+        named = re.search(r'^XDG_VIDEOS_DIR="(\$HOME)?(/[^"]*)"', text, re.MULTILINE)
+        if named:
+            folder = Path(f"{Path.home()}{named[2]}" if named[1] else named[2])
+            if folder != Path.home():  # the home folder means that there is none
+                return folder
+    return Path.home() / ("Movies" if on_mac() else "Videos")
 
 
 @dataclass(frozen=True)

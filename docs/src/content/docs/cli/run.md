@@ -9,6 +9,7 @@ recorder depends on the system.
   again to stop. With `--recorder ffmpeg`, or when you choose what to record with `--window` or `--display`,
   it records with ffmpeg.
 - **On macOS**: it records with ScreenCaptureKit. No hotkey is used.
+- **On Linux**: it records with ffmpeg. No hotkey is used.
 
 See [Choose the recorder](/recslot/getting-started/recorders/#choose-what-to-record-in-the-cli) for what to
 record and the sound.
@@ -22,7 +23,7 @@ See [Important notes](/recslot/reference/notes/) for how the estimate works.
 
 ## Examples
 
-Unless noted, the examples work the same on Windows and macOS.
+Unless noted, the examples work the same on Windows, macOS and Linux.
 
 ### Give a start and an end time
 
@@ -103,7 +104,7 @@ a `recordings` folder, crops it to the preset `ip`, then resizes it to a width o
   recslot run --start 21:00 --duration 30m --output D:\recordings --crop ip --resize-width 640
   ```
 
-- **On macOS**:
+- **On macOS and Linux**:
 
   ```sh
   recslot run --start 21:00 --duration 30m --output "$HOME/recordings" --crop ip --resize-width 640
@@ -123,7 +124,7 @@ in `recslot.log` in your home folder.
   recslot run --start 21:00 --duration 30m --log-file "$env:USERPROFILE\recslot.log"
   ```
 
-- **On macOS**:
+- **On macOS and Linux**:
 
   ```sh
   recslot run --start 21:00 --duration 30m --log-file "$HOME/recslot.log"
@@ -167,6 +168,14 @@ in `recslot.log` in your home folder.
 | --- | --- |
 | `--mute`, `--no-mute` | Whether the speakers of the Mac are silent while recording. The recording has the sound (default: the configuration file, else no) |
 
+### Linux only
+
+| Option | Description |
+| --- | --- |
+| `--choose-screen` | Ask again which screen to record, instead of taking the one chosen last. For Wayland |
+
+On Wayland, `--window` takes no title and `--display` cannot be used (see [Choose what to record in the CLI](/recslot/getting-started/recorders/#choose-what-to-record-in-the-cli)).
+
 ## How times are handled
 
 - A `--start` in the past is an error, unless it is at most 60 seconds ago, in which case
@@ -178,7 +187,7 @@ in `recslot.log` in your home folder.
 
 :::caution[Keep the PC and the terminal running]
 Do not close the terminal running `recslot run` during a recording. With NVIDIA App the stop hotkey is not
-sent, so the recording goes on. With ffmpeg on Windows, and on macOS, the recording may not be saved
+sent, so the recording goes on. With ffmpeg on Windows, and on macOS and Linux, the recording may not be saved
 properly. To end a run early, use [`recslot stop`](/recslot/cli/stop-and-status/).
 :::
 
@@ -192,7 +201,7 @@ properly. To end a run early, use [`recslot stop`](/recslot/cli/stop-and-status/
 ```
 
 While waiting it shows a countdown, and while recording the remaining time, on one updating line.
-While `run` is active, the computer and its display are kept awake. Closing the lid still puts a Mac laptop to
+While `run` is active, the computer and its display are kept awake. Closing the lid still puts a laptop to
 sleep.
 
 The log is kept in a file only with `--log-file`; without it, the log is gone when the terminal
@@ -207,7 +216,7 @@ deleted, see [Files recslot makes](/recslot/settings/config-file/#files-recslot-
 ## Exit codes
 
 - **0**: the recording finished (including when stopped with `recslot stop` while recording)
-- **1**: error, including when a hotkey could not be sent to NVIDIA App (see [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)) or when ffmpeg on Windows, or macOS, could not record (see [When it cannot record](/recslot/getting-started/recorders/#when-it-cannot-record))
+- **1**: error, including when a hotkey could not be sent to NVIDIA App (see [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)) or when recslot itself could not record (see [When it cannot record](/recslot/getting-started/recorders/#when-it-cannot-record))
 - **2**: invalid arguments
 - **3**: cancelled before the recording started, including when the end time passed first
 - **4**: the recording had stopped before recslot stopped it (see [When a recording stops early](/recslot/reference/notes/#when-a-recording-stops-early))

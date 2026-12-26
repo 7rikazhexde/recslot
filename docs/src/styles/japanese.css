@@ -1,0 +1,44 @@
+/* Wrap Japanese between phrases only: at the <wbr> from src/plugins/line-breaks.mjs. */
+.sl-markdown-content:lang(ja) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+  text-wrap: pretty;
+}
+
+/* Text that the plugin does not see: page titles, the sidebar, the links to other pages. */
+:is(h1, .sidebar-content, starlight-toc, mobile-starlight-toc, .pagination-links):lang(ja) {
+  word-break: auto-phrase;
+  line-break: strict;
+}
+
+/* The sentence at the top of the home page wraps after its commas. */
+.hero .tagline:lang(ja) {
+  word-break: keep-all;
+}
+
+/* Keep the cards equally wide. */
+.card-grid:lang(ja) > * {
+  min-width: 0;
+}
+
+/* Lines of about the same length in titles and headings. */
+:is(h1, .sl-heading-wrapper, th, figcaption):lang(ja) {
+  text-wrap: balance;
+}
+
+/* A box title with code in it was laid out as columns side by side. */
+.starlight-aside__title:has(code) {
+  display: block;
+}
+
+.starlight-aside__title:has(code) .starlight-aside__icon {
+  display: inline;
+  margin-inline-end: 0.5rem;
+  vertical-align: -0.2em;
+}
+
+/* The longest title, トラブルシューティング, fits on one line of a phone. */
+h1:lang(ja) {
+  font-size: min(var(--sl-text-h1), 8vw);
+}

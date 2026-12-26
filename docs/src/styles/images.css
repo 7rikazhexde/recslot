@@ -1,8 +1,10 @@
 /* Pictures from a Retina display have twice the pixels. Show the dialogs as wide as on Windows. */
-.sl-markdown-content img[src*="mac-versions-"] {
+.sl-markdown-content img[src*="mac-versions-"],
+.sl-markdown-content img[src*="linux-versions-"] {
   width: 448px;
 }
 
-.sl-markdown-content img[src*="mac-settings-"] {
+.sl-markdown-content img[src*="mac-settings-"],
+.sl-markdown-content img[src*="linux-settings-"] {
   width: 664px;
 }

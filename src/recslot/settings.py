@@ -270,15 +270,15 @@ def save(path: Path, data: dict[str, object]) -> Config:
 class UserEnvironment:
     """The user's persistent environment variables (HKCU\\Environment), like setx.
 
-    On a Mac the values are in the keychain. Elsewhere nothing is saved, and saving is
-    refused with a message.
+    On a Mac the values are in the keychain. Linux has no such place that recslot could
+    change: there the variables of this process are read, and saving is refused with a message.
     """
 
     def read(self, name: str) -> str | None:
         if sys.platform == "darwin":
             return keychain.read(name)
         if sys.platform != "win32":
-            return None
+            return os.environ.get(name) or None
         import winreg
 
         try:

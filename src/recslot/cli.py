@@ -11,7 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TextIO
 
-from recslot import __version__, capture, picker
+from recslot import __version__, capture, picker, x11
 from recslot.captureerror import CaptureError
 from recslot.clock import Clock, SystemClock
 from recslot.config import (
@@ -77,6 +77,7 @@ from recslot.notify import (
     resolve_settings,
     urllib_post,
 )
+from recslot.portal import TokenStore, on_wayland
 from recslot.power import prevent_sleep
 from recslot.processes import launchers
 from recslot.prompt import ConsolePrompter, Prompter
@@ -108,7 +109,9 @@ from recslot.state import (
     is_process_alive,
 )
 from recslot.watch import RecordingWatch
+from recslot.waylandrecord import WaylandRecorder
 from recslot.windowchoice import choose, matching, renew, table, target_of
+from recslot.x11record import X11Recorder
 
 EXIT_ERROR = 1
 STOP_CONFIRM_TIMEOUT = 5.0
@@ -124,10 +127,18 @@ def _on_a_mac() -> bool:
     return recorders() == (SCREENCAPTUREKIT,)
 
 
+def _on_linux() -> bool:
+    return recorders() == (FFMPEG,)
+
+
+def _with_hotkey() -> bool:
+    return NVIDIA in recorders()
+
+
 def _help(name: str, **values: object) -> str:
-    """The help for an option, in the words for a Mac if there are any."""
-    key = f"cli.help_mac.{name}"
-    if not _on_a_mac() or key not in catalog("en"):
+    """The help for an option, in the words for a Mac or Linux if there are any."""
+    key = f"cli.help_{'mac' if _on_a_mac() else 'linux'}.{name}"
+    if _with_hotkey() or key not in catalog("en"):
         return t(f"cli.help.{name}", **values)
     paths = {"config": default_config_path, "watch_dir": lambda: RecorderConfig().save_folder}
     if name in paths:
@@ -136,8 +147,8 @@ def _help(name: str, **values: object) -> str:
 
 
 def _help_windows(name: str, **values: object) -> str:
-    """The help for an option that only NVIDIA App needs: a Mac does not show it."""
-    return argparse.SUPPRESS if _on_a_mac() else _help(name, **values)
+    """The help for an option that only Windows needs: other systems do not show it."""
+    return _help(name, **values) if _with_hotkey() else argparse.SUPPRESS
 
 
 def _help_mac(name: str) -> str:
@@ -145,8 +156,13 @@ def _help_mac(name: str) -> str:
     return _help(name) if _on_a_mac() else argparse.SUPPRESS
 
 
+def _help_linux(name: str) -> str:
+    """The help for an option that only Linux has."""
+    return _help(name) if _on_linux() else argparse.SUPPRESS
+
+
 def build_parser() -> argparse.ArgumentParser:
-    description = _help("description") if _on_a_mac() else t("cli.description")
+    description = t("cli.description") if _with_hotkey() else _help("description")
     parser = Parser(prog="recslot", description=description)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--config", type=Path, help=_help("config"))
@@ -169,6 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     what.add_argument("--display", type=int, metavar="NUMBER", help=_help("display"))
     run.add_argument("--sound", action=argparse.BooleanOptionalAction, help=_help("sound"))
     run.add_argument("--mute", action=argparse.BooleanOptionalAction, help=_help_mac("mute"))
+    run.add_argument("--choose-screen", action="store_true", help=_help_linux("choose_screen"))
     # The GUI sets it to the window chosen from its list, which a title may not tell apart.
     run.set_defaults(window_target=None)
     run.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("watch_dir"))
@@ -293,7 +310,7 @@ def resolve_watch_dir(
 def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
     """Pick the recorder: --recorder, what only ffmpeg can do, then config.toml.
 
-    A Mac has one recorder, which can record windows and displays.
+    A Mac and Linux have one recorder, which can record windows and displays.
     """
     only_ffmpeg = (
         args.window is not None or args.window_target is not None or args.display is not None
@@ -302,10 +319,14 @@ def resolve_recorder(args: argparse.Namespace, config: Config) -> str:
         raise UsageError(t("cli.error.needs_ffmpeg"))
     if args.display is not None and args.display < 1:
         raise UsageError(t("cli.error.display"))
+    if args.choose_screen and not on_wayland():
+        raise UsageError(t("cli.error.choose_screen"))
     if _on_a_mac():
         return SCREENCAPTUREKIT
     if args.mute:
         raise UsageError(t("cli.error.mute"))
+    if on_wayland() and (args.window or args.display is not None):
+        raise UsageError(t("cli.error.wayland"))
     return args.recorder or (FFMPEG if only_ffmpeg else config.recorder.name)
 
 
@@ -447,6 +468,12 @@ def build_runner(
         )
         if recorder == SCREENCAPTUREKIT:
             direct = ScreenCaptureKitRecorder(wanted, watch_dir)
+        elif on_wayland():
+            if args.choose_screen:
+                TokenStore().forget()
+            direct = WaylandRecorder(wanted, watch_dir)
+        elif _on_linux():
+            direct = X11Recorder(wanted, watch_dir)
         else:
             direct = FfmpegRecorder(wanted, watch_dir)
         capture_text = wanted.describe()
@@ -530,7 +557,13 @@ def open_windows() -> tuple[list[Window], frozenset[int]]:
         screen = mac_screen()
         check_allowed(screen)
         return screen.windows(), screen.launchers()
-    return list_windows(), launchers()
+    return (x11.list_windows() if _on_linux() else list_windows()), launchers()
+
+
+def open_displays() -> list[Display]:
+    if _on_a_mac():
+        return mac_screen().displays()
+    return x11.list_displays() if _on_linux() else list_displays()
 
 
 def choose_window(
@@ -543,6 +576,9 @@ def choose_window(
 ) -> bool:
     """Settle which window ``--window`` means; False if the user chose none."""
     words: str = args.window
+    if on_wayland():
+        args.window_target = WindowTarget("")  # the dialog of the desktop asks which one
+        return True
     if words and args.dry_run:
         return True
     windows, started_by = look()
@@ -625,8 +661,8 @@ def cmd_stop(
     state = store.active_state(is_alive)
     if state is None:
         _echo(t("cli.no_run"))
-        if not args.force or _on_a_mac():  # a Mac has no hotkey to send
-            if not _on_a_mac():
+        if not args.force or not _with_hotkey():
+            if _with_hotkey():
                 _echo(t("cli.stop.use_force"))
             return EXIT_ERROR
         _, stop_hotkey = resolve_hotkeys(None, None, config)
@@ -661,8 +697,11 @@ def cmd_stop(
 
 def cmd_windows() -> int:
     """List what ``--window`` and ``--display`` can choose."""
+    if on_wayland():
+        _echo(t("cli.windows.wayland"))
+        return 0
     windows, _ = open_windows()
-    displays: list[Display] = mac_screen().displays() if _on_a_mac() else list_displays()
+    displays = open_displays()
     _echo(t("cli.windows.displays"))
     for display in displays:
         key = "cli.windows.main_display" if display.primary else "cli.windows.display"
@@ -705,7 +744,7 @@ def cmd_status(
         args.watch_dir, config, gallery_reader or capture.read_gallery_dir
     )
     # A run without a hotkey records by itself: the check looks for NVIDIA App.
-    records_itself = _on_a_mac() or (state is not None and state.records_itself)
+    records_itself = not _with_hotkey() or (state is not None and state.records_itself)
     if watch_dir is not None and not records_itself:
         detection = detector(watch_dir)
         _echo(t("cli.status.recording", path=watch_dir, source=source, state=detection))

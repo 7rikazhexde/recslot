@@ -13,7 +13,7 @@ recslot stop
 - If `run` is waiting, the reservation is cancelled and nothing is recorded.
 - If `run` is recording, `run` stops the recording and exits.
   - **NVIDIA App on Windows**: it sends the stop hotkey. If the recording has already stopped, no key is sent.
-  - **ffmpeg on Windows, and macOS**: recslot stops the recording and saves it.
+  - **ffmpeg on Windows, macOS and Linux**: recslot stops the recording and saves it.
 - `stop` waits up to 5 seconds for `run` to exit and reports the result.
 
 Ctrl+C in the terminal running `run` does the same.
@@ -39,7 +39,7 @@ If the stop hotkey cannot be sent because an administrator application is in fro
 sent, nothing is retried, and the command exits with code 1 (see
 [When the hotkey cannot be sent](/recslot/reference/notes/#when-the-hotkey-cannot-be-sent)).
 
-#### On macOS
+#### On macOS and Linux
 
 recslot cannot stop a recording started outside it. Stop it in the app that started it.
 
@@ -58,7 +58,7 @@ remaining time and the PID. Depending on the recorder, it also shows:
   `not_detected`), if the recording folder is known. When the reservation is recording but no file grows, it
   also says that the recording may have stopped. See
   [Important notes](/recslot/reference/notes/#estimating-whether-a-recording-is-in-progress) for how that works.
-- **ffmpeg on Windows, and macOS**: whether a window or the whole screen is recorded, and the sound. The title
+- **ffmpeg on Windows, macOS and Linux**: whether a window or the whole screen is recorded, and the sound. The title
   of the window is not shown.
 
 ### Check another folder (Windows)

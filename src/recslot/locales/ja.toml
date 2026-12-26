@@ -123,6 +123,8 @@ test_sent = "テスト通知を送りました（{url}）"
 videos_queued = "動画処理を {count} 本受け付けました（順番に処理します）"
 folder_missing = "フォルダが見つかりません: {path}"
 explorer_failed = "エクスプローラーを開けませんでした: {error}"
+no_file_manager = "xdg-open がありません。Ubuntu では sudo apt install xdg-utils で入ります"
+no_file_manager_wsl = "Windows のエクスプローラーを起動できません。/etc/wsl.conf の [interop] で enabled が false なら true にして、PowerShell で wsl --shutdown を実行してから開き直してください"
 error = "エラー: {error}"
 closing_stop = "ウィンドウを閉じるため停止します"
 close_after = "crop処理・resize処理が終わったら閉じます"
@@ -195,6 +197,8 @@ mention_hint = "<@ユーザー ID>"
 new_url = "新しい Webhook URL"
 new_url_hint = "変更するときだけ入力"
 remove_url = "保存済みの Webhook URL を削除する（「保存」を押すと削除）"
+url_by_hand = "Webhook URL は、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します。"
+token_by_hand = "bot トークンは、環境変数 RECSLOT_DISCORD_BOT_TOKEN で設定します。"
 remove_bot = "保存済みの bot トークンとユーザー ID を削除する（「保存」を押すと削除）"
 url_env = "環境変数: {url}"
 url_file = "config.toml: {url}（環境変数が優先）"
@@ -243,6 +247,7 @@ title = "テスト通知"
 confirm = "{url} に送信します。\n送信しますか？"
 
 [gui.dialog]
+missing = "ファイルやフォルダを選ぶ画面を開けません。Ubuntu では sudo apt install xdg-desktop-portal-gtk で入ります。欄にパスを直接入力することもできます。"
 save_folder = "録画の保存先フォルダ"
 output = "移動先"
 video = "処理する動画"
@@ -427,6 +432,8 @@ no_width = "幅を -w で指定してください（または config.toml の [r
 not_a_file = "ファイルではありません: {path}"
 no_rect = "エラー: crop の範囲が見つかりませんでした。プリセットを使うか、手で選んでください"
 not_processed = "エラー: 処理できませんでした: {path}"
+wayland = "このデスクトップ（Wayland）では、録画するウインドウや画面をシステムのダイアログで選びます。--window は題名なしで使い、--display は使わないでください"
+choose_screen = "--choose-screen は Wayland の Linux デスクトップでだけ使えます"
 
 [cli.stop]
 stopped_ffmpeg = "停止しました（録画を保存しました）"
@@ -534,6 +541,7 @@ crf = "NVENC の画質（既定: {default}）"
 nvenc_preset = "NVENC のプリセット（既定: {default}）"
 encode_method = "auto: GPU、だめなら legacy（既定）。gpu: GPU だけ。legacy: CPU でクロップとリサイズ、NVENC で書き出し"
 overwrite = "既存の出力ファイルを上書きします"
+choose_screen = "前回選んだ画面を使わず、録画する画面を選び直す（Wayland）"
 
 [cli.help_mac]
 crop_description = "指定した動画を ffmpeg でクロップします。読み込みと書き出しは Mac の動画処理機能（VideoToolbox）で行い、できないときは CPU だけで処理します。-w を付けると同じ処理でリサイズもします。"
@@ -549,6 +557,24 @@ sound = "音を録るかどうか（既定: 録る）"
 mute = "録画中は Mac のスピーカーを消音し、終わったら戻します。録画には音が入ります（既定: しない）"
 config = "設定ファイル（既定: {path}）"
 lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、macOS の言語の順）"
+watch_dir = "保存先フォルダ（既定: config.toml の [recorder] folder、なければ {path}）"
+output = "録画が終わったら DIR へ移動します"
+dry_run = "録画せずにログだけ出します"
+margin = "この分だけ早く始めて、この分だけ遅く止めます（2 や 1.5 のような秒数か、2s のような時間。既定 0）"
+
+[cli.help_linux]
+crop_description = "指定した動画を ffmpeg でクロップします。NVIDIA GPU があれば GPU で、なければ CPU だけで処理します。-w を付けると同じ処理でリサイズもします。"
+resize_description = "指定した動画を、縦横比を保って ffmpeg でリサイズします。NVIDIA GPU があれば GPU で、なければ CPU だけで処理します。"
+crf = "画質。小さいほど高画質（既定: {default}）"
+encode_method = "auto: NVIDIA GPU、だめなら legacy（既定）。gpu: NVIDIA GPU だけ。legacy: CPU だけ"
+description = "画面の録画を予約します。指定した時刻に ffmpeg で録画します。"
+run = "録画を予約して、終わるまで待ちます"
+recorder = "録画ソフト（Linux ではこれだけです）"
+window = "録画するウインドウ。題名の一部を書く。題名なし、または複数が一致したときは一覧から選ぶ。Wayland では題名を付けず、システムのダイアログで選ぶ"
+display = "録画するディスプレイの番号（既定: メイン。Wayland ではシステムのダイアログで選ぶ）"
+sound = "音を録るかどうか。録るのは常に PC 全体の音（既定: 録る）"
+config = "設定ファイル（既定: {path}）"
+lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、システムの言語の順）"
 watch_dir = "保存先フォルダ（既定: config.toml の [recorder] folder、なければ {path}）"
 output = "録画が終わったら DIR へ移動します"
 dry_run = "録画せずにログだけ出します"
@@ -703,6 +729,14 @@ sck_failed = "ScreenCaptureKit がエラーになりました（{error}）"
 sck_ended = "ScreenCaptureKit が録画を終了しました（{error}）。それまでの録画は {file} に残っている可能性があります"
 not_finished = "macOS が録画の保存を完了できませんでした。再生できない可能性があります: {file}"
 not_joined = "録画を MP4 にまとめられませんでした。映像は {file} に残っています"
+no_x11grab = "この ffmpeg では画面を録画できません（x11grab がありません）。ディストリビューションの ffmpeg をインストールしてください"
+no_encoder = "この ffmpeg では H.264 の動画を作れません（NVENC も libx264 も使えません）"
+no_gstreamer = "このデスクトップ（Wayland）の録画に必要な GStreamer が見つかりません。Ubuntu では sudo apt install gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good で入ります"
+no_gst_element = "GStreamer の部品（{name}）が見つかりません。Ubuntu では sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good で入ります"
+no_portal = "デスクトップから画面の録画を許可してもらえません。xdg-desktop-portal が応答しません（{error}）"
+not_chosen = "録画する対象が、システムのダイアログで選ばれませんでした"
+cast_ended = "デスクトップが画面の共有を終了しました"
+cast_kind = "このデスクトップでは、この種類の録画ができません。ウインドウの代わりに全画面、またはその逆を試してください"
 
 [notify.not_recorded]
 title = "録画できませんでした"
@@ -749,6 +783,7 @@ main_display = "{number}: {width}x{height}（メイン）"
 windows = "ウインドウ:"
 size = "{width}x{height}"
 minimized = "最小化中"
+wayland = "このデスクトップ（Wayland）では、開いているウインドウの一覧を取得できません。recslot run を始めたときに、システムのダイアログで録画する対象を選びます。"
 
 [gui.recorder]
 recorder = "録画ソフト"
@@ -772,6 +807,10 @@ sound_hint = "同じアプリのウインドウやタブの音は、分けて録
 no_sound = "なし"
 mute = "録画中は Mac の音を消す"
 mute_hint = "スピーカーやイヤホンの音だけを消します。録画には音が入ります。録画が終わると元に戻します"
+dialog_screen = "予約すると、録画する画面を選ぶダイアログが開きます。"
+dialog_same_screen = "前回選んだ画面を録画します。"
+dialog_window = "予約すると、録画するウインドウを選ぶダイアログが開きます。"
+choose_again = "画面を選び直す"
 
 # The words for a Mac: used there in place of the message with the same key.
 [mac.gui.about]
@@ -821,3 +860,39 @@ no_answer = "キーチェーンが応答しませんでした（{error}）"
 
 [mac.error]
 ffmpeg_missing = "ffmpeg が見つかりません。Homebrew なら brew install ffmpeg で入ります"
+
+# The words for Linux, in the same way.
+[linux.gui.about]
+description = "ffmpeg で画面の録画を予約し、録画のあとに crop処理と resize処理をするツールです。"
+
+[linux.gui.log]
+explorer_failed = "ファイルマネージャーを開けませんでした: {error}"
+
+[linux.gui.crop]
+video_target = "処理する動画かフォルダ"
+
+[linux.gui.queue]
+show_file = "フォルダを開く: {name}"
+
+[linux.gui.settings]
+remove_bot = "保存済みの Discord ユーザー ID を削除する（「保存」を押すと削除）"
+language_auto = "自動（システムの言語）"
+
+[linux.recorder.sound]
+window = "PC 全体の音"
+
+[linux.cli.stop]
+cancelled = "録画の前に予約を取り消しました。"
+
+[linux.notify.ended_early]
+direct = "{time} に録画が途中で終わりました。ウインドウが閉じられたか（X11 では最小化や縮小も含む）、画面の共有が止められたか、ffmpeg が止まりました。そこまでの録画は保存しました"
+direct_body = "ウインドウが閉じられたか（X11 では最小化や縮小も含む）、画面の共有が止められたか、ffmpeg が止まりました。そこまでの録画は保存しました。"
+
+[linux.error]
+ffmpeg_missing = "ffmpeg が見つかりません。Ubuntu では sudo apt install ffmpeg で入ります"
+
+[linux.error.capture]
+no_ffmpeg = "ffmpeg が見つかりません。Ubuntu では sudo apt install ffmpeg で入ります"
+
+[linux.error.config]
+env_windows_only = "Linux では、ここから {name} を保存できません。recslot を起動する前に、環境変数を自分で設定してください"

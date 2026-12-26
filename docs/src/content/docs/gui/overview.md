@@ -4,7 +4,7 @@ title: Using the GUI
 
 - **On Windows**: open recslot from the Start menu, or with the `recslot-gui` command if you installed it with
   uv or pip.
-- **On macOS**: open it with the `recslot-gui` command in Terminal.
+- **On macOS and Linux**: open it with the `recslot-gui` command in a terminal.
 
 **On Windows**:
 
@@ -14,14 +14,19 @@ title: Using the GUI
 
 ![The recslot window on macOS during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/mac-gui-en.png)
 
+**On Linux**:
+
+![The recslot window on Ubuntu during a recording. The form has fields for the recorder, what to record and the sound.](../../../assets/screenshots/linux-gui-en.png)
+
 - The form has the same options as `recslot run`; empty fields fall back to `config.toml` and the
   defaults. Some fields depend on the recorder.
   - **NVIDIA App on Windows**: there are fields for the hotkeys. The
     [recording folder](/recslot/settings/recording-folder/) is read from NVIDIA App.
-  - **ffmpeg on Windows, and macOS**: there are fields for what to record, the sound and the folder (see
+  - **ffmpeg on Windows, macOS and Linux**: there are fields for what to record, the sound and the folder (see
     [Choose what to record in the GUI](/recslot/getting-started/recorders/#choose-what-to-record-in-the-gui)).
     On macOS you can also mute the Mac while recording.
-- Click the recording folder to open it in Explorer on Windows, or in the Finder on macOS.
+- Click the recording folder to open it in Explorer on Windows, in the Finder on macOS, or in the file
+  manager on Linux.
 - The right-hand side counts down to the start, then to the stop, and shows the
   [list of videos](#the-list-of-videos). "Show log" opens the [log](/recslot/gui/log/).
 - Text that is no valid time or duration, such as `24:01`, turns the field red with "(invalid)" in its
@@ -92,7 +97,7 @@ The "Videos" list shows, from top to bottom:
 From the start, a video to process is listed under the name of the processed file, such as one ending in
 `_crop_resize`.
 
-The file button opens the folder with the file selected, in Explorer on Windows and in the Finder on macOS. It does not play the video.
+The file button opens the folder with the file selected, in Explorer on Windows and in the Finder on macOS. On Linux it opens the folder. It does not play the video.
 
 Click a file name to copy it. This works for every video in the list, also when its file is gone.
 
@@ -143,6 +148,10 @@ the system. **Copy** copies all of them as text, to paste into a
 
 ![Versions on macOS, with the version of macOS in the last line.](../../../assets/screenshots/mac-versions-en.png)
 
+**On Linux**:
+
+![Versions on Ubuntu, with the version of Ubuntu in the last line.](../../../assets/screenshots/linux-versions-en.png)
+
 ## Example: from the reservation to the processed video
 
 ### On Windows
@@ -176,3 +185,16 @@ While a window is recorded, macOS shows a button for screen sharing at its top l
 the windows of the sample video and of recslot, placed side by side.
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/mac-reserve-flow-en.jpg" width="1280" height="666" src="/recslot/videos/mac-reserve-flow-en.mp4"></video>
+
+### On Linux
+
+In this video, recslot really records a window that plays a sample video, on Ubuntu 26.04 (Wayland).
+
+- **Reservation**: choose **Window** as what to record, a start time, and a duration of 10 seconds. Press **Start
+  reservation**, choose the window of the sample video in the dialog of Ubuntu, and press **Share**.
+- **Processing**: crop with the preset "player" (`1280:720:0:74`, the video without the title bar), then resize to a
+  width of 640.
+- **What happens**: the countdown runs out and the recording starts, then stops at its time. The recording is cropped
+  and resized, and the list says "done".
+
+<video controls muted playsinline preload="none" poster="/recslot/videos/linux-reserve-flow-en.jpg" width="1280" height="670" src="/recslot/videos/linux-reserve-flow-en.mp4"></video>

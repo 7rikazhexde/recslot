@@ -34,6 +34,7 @@ class FakeRecorder:
         self.black_part: int | None = None
         self.calls: list[tuple[str, datetime]] = []
         self.fail: dict[str, str] = {}
+        self.released = 0
         self.over = False
         self.minimized = False
         self.writing: Path | None = None
@@ -45,6 +46,9 @@ class FakeRecorder:
 
     def prepare(self) -> None:
         self._call("prepare")
+
+    def release(self) -> None:
+        self.released += 1  # apart from the calls: it comes last in every test
 
     def check(self) -> None:
         self._call("check")
@@ -117,6 +121,7 @@ def test_records_without_any_hotkey(direct: Direct) -> None:
     assert runner.run() is Outcome.COMPLETED
     times = dict(direct.recorder.calls)
     assert direct.recorder.names == ["prepare", "check", "start", "stop"]
+    assert direct.recorder.released == 1
     assert times["prepare"] == T0
     assert times["check"] < START
     assert (times["start"], times["stop"]) == (START, STOP)
@@ -146,6 +151,7 @@ def test_what_cannot_be_recorded_is_not_recorded(direct: Direct, step: str) -> N
     runner = direct.runner()
     assert runner.run() is Outcome.FAILED
     assert direct.recorder.names[-1] == step
+    assert direct.recorder.released == 1
     assert "真っ黒" in (runner.failure or "")
     assert [notice.kind for notice in direct.notices.sent] == ["error"]
     assert list(direct.folder.iterdir()) == []

@@ -206,13 +206,16 @@ class TestWebhookEnvironment:
 
 def test_no_user_environment_on_other_systems(monkeypatch: pytest.MonkeyPatch) -> None:
     """Checks: UserEnvironment on Linux: reading, removing and saving the webhook URL.
-    Expected: nothing is found and removing does nothing; saving raises a ConfigError that names
-        the variable and Windows, without the URL.
+    Expected: the variable of this process is found, if there is one, and removing does nothing;
+        saving raises a ConfigError that names the variable and Windows, without the URL.
     Notes: without this the GUI did not open there, as it needed the Windows registry.
     """
     monkeypatch.setattr(sys, "platform", "linux")
     environment = UserEnvironment()
+    monkeypatch.delenv(ENV_WEBHOOK_URL, raising=False)
     assert REAL_READ(environment, ENV_WEBHOOK_URL) is None
+    monkeypatch.setenv(ENV_WEBHOOK_URL, URL)
+    assert REAL_READ(environment, ENV_WEBHOOK_URL) == URL
     REAL_WRITE(environment, ENV_WEBHOOK_URL, None)
     with pytest.raises(ConfigError) as info:
         REAL_WRITE(environment, ENV_WEBHOOK_URL, URL)

@@ -12,7 +12,8 @@ names, folder names and preset names. Never include the Discord webhook URL. The
 
 ## Steps
 
-1. Read the [important notes](/recslot/reference/notes/) to see whether they explain what happened.
+1. Read the [important notes](/recslot/reference/notes/) and [Troubleshooting](/recslot/reference/troubleshooting/) to
+   see whether they explain what happened, or how to fix it.
 2. Search the [existing issues](https://github.com/7rikazhexde/recslot/issues?q=is%3Aissue) for the
    same report.
 3. Open the [bug report form](https://github.com/7rikazhexde/recslot/issues/new?template=bug_report.yml).
@@ -54,6 +55,10 @@ Steps to reproduce:
 
 ![Versions on macOS, with the version of macOS in the last line.](../../../assets/screenshots/mac-versions-en.png)
 
+**On Linux**:
+
+![Versions on Ubuntu, with the version of Ubuntu in the last line.](../../../assets/screenshots/linux-versions-en.png)
+
 Only versions are copied, no folder names or settings.
 
 If your version has no **Versions** button, or you only use the CLI, show the version of recslot
@@ -63,7 +68,11 @@ with this command and write the result:
 recslot --version
 ```
 
-Also write the name and version of your system.
+Also write the name and version of your system. On Linux, also write whether the desktop is `wayland` or `x11`:
+
+```sh
+echo $XDG_SESSION_TYPE
+```
 
 ## Copy the log
 
@@ -74,5 +83,5 @@ to the problem. The log is gone once the window is closed, so copy it before tha
 With the CLI, copy what the terminal shows. If you ran recslot with `--log-file`, that file
 has the same log.
 
-The log shows your home folder as `%USERPROFILE%` on Windows and `$HOME` on macOS, and masks the webhook URL. Other folder names and
+The log shows your home folder as `%USERPROFILE%` on Windows and `$HOME` on macOS and Linux, and masks the webhook URL. Other folder names and
 video file names stay as they are, so check them before you paste.

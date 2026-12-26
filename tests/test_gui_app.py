@@ -100,6 +100,7 @@ class FakeSession:
         self.calls: list[str] = []
         self.shown = Progress(None, None, None, None)
         self.recording_file: Path | None = None
+        self.growing: Path | None = None
         self.earlier_recordings: list[Path] = []
         self.recording_outcomes: dict[Path, Outcome] = {}
 
@@ -619,6 +620,34 @@ class TestRecordingFile:
         app.press(gui.queue_view.clear_button)
         assert list(gui.queue_view._rows) == [1]
 
+    def test_a_recording_of_recslot_itself_is_listed(self, app: App, tmp_path: Path) -> None:
+        """Checks: a file that recslot itself records into, then the saved recording.
+        Expected: listed under the name it is saved with and the size so far; one line, with a file
+            button, once it is saved.
+        Notes: ffmpeg writes the picture to a file with another ending first.
+        """
+        gui = app.app
+        growing, video = (
+            tmp_path / "recslot 21.00.00.recslot-video",
+            tmp_path / "recslot 21.00.00.mp4",
+        )
+        growing.write_bytes(b"x" * 2048)
+        app.session.running = True
+        app.session.growing = growing
+        gui._drain()
+        row = gui.queue_view._rows[video]
+        assert row.name == video.name
+        assert row.state.value == t("gui.queue.recording", size="2.0 KB")
+        assert not row.file_button.visible
+
+        growing.rename(video)
+        app.session.running, app.session.growing = False, None
+        app.session.recording_file = video
+        gui._drain()
+        assert gui.queue_view._rows == {video: row}
+        assert row.state.value == t("gui.queue.recorded", size="2.0 KB")
+        assert row.file_button.visible
+
     def test_earlier_recordings_stay_until_cleared(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
     ) -> None:
@@ -903,7 +932,7 @@ class TestLog:
         Expected: Explorer opens with the file selected.
         """
         commands: list[str] = []
-        monkeypatch.setattr("recslot.gui.app.subprocess.Popen", commands.append)
+        monkeypatch.setattr("recslot.gui.session.subprocess.Popen", commands.append)
         video = tmp_path / "a_crop.mp4"
         video.write_bytes(b"x")
         app.app._log(f"VIDEO done: {video} (1.0 KB, 1.0 s)")
@@ -1248,6 +1277,21 @@ class TestWindow:
         app.app._open_about(None)  # type: ignore[arg-type]
         app.app._open_settings(None)  # type: ignore[arg-type]
         assert len(app.page.dialogs) == 2
+
+    def test_settings_on_linux(self, app: App, linux: None) -> None:
+        """Checks: the settings on Linux with a webhook URL and a bot token set for the user.
+        Expected: the fields for them and the boxes to delete them are hidden; the user ID is
+            shown.
+        Notes: recslot cannot save the variables there, so a field would only end in an error.
+        """
+        app.app.environment = FakeEnvironment()  # type: ignore[assignment]
+        app.app.environment.write(ENV_WEBHOOK_URL, "https://discord.com/api/webhooks/1/x")
+        app.app.environment.write(ENV_BOT_TOKEN, BOT_TOKEN)
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        dialog = app.page.dialogs[-1]
+        for name in ("new_url", "remove_url", "new_token", "remove_bot"):
+            assert labelled(dialog, t(f"gui.settings.{name}")).visible is False
+        assert labelled(dialog, t("gui.settings.bot_user_id")).visible
 
     def test_settings_on_a_mac(self, app: App, mac: None) -> None:
         """Checks: the rows of the settings on a Mac, by the fields in them.

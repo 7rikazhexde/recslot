@@ -5,10 +5,10 @@ title: Recording folder
 How the recording folder is chosen depends on the recorder. The log shows which folder is used and where it
 came from.
 
-| | Windows: NVIDIA App | Windows: ffmpeg | macOS |
-| --- | --- | --- | --- |
-| Set in | NVIDIA App | recslot | recslot |
-| At first | The gallery location | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` |
+| | Windows: NVIDIA App | Windows: ffmpeg | macOS | Linux |
+| --- | --- | --- | --- | --- |
+| Set in | NVIDIA App | recslot | recslot | recslot |
+| At first | The gallery location | `%USERPROFILE%\Videos\recslot` | `$HOME/Movies/recslot` | `$HOME/Videos/recslot` (the name of `Videos` follows the language of Ubuntu) |
 
 ## Change the folder
 
@@ -27,7 +27,7 @@ recslot looks for NVIDIA App's folder in this order:
 `--watch-dir` only says where the recorder saves. When it does not hold the NVIDIA App gallery location, the
 log warns that recordings will not be found there.
 
-### ffmpeg on Windows, and macOS
+### ffmpeg on Windows, macOS and Linux
 
 The folder is chosen in this order:
 
@@ -37,9 +37,16 @@ The folder is chosen in this order:
 
 The folder is made if it does not exist.
 
+On Linux, the folder used at first is in the videos folder that Ubuntu has set. This shows where that is:
+
+```sh
+xdg-user-dir VIDEOS
+```
+
 ## Open the folder from the GUI
 
-The GUI shows the folder as a link. It opens in Explorer on Windows, and in the Finder on macOS.
+The GUI shows the folder as a link. It opens in Explorer on Windows, in the Finder on macOS, and in the file
+manager on Linux.
 
 ## Move recordings to another folder
 
@@ -52,7 +59,7 @@ Each recording is moved and processed once.
 
 With NVIDIA App, recslot watches the recording folder. It uses it to detect a recording that is
 already in progress, to check that recording really stopped, and as the source for `--output`.
-With ffmpeg on Windows and on macOS, recslot records by itself and does not watch the folder.
+With ffmpeg on Windows, and on macOS and Linux, recslot records by itself and does not watch the folder.
 
 The NVIDIA App writes a recording into a subfolder of the gallery location (for example
 `Desktop`) while it is being recorded, so a running recording can be detected there. See

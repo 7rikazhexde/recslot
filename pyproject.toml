@@ -1,7 +1,7 @@
 [project]
 name = "recslot"
 version = "0.10.0"
-description = "Schedule screen recordings on Windows and macOS, then crop and resize them with ffmpeg."
+description = "Schedule screen recordings on Windows, macOS and Linux, then crop and resize them with ffmpeg."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -10,22 +10,26 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    # Talks to a Wayland desktop on Linux.
+    "jeepney>=0.9; sys_platform == 'linux'",
     # ScreenCaptureKit records on a Mac.
     "pyobjc-framework-AVFoundation>=12; sys_platform == 'darwin'",
     "pyobjc-framework-Quartz>=12; sys_platform == 'darwin'",
     "pyobjc-framework-ScreenCaptureKit>=12; sys_platform == 'darwin'",
 ]
-keywords = ["screen recording", "scheduler", "hotkey", "nvidia", "ffmpeg", "windows", "macos", "screencapturekit"]
+keywords = ["screen recording", "scheduler", "hotkey", "nvidia", "ffmpeg", "windows", "macos", "screencapturekit", "linux", "wayland"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Environment :: MacOS X",
     "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications",
     "Intended Audience :: End Users/Desktop",
     "Natural Language :: English",
     "Natural Language :: Japanese",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",

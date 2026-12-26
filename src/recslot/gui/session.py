@@ -7,6 +7,8 @@ import argparse
 import os
 import queue
 import re
+import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -286,34 +288,76 @@ _FINDER = ("/usr/bin/open", "-a", "Finder")
 
 
 def reveal_command(shown_path: str) -> str | list[str] | None:
-    """The command that shows a path from the log in Explorer, or in the Finder on a Mac.
+    """The command that shows a path from the log in Explorer, the Finder or the file manager.
 
     None if there is nothing to show.
 
     A file that exists is selected in its folder (``explorer /select,``, ``open -R``), so it is
-    never opened or run; otherwise its folder is opened if that still exists.
+    never opened or run (Linux: only its folder is opened); otherwise its folder is opened if
+    that still exists.
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
     path = Path(expand(shown_path))
     if path.is_file():
         if config_module.on_mac():
             return ["/usr/bin/open", "-R", str(path)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path.parent.absolute())]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer /select,"{path}"'
     if path.parent.is_dir():
         if config_module.on_mac():
             return [*_FINDER, str(path.parent)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path.parent.absolute())]
         return f'explorer "{path.parent}"'
     return None
 
 
+def _on_wsl() -> bool:
+    try:
+        release = Path("/proc/sys/kernel/osrelease").read_text(encoding="ascii")
+    except (OSError, ValueError):
+        return False
+    return "microsoft" in release.lower()
+
+
+# Where WSL finds Explorer when the folders of Windows are not on PATH.
+_WSL_EXPLORER = "/mnt/c/Windows/explorer.exe"
+
+
+def start_file_manager(command: str | list[str]) -> None:
+    """Run what ``reveal_command`` or ``open_folder_command`` returned; no shell is involved.
+
+    In WSL the folder opens in Explorer. It is passed as the working directory, so that no name
+    has to be written for a Windows command line; WSL translates it. Raises OSError with a text
+    for the user if nothing can open the folder.
+    """
+    if config_module.on_linux() and _on_wsl():
+        try:
+            explorer = shutil.which("explorer.exe") or _WSL_EXPLORER
+            subprocess.Popen([explorer, "."], cwd=command[-1])
+            return
+        except OSError:  # starting Windows programs is switched off: like any other Linux
+            pass
+    try:
+        subprocess.Popen(command)  # on Windows a string: explorer parses /select, itself
+    except FileNotFoundError:
+        if config_module.on_linux():
+            wsl = "_wsl" if _on_wsl() else ""
+            raise OSError(t(f"gui.log.no_file_manager{wsl}")) from None
+        raise
+
+
 def typed_path(text: str) -> str:
-    """The path typed into a field. On a Mac it may begin with $HOME, as the window shows it."""
-    return expand(text.strip()) if config_module.on_mac() and text.strip() else text
+    """The path typed into a field. It may begin with $HOME, as the window shows it elsewhere
+    than on Windows.
+    """
+    return expand(text.strip()) if not config_module.with_hotkey() and text.strip() else text
 
 
 def open_folder_command(shown_path: str) -> str | list[str] | None:
-    """The command of Explorer or the Finder that opens a folder, or None if it does not exist.
+    """The command that opens a folder in the file manager, or None if it does not exist.
 
     ``%USERPROFILE%`` in the shown path is expanded back.
     """
@@ -321,6 +365,8 @@ def open_folder_command(shown_path: str) -> str | list[str] | None:
     if path.is_dir():
         if config_module.on_mac():
             return [*_FINDER, str(path)]
+        if config_module.on_linux():
+            return ["xdg-open", str(path.absolute())]
         # Windows paths cannot contain '"', so quoting the path is enough.
         return f'explorer "{path}"'
     return None
@@ -352,12 +398,12 @@ def describe_config(config: Config, path: Path, notify: str) -> list[str]:
         f"stop hotkey {config.stop_hotkey or 'same as hotkey'}"
     )
     watch_dir = f"watch_dir {config.watch_dir or 'not set (NVIDIA App gallery location is used)'}"
-    mac = config_module.on_mac()  # it has no NVIDIA App
+    hotkey = config_module.with_hotkey()  # only Windows has NVIDIA App
     return [
         f"file {path}" + ("" if path.is_file() else " (not found: defaults are used)"),
-        *([] if mac else [hotkeys]),
+        *([hotkeys] if hotkey else []),
         f"margin {margin}, lead {lead}",
-        *([] if mac else [watch_dir]),
+        *([watch_dir] if hotkey else []),
         f"recorder {config.recorder.name}, "
         f"{'ffmpeg' if config.recorder.name == NVIDIA else config.recorder.name} saves to "
         f"{config.recorder.save_folder}",
@@ -469,7 +515,8 @@ def find_recording_file(watch_dir: Path, started_at: datetime) -> Path | None:
             if is_recslot_output(path, watch_dir):
                 continue
             stat = path.stat()
-            created = stat.st_birthtime
+            # Linux does not tell it; the file still grows, so it was changed after the start.
+            created = getattr(stat, "st_birthtime", stat.st_mtime)
             if created >= earliest and (newest is None or created > newest[0]):
                 newest = (created, path)
     except OSError:
@@ -506,6 +553,7 @@ class RunSession:
         self._thread: threading.Thread | None = None
         # The file of the current or last recording, for display only.
         self.recording_file: Path | None = None
+        self._growing: Path | None = None
         # Those of the reservations before it, until the list is cleared.
         self.earlier_recordings: list[Path] = []
         # How the reservation of each of these files ended.
@@ -519,6 +567,15 @@ class RunSession:
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def growing(self) -> Path | None:
+        """The file recslot itself records into, until the run has ended; for display only."""
+        if not self.running or self._runner is None or self.recording_file is not None:
+            return None
+        # None again once it is saved, while it is still being moved.
+        self._growing = self._runner.writing or self._growing
+        return self._growing
 
     def start(self, form: FormValues) -> None:
         """Validate the form and start the run thread. Raises FormError on bad input."""
@@ -547,6 +604,7 @@ class RunSession:
         if self.recording_file is not None:
             self.earlier_recordings.append(self.recording_file)
         self.recording_file = None
+        self._growing = None
         self._finder = None
         self._watch_dir = None if runner.options.dry_run else runner.options.watch_dir
         self._runner = runner if form.recorder != NVIDIA else None

@@ -22,6 +22,23 @@ drawn in red to `video_detect.png` next to the video.
 recslot detect-crop video.mp4
 ```
 
+The output has the result of each method and the reason, and the rectangle that was chosen. This is for a 15-second
+recording of a whole Ubuntu screen.
+
+```text
+Detect: video.mp4
+Video:  1920x1080, 15.0 s
+  [--] frames   crop=558:720:1080:187: only 45% of the 19% area changed (a part of the video?)
+  [ok] interval crop=1280:720:360:187: 44% of the frame, 85% of the area changed
+Result: crop=1280:720:360:187 (method: interval)
+Preview: video_detect.png
+```
+
+`[ok]` is the method whose result was used, and `[--]` one whose result was rejected. In `video_detect.png`, check that
+the red frame is around the video:
+
+![The preview. On an Ubuntu desktop, the video without the title bar is in a red frame.](../../../assets/screenshots/detect-preview-en.png)
+
 ### Save the result as a preset
 
 `--save-preset` saves the rectangle in `[crop.presets]` of the configuration file. This saves it
@@ -55,6 +72,29 @@ The methods are tried in order, and the first result that looks like one video w
 A result is rejected when almost nothing changed, when it covers nearly the whole frame (something
 else moves too), when it is very small, or when less than half of it changed (only part of the
 video moved). The output lists each method with the reason, and the result as `crop=W:H:X:Y`.
+
+### See what a method looked at
+
+`--save-masks` writes a picture for each method, with the pixels that changed in white. It shows why a result was
+rejected.
+
+```sh
+recslot detect-crop video.mp4 --save-masks
+```
+
+These are from the recording above.
+
+**`frames`** (`video_mask_frames.png`): only the stripes of the video differ in all three frames. Less than half of the
+area changed, so the result is rejected.
+
+![The mask of frames. Only slanted stripes are white.](../../../assets/screenshots/detect-mask-frames-en.png)
+
+**`interval`** (`video_mask_interval.png`): the stripes moved across the video, so most of it is white. The rectangle
+around it is the result. The part in the middle that did not change makes no difference.
+
+![The mask of interval. The whole video is white, but for a round part in the middle.](../../../assets/screenshots/detect-mask-interval-en.png)
+
+`motion` writes no picture, as ffmpeg finds the rectangle itself.
 
 ## Options
 

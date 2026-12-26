@@ -15,17 +15,18 @@ Anyone who has it can post to the channel. Never put it in the project folder or
 
 recslot reads the URL from one of these places (the first one found wins):
 
-| | On Windows | On macOS |
+| | On Windows and Linux | On macOS |
 | --- | --- | --- |
 | 1 | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` |
 | 2 | `webhook_url` under `[notify.discord]` in the configuration file | The keychain, under the name `recslot` |
 | 3 | None | `webhook_url` under `[notify.discord]` in the configuration file |
 
-To set it, paste it into "New webhook URL" in the GUI settings and save (see
+On Windows and macOS, paste it into "New webhook URL" in the GUI settings and save (see
 [Configuration file](/recslot/settings/config-file/#editing-the-settings-in-the-gui)).
 
 - **On Windows**: it is saved in the user environment variable.
 - **On macOS**: it is saved in the keychain.
+- **On Linux**: write it in a [file for environment variables](#write-it-in-a-file-for-environment-variables-linux).
 
 ### Set it with a command (Windows)
 
@@ -37,6 +38,37 @@ webhook you made in Discord:
 ```
 
 It applies to terminals opened after that.
+
+### Write it in a file for environment variables (Linux)
+
+When you log in, the desktop of Ubuntu reads environment variables from the `.conf` files in
+`$HOME/.config/environment.d/` (see
+[environment.d](https://manpages.ubuntu.com/manpages/resolute/en/man5/environment.d.5.html)). recslot can use them,
+also when you open it from a terminal.
+
+1. Make a file that only you can read.
+
+   ```sh
+   mkdir -p ~/.config/environment.d
+   touch ~/.config/environment.d/recslot.conf
+   chmod 600 ~/.config/environment.d/recslot.conf
+   ```
+
+2. Open the file in a text editor.
+
+   ```sh
+   nano ~/.config/environment.d/recslot.conf
+   ```
+
+3. Write this line and save the file. Use `<id>` and `<token>` from the webhook you made in Discord.
+
+   ```ini
+   RECSLOT_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/<id>/<token>
+   ```
+
+4. Log out, and log in again.
+
+A URL written in a command stays in the history of the terminal. Write it in the file as described here.
 
 ### How the URL is shown
 

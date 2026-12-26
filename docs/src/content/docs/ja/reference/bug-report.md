@@ -13,7 +13,7 @@ Discord の Webhook URL は書かないでください。
 
 ## 報告の手順
 
-1. [注意事項](/recslot/ja/reference/notes/)を読み、説明されている動作でないかを確かめます。
+1. [注意事項](/recslot/ja/reference/notes/)と[トラブルシューティング](/recslot/ja/reference/troubleshooting/)を読み、説明されている動作や、直し方のある症状でないかを確かめます。
 2. [既存の issue](https://github.com/7rikazhexde/recslot/issues?q=is%3Aissue) に同じ報告がないかを探します。
 3. [不具合の報告フォーム](https://github.com/7rikazhexde/recslot/issues/new?template=bug_report.yml)を開きます。
 4. 次の節を参考に項目を埋めて、送信します。
@@ -42,17 +42,21 @@ Discord の Webhook URL は書かないでください。
 
 ## バージョン情報をコピーする
 
-1. ウィンドウの右上の情報ボタンを押します。
+1. ウインドウの右上の情報ボタンを押します。
 2. 「バージョン情報」を押します。
 3. 「コピー」を押し、フォームの「バージョン」に貼り付けます。
 
 **Windows の場合**：
 
-![「バージョン情報」のウィンドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
+![「バージョン情報」のウインドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
 
 **macOS の場合**：
 
 ![macOS での「バージョン情報」。最後の行に macOS のバージョンがある。](../../../../assets/screenshots/mac-versions-ja.png)
+
+**Linux の場合**：
+
+![Ubuntu での「バージョン情報」。最後の行に Ubuntu のバージョンがある。](../../../../assets/screenshots/linux-versions-ja.png)
 
 コピーする内容はバージョンだけで、フォルダ名や設定は含みません。
 
@@ -63,15 +67,20 @@ recslot --version
 ```
 
 あわせて、OS の種類とバージョンも書いてください。
+Linux の場合は、デスクトップが `wayland` か `x11` かも書いてください。
+
+```sh
+echo $XDG_SESSION_TYPE
+```
 
 ## ログをコピーする
 
 GUI では、「ログを表示」を押し、左のドロップダウンで「詳細（GUI の操作も）」を選んでから、「すべてコピー」を押します。
 ボタンの操作なども含まれるので、問題が起きるまでの流れを追いやすくなります。
-ウィンドウを閉じるとログは残らないので、閉じる前にコピーしてください。
+ウインドウを閉じるとログは残らないので、閉じる前にコピーしてください。
 
 CLI では、ターミナルに表示された内容をコピーします。
 `--log-file` を付けて実行していた場合は、そのファイルにも同じログがあります。
 
-ログでは、ホームフォルダを Windows では `%USERPROFILE%`、macOS では `$HOME` と表示し、Webhook URL を伏せ字にします。
+ログでは、ホームフォルダを Windows では `%USERPROFILE%`、macOS と Linux では `$HOME` と表示し、Webhook URL を伏せ字にします。
 それ以外のフォルダ名や動画のファイル名はそのまま残るので、貼り付ける前に確かめてください。

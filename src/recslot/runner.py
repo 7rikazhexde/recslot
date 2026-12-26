@@ -93,6 +93,7 @@ class DirectRecorder(Protocol):
     def ended(self) -> bool: ...
     def paused(self) -> bool: ...
     def stop(self) -> Path: ...
+    def release(self) -> None: ...  # always the last call, also when nothing was recorded
 
 
 def _found(recorder: DirectRecorder) -> str:
@@ -332,7 +333,10 @@ class Runner:
         self._check_space()
 
         if self._direct is not None:
-            return self._run_direct(self._direct)
+            try:
+                return self._run_direct(self._direct)
+            finally:
+                self._direct.release()
 
         self._initial_check()
 

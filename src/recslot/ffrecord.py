@@ -24,7 +24,7 @@ from typing import Protocol
 from recslot import blackpart, config
 from recslot.blackpart import Cells
 from recslot.captureerror import CaptureError
-from recslot.childjob import end_with_recslot
+from recslot.childjob import end_with_recslot, tied
 from recslot.crop import CropRect
 from recslot.loopback import FRAME_BYTES, RATE, LoopbackCapture, LoopbackError, OnSound
 from recslot.mover import unique_destination
@@ -72,6 +72,8 @@ SOUND_PART = ".recslot-sound"
 WHOLE_PART = ".recslot-whole"
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# Ctrl+C in a terminal reaches only recslot, which then ends ffmpeg. Windows ignores this one.
+_OWN_SESSION = True
 _PICTURE = re.compile(r"\bn: *\d+ .*?pts_time:([0-9.]+)")
 _BRIGHTEST = re.compile(r"YMAX=([0-9.]+)")
 
@@ -90,8 +92,9 @@ class CaptureOptions:
     def describe(self) -> str:
         """For the log."""
         if self.window is not None:
-            where = f"window {self.window.title!r}"
-            what = "sound of the program"
+            # Without a title it is chosen in the dialog of a Wayland desktop.
+            where = f"window {self.window.title!r}" if self.window.title else "window"
+            what = "sound of the PC" if config.on_linux() else "sound of the program"
         else:
             where = f"display {self.display}" if self.display else "main display"
             what = "sound of the Mac" if config.on_mac() else "sound of the PC"
@@ -112,12 +115,13 @@ def _loopback(pid: int, on_sound: OnSound, exclude: bool) -> SoundCapture:
 
 @dataclass(frozen=True)
 class _Source:
-    """What gfxcapture captures now."""
+    """What ffmpeg captures now. ``text`` is the filter gfxcapture with what it needs."""
 
     text: str
     width: int
     height: int
     window: Window | None = None
+    inputs: tuple[str, ...] = ()  # the options of ffmpeg for an input, where it is no filter
 
 
 def check_tools(ffmpeg: str | None) -> str:
@@ -127,12 +131,27 @@ def check_tools(ffmpeg: str | None) -> str:
         raise CaptureError("no_ffmpeg")
     if "gfxcapture" not in _output([ffmpeg, "-hide_banner", "-filters"]):
         raise CaptureError("no_gfxcapture")
-    test = "color=size=256x256:rate=1:duration=1"
-    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", test]
-    result = _run([*command, "-c:v", "h264_nvenc", "-f", "null", "-"])
-    if result.returncode != 0:
+    if not can_encode(ffmpeg, "h264_nvenc"):
         raise CaptureError("no_nvenc")
     return ffmpeg
+
+
+def can_encode(ffmpeg: str, codec: str) -> bool:
+    """Whether the encoder works here, not only whether ffmpeg knows it."""
+    test = "color=size=256x256:rate=1:duration=1"
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", test]
+    return _run([*command, "-c:v", codec, "-f", "null", "-"]).returncode == 0
+
+
+def nvenc_args(width: int) -> list[str]:
+    """How an NVIDIA GPU encodes a recording."""
+    codec = "h264_nvenc" if width <= H264_MAX_WIDTH else "hevc_nvenc"
+    return [
+        *("-c:v", codec, "-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0"),
+        # Each picture is written at once: none is held back for the ones after it.
+        *("-bf", "0", "-rc-lookahead", "0", "-delay", "0", "-zerolatency", "1"),
+        *("-forced-idr", "1"),
+    ]
 
 
 def _run(
@@ -260,6 +279,7 @@ class FfmpegRecorder:
         self._reader: threading.Thread | None = None
         self._first = threading.Event()
         self._origin: float | None = None
+        self._first_time = 0.0
         self._pictures: deque[float] = deque(maxlen=PICTURES_KEPT)  # seconds from the start
         self._errors: deque[str] = deque(maxlen=3)
         self._over = threading.Event()  # no more looks for a black part
@@ -276,11 +296,19 @@ class FfmpegRecorder:
 
     def prepare(self) -> None:
         """Whether ffmpeg can record here at all; raises CaptureError."""
-        self._ffmpeg = check_tools(self._ffmpeg)
+        self._ffmpeg = self._check_tools(self._ffmpeg)
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise CaptureError("no_folder", folder=self.folder) from exc
+
+    def _check_tools(self, ffmpeg: str | None) -> str:
+        return check_tools(ffmpeg)
+
+    def _picture_args(self, source: _Source, rate: int | None) -> tuple[list[str], str]:
+        """The inputs for ffmpeg and the first filters, which give pictures without the pointer."""
+        limit = f":max_framerate={rate}" if rate else ""
+        return [], f"{source.text}:capture_cursor=0{limit},hwdownload,format=bgra"
 
     def check(self) -> None:
         """Look at the picture without saving it; raises CaptureError if it cannot be recorded.
@@ -293,18 +321,20 @@ class FfmpegRecorder:
         crop = f"{region}," if region is not None else ""
         inner = f"crop=iw-{2 * BLACK_EDGE}:ih-{2 * BLACK_EDGE},"
         # The pointer would be a bright dot on a black picture.
+        inputs, picture = self._picture_args(source, 10)
         graph = (
-            f"{source.text}:capture_cursor=0:max_framerate=10,hwdownload,format=bgra,{crop}{inner}"
+            f"{picture},{crop}{inner}"
             "format=yuv420p,signalstats,"
             "metadata=mode=print:key=lavfi.signalstats.YMAX:file='pipe\\:1':direct=1"
         )
         command = [self._ffmpeg, "-hide_banner", "-loglevel", "error"]
         process = subprocess.Popen(
-            [*command, "-filter_complex", graph, "-f", "null", "-"],
+            tied([*command, *inputs, "-filter_complex", graph, "-f", "null", "-"]),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             creationflags=_NO_WINDOW,
+            start_new_session=_OWN_SESSION,
         )
         end_with_recslot(process)
         seen = threading.Event()  # a picture came
@@ -375,18 +405,18 @@ class FfmpegRecorder:
         crop = f"{region}," if region is not None else ""
         width, height = blackpart.COLUMNS, blackpart.ROWS
         # Averages: a cell with something bright in it is not black.
-        graph = (
-            f"{source.text}:capture_cursor=0,hwdownload,format=bgra,{crop}"
-            f"scale={width}:{height}:flags=area,format=bgra"
-        )
-        command = [self._ffmpeg, "-hide_banner", "-loglevel", "error", "-filter_complex", graph]
+        inputs, picture = self._picture_args(source, None)
+        graph = f"{picture},{crop}scale={width}:{height}:flags=area,format=bgra"
+        command = [self._ffmpeg, "-hide_banner", "-loglevel", "error", *inputs]
+        command += ["-filter_complex", graph]
         try:
             process = subprocess.Popen(
-                [*command, "-frames:v", "1", "-f", "rawvideo", "pipe:1"],
+                tied([*command, "-frames:v", "1", "-f", "rawvideo", "pipe:1"]),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 creationflags=_NO_WINDOW,
+                start_new_session=_OWN_SESSION,
             )
         except OSError:
             return None
@@ -441,28 +471,22 @@ class FfmpegRecorder:
         self._stem = _free_stem(self.folder, f"recslot {now:%Y-%m-%d %H.%M.%S}")
         if self.options.sound:
             self._start_sound(source)
-        # An even size, as the encoder needs one. A window resized later is fitted into it.
-        graph = (
-            f"{source.text}:max_framerate={FPS}:width=-2:height=-2:resize_mode=scale_aspect,"
-            "showinfo=checksum=0"
-        )
-        codec = "h264_nvenc" if source.width <= H264_MAX_WIDTH else "hevc_nvenc"
         self._video = subprocess.Popen(
-            [
-                self._ffmpeg,
-                *("-hide_banner", "-loglevel", "info", "-nostats", "-y"),
-                *("-filter_complex", graph, "-fps_mode", "passthrough"),
-                *("-c:v", codec, "-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0"),
-                # Each picture is written at once: none is held back for the ones after it.
-                *("-bf", "0", "-rc-lookahead", "0", "-delay", "0", "-zerolatency", "1"),
-                *("-forced-idr", "1", "-force_key_frames", "expr:gte(t,n_forced*2)"),
-                *("-flush_packets", "1", "-muxdelay", "0", "-muxpreload", "0"),
-                *("-f", "mpegts", str(self._part(VIDEO_PART))),
-            ],
+            tied(
+                [
+                    self._ffmpeg,
+                    *("-hide_banner", "-loglevel", "info", "-nostats", "-y"),
+                    *self._record_args(source),
+                    *("-force_key_frames", "expr:gte(t,n_forced*2)"),
+                    *("-flush_packets", "1", "-muxdelay", "0", "-muxpreload", "0"),
+                    *("-f", "mpegts", str(self._part(VIDEO_PART))),
+                ]
+            ),
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             creationflags=_NO_WINDOW,
+            start_new_session=_OWN_SESSION,
         )
         end_with_recslot(self._video)
         self._reader = threading.Thread(
@@ -482,6 +506,15 @@ class FfmpegRecorder:
             target=self._keep_looking, args=(source,), name="recslot-black-part", daemon=True
         ).start()
 
+    def _record_args(self, source: _Source) -> list[str]:
+        """What to capture, and how to encode it."""
+        # An even size, as the encoder needs one. A window resized later is fitted into it.
+        graph = (
+            f"{source.text}:max_framerate={FPS}:width=-2:height=-2:resize_mode=scale_aspect,"
+            "showinfo=checksum=0"
+        )
+        return ["-filter_complex", graph, "-fps_mode", "passthrough", *nvenc_args(source.width)]
+
     def _start_sound(self, source: _Source) -> None:
         """A recording without sound is better than none, so a problem here is only noted."""
         assert self._ffmpeg is not None
@@ -489,17 +522,20 @@ class FfmpegRecorder:
         # For the display: everything but recslot itself.
         pid = window.pid if window is not None else os.getpid()
         self._encoder = subprocess.Popen(
-            [
-                self._ffmpeg,
-                *("-hide_banner", "-loglevel", "error", "-y"),
-                *("-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "pipe:0"),
-                *("-c:a", "aac", "-b:a", "192k", "-flush_packets", "1"),
-                *("-f", "matroska", str(self._part(SOUND_PART))),
-            ],
+            tied(
+                [
+                    self._ffmpeg,
+                    *("-hide_banner", "-loglevel", "error", "-y"),
+                    *("-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "pipe:0"),
+                    *("-c:a", "aac", "-b:a", "192k", "-flush_packets", "1"),
+                    *("-f", "matroska", str(self._part(SOUND_PART))),
+                ]
+            ),
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=_NO_WINDOW,
+            start_new_session=_OWN_SESSION,
         )
         end_with_recslot(self._encoder)
         pipe = self._encoder.stdin
@@ -530,6 +566,9 @@ class FfmpegRecorder:
                     self._errors.append(line)
                 continue
             at = float(match[1])
+            if self._origin is None:
+                self._first_time = at  # not 0 with GStreamer; in the MP4 it is
+            at -= self._first_time
             self._pictures.append(at)
             if self._origin is None:
                 self._origin = now - at
@@ -637,6 +676,9 @@ class FfmpegRecorder:
         for suffix in (VIDEO_PART, SOUND_PART):
             with contextlib.suppress(OSError):
                 self._part(suffix).unlink(missing_ok=True)
+
+    def release(self) -> None:
+        """Give back what was held for the recording. Always the last call, also after an error."""
 
     def _part(self, suffix: str) -> Path:
         return self.folder / f"{self._stem}{suffix}"

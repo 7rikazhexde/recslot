@@ -41,7 +41,7 @@ uv run prek install
 | コードの検査 | `uv run ruff check` |
 | コードの整形 | `uv run ruff format` |
 | すべての検査（Windows の場合） | `scripts\check.ps1` |
-| すべての検査（macOS の場合） | `uv run prek run --all-files` と `uv run pytest` |
+| すべての検査（macOS、Linux の場合） | `uv run prek run --all-files` と `uv run pytest` |
 | インストーラーの作成（Windows の場合） | `uv run python packaging/windows/build.py` |
 | このサイトの表示（`docs/` で実行） | `npm ci` のあとに `npm run dev` |
 
@@ -77,8 +77,14 @@ GitHub Actions では、2026 年 11 月から Apple シリコンの Mac が不�
 recslot が Intel の Mac に対応しているという意味ではありません。
 :::
 
-- CI の macOS のテストは、Intel の Mac（`macos-26-intel`）で動きます。録画は模擬なので、実際の録画は確かめていません。
+- CI の macOS のテストは、Intel の Mac（`macos-26-intel`）で動きます。録画は模擬なので、実際の録画は検査の対象外です。
 - Apple シリコンでの動作は、実機で確認します。macOS 向けの処理を変えたら、リリースの前に Apple シリコンの Mac で `uv run pytest` を実行し、短い録画を試してください。
+
+## Linux のテスト
+
+CI では Ubuntu でもテストを実行します。
+デスクトップの代わりに模擬の部品を使うため、実際の録画は検査しません。
+Linux 向けの処理を変えたら、リリースの前に Ubuntu のデスクトップで、Wayland と X11 のそれぞれで画面とウインドウの短い録画を試してください。
 
 ## 秘密の情報と個人の情報の検査
 

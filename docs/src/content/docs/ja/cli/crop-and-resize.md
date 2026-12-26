@@ -7,16 +7,17 @@ recslot で録画した動画に限らず、どの動画にも使えます。
 対象は動画 1 本、またはフォルダ直下の mp4/mov すべてです。
 
 :::note[必要なもの]
-どちらの OS でも、`ffmpeg` と `ffprobe` を使います（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）。
+どの OS でも、`ffmpeg` と `ffprobe` を使います（[設定方法](/recslot/ja/getting-started/installation/#ffmpeg)）。
 
 - **Windows の場合**：NVIDIA GPU と、NVENC と CUDA に対応した ffmpeg 5.1 以降が必要です。
 - **macOS の場合**：Mac の動画処理機能（VideoToolbox）を使うため、NVIDIA GPU は不要です。
+- **Linux の場合**：NVIDIA GPU があれば使い、なければ CPU で処理します。
 
 :::
 
 ## 使い方の例
 
-### 範囲を指定して crop処理をする
+### 範囲を指定して crop処理を実行する
 
 `-c` に、残す範囲を `幅:高さ:左端:上端` の形で指定します。
 次の例では、`video.mp4` の左から 44、上から 314 の位置にある 912×509 の範囲を残し、`video_crop.mp4` に書き出します。
@@ -25,7 +26,7 @@ recslot で録画した動画に限らず、どの動画にも使えます。
 recslot crop video.mp4 -c 912:509:44:314
 ```
 
-### crop処理と resize処理を 1 回でする
+### crop処理と resize処理を 1 回で実行する
 
 `-c` には、設定ファイルに登録したプリセットの名前も書けます。
 `-w` を付けると、crop処理のあとに、縦横比を保ってその幅に resize処理をします。
@@ -37,7 +38,7 @@ recslot crop video.mp4 -c ip -w 640
 
 プリセットの登録の仕方は、このページの[プリセットとリサイズの幅](#プリセットとリサイズの幅)を参照してください。
 
-### 範囲を解析してから crop処理をする
+### 範囲を解析してから crop処理を実行する
 
 `-c auto` を指定すると、動画の中で映像が変化している部分を探してから、その範囲で crop処理をします。
 次の例では、`video.mp4` の範囲を解析し、`video_crop.mp4` に書き出します。
@@ -47,11 +48,11 @@ recslot crop video.mp4 -c auto
 ```
 
 :::caution
-解析は、画面に動画のウィンドウが 1 つだけあり、ほかは止まっている録画を前提にしています。
+解析は、画面に動画のウインドウが 1 つだけあり、ほかは止まっている録画を前提にしています。
 希望どおりの範囲にならないことがあるので、[`recslot detect-crop`](/recslot/ja/cli/detect-crop/) の確認用の画像で結果を確かめてください。
 :::
 
-### フォルダの動画をまとめて resize処理をする
+### フォルダの動画の resize処理をまとめて実行する
 
 入力にフォルダを指定すると、その直下の mp4/mov をすべて処理します。
 次の例では、`today` フォルダの動画をすべて幅 640 に縮め、その中の `resized` フォルダに書き出します。
@@ -62,10 +63,10 @@ recslot crop video.mp4 -c auto
   recslot resize "C:\Videos\today" -w 640
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
-  recslot resize "$HOME/Movies/today" -w 640
+  recslot resize "$HOME/recordings/today" -w 640
   ```
 
 ### 出力先を指定する
@@ -80,7 +81,7 @@ recslot crop video.mp4 -c auto
   recslot crop video.mp4 -c ip -o D:\clips\video-ip.mp4
   ```
 
-- **macOS の場合**：
+- **macOS、Linux の場合**：
 
   ```sh
   recslot crop video.mp4 -c ip -o "$HOME/clips/video-ip.mp4"
@@ -94,7 +95,7 @@ recslot crop video.mp4 -c auto
 | `-w`、`--resize-width` | リサイズ後の幅。縦横比は保ちます。`crop` では省略可（省略するとリサイズしない）。`resize` での既定は `[resize]` の `width` |
 | `-o`、`--output` | 出力ファイル。フォルダを入力したときは出力フォルダ |
 | `--crf` | 画質。小さいほど高画質（既定 23） |
-| `--nvenc-preset` | NVENC のプリセット（既定 `p4`）。Windows の場合だけ効く |
+| `--nvenc-preset` | NVENC のプリセット（既定 `p4`）。NVIDIA GPU で書き出すときだけ効く |
 | `--method` | `auto`（既定）、`gpu`、`legacy`。下の説明を参照 |
 | `-y`、`--overwrite` | 既存の出力を上書きする |
 
@@ -113,12 +114,12 @@ recslot crop video.mp4 -c auto
 `--method` で選べる方式は次のとおりです。
 既定の `auto` は `gpu` で処理し、できないときは `legacy` でやり直します。
 
-| | Windows の場合 | macOS の場合 |
-| --- | --- | --- |
-| `gpu` | すべて NVIDIA GPU で処理する | 読み込みと書き出しを VideoToolbox、クロップとリサイズを CPU で処理する |
-| `legacy` | クロップとリサイズだけを CPU で処理する | すべて CPU で処理する |
+| | Windows の場合 | macOS の場合 | Linux の場合 |
+| --- | --- | --- | --- |
+| `gpu` | すべて NVIDIA GPU で処理する | 読み込みと書き出しを VideoToolbox、クロップとリサイズを CPU で処理する | すべて NVIDIA GPU で処理する |
+| `legacy` | クロップとリサイズだけを CPU で処理する | すべて CPU で処理する | すべて CPU で処理する |
 
-どちらの OS でも、各フレームのタイムスタンプをそのまま保ちます（`-fps_mode passthrough`）。
+どの OS でも、各フレームのタイムスタンプをそのまま保ちます（`-fps_mode passthrough`）。
 録画は可変フレームレートなので、長い録画を固定フレームレートにすると、1 秒あたり最大 90000 フレームまで複製してしまうことがあるためです。
 
 ### Windows の場合
@@ -134,6 +135,13 @@ ffprobe で入力を読めない場合、GPU でデコードできないコー�
 
 音声はそのままコピーします。
 出力の幅が 4096 ピクセルを超える動画は、H.265 で保存します。
+
+### Linux の場合
+
+`gpu` は、NVIDIA GPU で Windows の場合と同じように処理します。
+NVIDIA GPU がなければ、`gpu` はすぐに失敗し、`legacy` で処理し直します。
+このとき、ログに `falling back to the legacy method` と出ます。
+GPU を使えるかの確かめ方は、[GPU を使う](/recslot/ja/getting-started/installation/#gpu-を使う)を参照してください。
 
 ## プリセットとリサイズの幅
 
@@ -164,7 +172,7 @@ recslot run --start 21:00 --duration 30m --crop ip --resize-width 640
 - 出力は録画と同じフォルダに書き出します（`--output` を指定したときは移動先）。クロップだけなら `名前_crop.mp4`、クロップとリサイズの両方なら `名前_crop_resize.mp4`、リサイズだけなら `resized/名前_resize.mp4` です。元の録画は残します。
 - 処理は裏で 1 本ずつ行います。Windows の場合は、優先度を「通常以下」にします。予約そのものは先に終わるので、処理中でも次の予約を始められます。
 - CLI は処理が終わるのを待ってから終了します。Ctrl+C を押すと処理を取り消します。
-  GUI は裏で続け、処理中にウィンドウを閉じようとすると確認します。
+  GUI は裏で続け、処理中にウインドウを閉じようとすると確認します。
   「今すぐ閉じる」は処理を取り消して閉じ、「終わってから閉じる」は処理が終わるのを待ちます。
 - 処理中は 30 秒ごとに、進み具合をログに出します（例：`CROP [gpu] progress 6:52 / 1:04:01 (10 %, 7.99x, about 7:09 left)`）。
   1 分たっても実時間より遅い処理には、`slow:` の警告を 1 回だけ出します。

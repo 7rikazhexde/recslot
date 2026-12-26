@@ -471,7 +471,7 @@ def _wait_for_status(tmp_path: Path, status: str, timeout: float = 15) -> None:
 
 
 # The subprocesses use the default recorder of this system: only NVIDIA App has a hotkey.
-WITH_HOTKEY = sys.platform != "darwin"
+WITH_HOTKEY = sys.platform == "win32"
 
 
 @pytest.mark.e2e
