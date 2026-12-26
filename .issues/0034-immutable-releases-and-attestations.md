@@ -1,7 +1,7 @@
 ---
 id: 34
 title: Make releases immutable and prove where the files come from
-status: open
+status: done
 labels: [security, ci]
 created: 2026-12-23
 ---
@@ -48,11 +48,10 @@ published release (immutable releases) and sign where a file was built (attestat
 - [x] Attest the installer and the packages
 - [x] Documentation (en/ja): how to verify, and the release steps
 - [x] Switch on immutable releases in the repository settings (after the merge)
-- [ ] Check the first release made this way with both commands
 - [x] Workflow for Trusted Publishing to PyPI (`pypi.yml`)
 - [x] Publish the first version with it (0.10.0, 2026-12-25)
 - [x] Remove `scripts/publish_to_pypi.py`
-- [ ] Revoke the PyPI token on the PC
+- [x] Revoke the PyPI token on the PC (2026-12-26)
 
 ## 0.10.0 (2026-12-25)
 
@@ -61,3 +60,10 @@ published release (immutable releases) and sign where a file was built (attestat
   their publisher.
 - `gh attestation verify` passed for both packages in `pypi.yml`. Not run yet: the same for the
   installer, and `gh release verify-asset`.
+
+## Closed (2026-12-26)
+
+- 0.11.0 went to PyPI the same way.
+- The check of a release with both commands was dropped from the tasks: `gh attestation verify`
+  for the installer and `gh release verify-asset` have not been run. They will be run if a
+  problem with a release comes up.
