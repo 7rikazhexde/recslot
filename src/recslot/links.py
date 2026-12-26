@@ -24,7 +24,8 @@ def folder_uri(path: Path, environ: Mapping[str, str] | None = None) -> str | No
     if env.get("SSH_CONNECTION"):
         return None  # the terminal would look for the folder on the computer it runs on
     path = path.absolute()
-    folder = path if path.is_dir() else path.parent
+    # Unlike Path.is_dir, this raises nothing: a link must not end a recording.
+    folder = path if os.path.isdir(path) else path.parent
     if sys.platform == "darwin" and folder.suffix.lower() == ".app":
         return None  # it would be started
     distro = env.get("WSL_DISTRO_NAME")
