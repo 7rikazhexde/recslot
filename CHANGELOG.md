@@ -1,5 +1,30 @@
 # [v0.11.0](https://github.com/7rikazhexde/recslot/compare/v0.10.0...v0.11.0) (2026-12-26)
 
+## Highlights
+
+**Do this after the update (Windows, with Discord notifications)**
+
+Earlier versions saved the webhook URL and the bot token in the user environment variables, where every program you start gets a copy. recslot now keeps them in the Credential Manager. The old values still work, but stay in the environment variables until you do this:
+
+1. In the settings of the GUI, choose "Move to the Credential Manager" under "Values left in environment variables", and press **Save**.
+2. Restart the computer.
+
+If someone else may know a value, make a new one in Discord and save that in the settings instead.
+
+**New**
+
+- **Linux (Ubuntu 24.04 and later):** the window, the CLI, recording, cropping and resizing. Recording uses ffmpeg, with Wayland and with X11.
+- **WSL2:** cropping and resizing. Recording is not supported there.
+- **Links in the terminal:** click the path of a finished video to see it selected in its folder (Windows Terminal, and Terminal of macOS with the address on the line below the path). Other terminals open the folder. The video is never played.
+- **`recslot show`:** does the same for the last finished video.
+
+**Security**
+
+- **Discord secrets on Windows:** saved in the Credential Manager, for this computer only.
+- **Windows and macOS:** recslot no longer passes a saved secret on to ffmpeg and the other programs it starts.
+
+The [documentation](https://7rikazhexde.github.io/recslot/) has the steps for Ubuntu, Discord and the terminal.
+
 ## ✨ New Features
 
 - ✨ [`13c29cc`](https://github.com/7rikazhexde/recslot/commit/13c29cc02914e708c3874d2e7cbe7503db4ac25b) Record on Linux, with X11 and with Wayland (#40)
