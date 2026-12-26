@@ -207,7 +207,8 @@ sleep.
 In terminals that support links, such as Windows Terminal, the paths of the recording folder and of
 finished videos are underlined links. A link never plays the video. What it does depends on the terminal:
 
-- **Windows Terminal**: Ctrl+click opens Explorer with the video selected. It can open behind other windows.
+- **Windows Terminal**: Ctrl+click opens Explorer with the video selected. Explorer can open in front of
+  the terminal or behind it. If you do not see it, choose Explorer on the taskbar.
 - **Terminal of macOS**: a URL such as `file:///.file/id=6571367.96720/` is on the line below the path.
   ⌘-double-click it, or choose "Open URL" from its right-click menu, to open the Finder with the video
   selected. The URL may stop working when the Mac restarts.
