@@ -319,9 +319,13 @@ class Runner:
 
         if opts.watch_dir is not None:
             source = f" ({opts.watch_dir_source})" if opts.watch_dir_source else ""
-            self._log.event("WATCH", f"recording folder {opts.watch_dir}{source}")
+            self._log.event("WATCH", f"recording folder {opts.watch_dir}{source}", opts.watch_dir)
         if opts.output_dir is not None:
-            self._log.event("OUTPUT", f"finished recordings will be moved to {opts.output_dir}")
+            self._log.event(
+                "OUTPUT",
+                f"finished recordings will be moved to {opts.output_dir}",
+                opts.output_dir,
+            )
         if opts.notify_target:
             self._log.event("NOTIFY", opts.notify_target)
         if opts.crop is not None:
@@ -546,7 +550,7 @@ class Runner:
         finally:
             if recorder.speaker_problem != before:
                 self._log.event("WARN", recorder.speaker_problem or "")
-        self._log.event("SAVED", f"{self.recorded} ({format_size(self.recorded)})")
+        self._log.event("SAVED", f"{self.recorded} ({format_size(self.recorded)})", self.recorded)
 
     def _not_recorded(self, exc: CaptureError) -> Outcome:
         self._log.clear_status()
@@ -635,7 +639,9 @@ class Runner:
         action = plan.action if plan is not None else t("crop.action.process")
         if result.ok:
             self._log.event(
-                "CROP", f"done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)"
+                "CROP",
+                f"done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)",
+                job.output,
             )
             self._notify(
                 "complete",
@@ -671,9 +677,11 @@ class Runner:
         result = move_new_recordings(watch_dir, self._videos_before, output_dir, self._clock)
         for source, destination in result.moved:
             if destination == source:
-                self._log.event("MOVE", f"{source} is already in the output folder; left in place")
+                self._log.event(
+                    "MOVE", f"{source} is already in the output folder; left in place", source
+                )
             else:
-                self._log.event("MOVE", f"{source} -> {destination}")
+                self._log.event("MOVE", f"{source} -> {destination}", destination)
             self._moved.append(destination)
             self.moved_files[source] = destination
         for path in result.pending:

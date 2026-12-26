@@ -106,6 +106,9 @@ with `-w`) and a folder's videos to `<folder>/cropped/`; `resize` writes to
 Existing files are not overwritten: `_2`, `_3`, ... is appended instead. The original video is
 kept.
 
+In terminals that support links, the output path shown when processing starts
+[opens its folder](/recslot/cli/run/#where-the-log-goes).
+
 ## Processing methods
 
 These are the methods of `--method`. The default, `auto`, uses `gpu`, and `legacy` if that is not possible.

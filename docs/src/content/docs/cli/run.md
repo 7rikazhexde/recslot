@@ -204,6 +204,13 @@ While waiting it shows a countdown, and while recording the remaining time, on o
 While `run` is active, the computer and its display are kept awake. Closing the lid still puts a laptop to
 sleep.
 
+In terminals that support links, such as Windows Terminal, the paths of the recording folder and of
+finished videos are links that open the folder. In Windows Terminal, use Ctrl+click; other terminals
+may differ. The video itself is never opened. There are no links when connected over SSH.
+
+Pointing at a link can show the full path, with your user name. The log text and the `--log-file`
+file show the home folder as a variable.
+
 The log is kept in a file only with `--log-file`; without it, the log is gone when the terminal
 closes. Each run appends to the `--log-file` file.
 

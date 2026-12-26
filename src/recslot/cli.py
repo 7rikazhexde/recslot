@@ -65,6 +65,7 @@ from recslot.i18n import (
     system_language,
     t,
 )
+from recslot.links import with_link
 from recslot.log import EventLogger
 from recslot.notify import (
     ENV_WEBHOOK_URL,
@@ -869,7 +870,7 @@ def cmd_detect_crop(
             args.input.stem + DETECT_PREVIEW_SUFFIX + ".png"
         )
         if detector.preview(args.input, rect, preview, found.size):
-            _echo(t("cli.detect.preview", path=preview))
+            _echo(t("cli.detect.preview", path=preview), link=preview)
         else:
             _print_err(t("cli.detect.preview_failed", path=preview))
     if args.save_preset is not None:
@@ -890,7 +891,7 @@ def _process(
     failed = 0
     for index, (source, output) in enumerate(pairs, start=1):
         prefix = f"[{index}/{len(pairs)}] " if len(pairs) > 1 else ""
-        _echo(f"{prefix}{source} -> {output}")
+        _echo(f"{prefix}{source} -> {output}", link=output)
         job = CropJob(source, output, rect, width, args.crf, args.nvenc_preset, detect)
         try:
             ok = cropper.run(job, args.method)
@@ -928,9 +929,12 @@ def _describe_state(state: RunState, clock: Clock) -> str:
     return "\n".join(lines)
 
 
-def _echo(message: str, file: TextIO | None = None) -> None:
-    """``print`` with the home folder shown as %USERPROFILE% (paths are common here)."""
-    print(hide_home(message), file=file)
+def _echo(message: str, file: TextIO | None = None, link: Path | None = None) -> None:
+    """``print`` with the home folder shown as %USERPROFILE% (paths are common here).
+
+    ``link`` is a path in ``message`` whose folder a click in the terminal opens.
+    """
+    print(with_link(hide_home(message), link, file or sys.stdout), file=file)
 
 
 def _is_inside(folder: Path, parent: Path) -> bool:

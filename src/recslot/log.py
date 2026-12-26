@@ -6,6 +6,7 @@ from typing import TextIO
 
 from recslot.clock import Clock
 from recslot.home import hide_home
+from recslot.links import with_link
 
 
 class EventLogger:
@@ -24,11 +25,12 @@ class EventLogger:
         isatty = getattr(self._stream, "isatty", None)
         self._live_status = bool(isatty and isatty())
 
-    def event(self, kind: str, message: str) -> None:
+    def event(self, kind: str, message: str, link: Path | None = None) -> None:
+        """``link`` is a path in ``message`` whose folder a click in the terminal opens."""
         timestamp = self._clock.now().strftime("%Y-%m-%d %H:%M:%S")
         line = f"[{timestamp}] {kind} {hide_home(message)}"
         self.clear_status()
-        self._stream.write(line + "\n")
+        self._stream.write(with_link(line, link, self._stream) + "\n")
         self._stream.flush()
         if self._log_file is not None:
             self._log_file.parent.mkdir(parents=True, exist_ok=True)
