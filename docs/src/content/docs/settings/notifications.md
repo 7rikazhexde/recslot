@@ -15,11 +15,11 @@ Anyone who has it can post to the channel. Never put it in the project folder or
 
 recslot reads the URL from one of these places (the first one found wins):
 
-| | On Windows | On macOS | On Linux |
-| --- | --- | --- | --- |
-| 1 | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` |
-| 2 | The Credential Manager, under the name `recslot:RECSLOT_DISCORD_WEBHOOK_URL` | The keychain, under the name `recslot` | `webhook_url` under `[notify.discord]` in the configuration file |
-| 3 | `webhook_url` under `[notify.discord]` in the configuration file | `webhook_url` under `[notify.discord]` in the configuration file | None |
+1. The environment variable `RECSLOT_DISCORD_WEBHOOK_URL`
+2. What the GUI saved (Windows, macOS)
+   - **On Windows**: the Credential Manager, under the name `recslot:RECSLOT_DISCORD_WEBHOOK_URL`
+   - **On macOS**: the keychain, under the name `recslot`
+3. `webhook_url` under `[notify.discord]` in the configuration file
 
 On Windows and macOS, paste it into "New webhook URL" in the GUI settings and save (see
 [Configuration file](/recslot/settings/config-file/#editing-the-settings-in-the-gui)).

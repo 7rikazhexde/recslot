@@ -15,11 +15,11 @@ URL を知っている人は誰でも、そのチャンネルに投稿できま�
 
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
-| | Windows の場合 | macOS の場合 | Linux の場合 |
-| --- | --- | --- | --- |
-| 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
-| 2 | 資格情報マネージャーの `recslot:RECSLOT_DISCORD_WEBHOOK_URL` という項目 | キーチェーンの `recslot` という項目 | 設定ファイルの `[notify.discord]` にある `webhook_url` |
-| 3 | 設定ファイルの `[notify.discord]` にある `webhook_url` | 設定ファイルの `[notify.discord]` にある `webhook_url` | なし |
+1. 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL`
+2. GUI で保存した値（Windows、macOS）
+   - **Windows の場合**：資格情報マネージャーの `recslot:RECSLOT_DISCORD_WEBHOOK_URL` という項目
+   - **macOS の場合**：キーチェーンの `recslot` という項目
+3. 設定ファイルの `[notify.discord]` にある `webhook_url`
 
 Windows と macOS では、GUI の設定画面で「新しい Webhook URL」に貼り付けて保存します（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
 
