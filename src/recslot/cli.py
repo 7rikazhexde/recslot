@@ -756,8 +756,8 @@ def cmd_status(
 
 
 def _notify_environ() -> Mapping[str, str]:
-    """The environment; on a Mac with the webhook URL from the keychain, if it has none."""
-    return with_saved([ENV_WEBHOOK_URL]) if _on_a_mac() else os.environ
+    """The environment, with the webhook URL saved for the user if it has none."""
+    return with_saved([ENV_WEBHOOK_URL])
 
 
 def describe_notifications(config: Config, environ: Mapping[str, str] | None = None) -> str:

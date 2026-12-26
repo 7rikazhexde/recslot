@@ -15,29 +15,35 @@ Anyone who has it can post to the channel. Never put it in the project folder or
 
 recslot reads the URL from one of these places (the first one found wins):
 
-| | On Windows and Linux | On macOS |
-| --- | --- | --- |
-| 1 | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` |
-| 2 | `webhook_url` under `[notify.discord]` in the configuration file | The keychain, under the name `recslot` |
-| 3 | None | `webhook_url` under `[notify.discord]` in the configuration file |
+| | On Windows | On macOS | On Linux |
+| --- | --- | --- | --- |
+| 1 | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` | The environment variable `RECSLOT_DISCORD_WEBHOOK_URL` |
+| 2 | The Credential Manager, under the name `recslot:RECSLOT_DISCORD_WEBHOOK_URL` | The keychain, under the name `recslot` | `webhook_url` under `[notify.discord]` in the configuration file |
+| 3 | `webhook_url` under `[notify.discord]` in the configuration file | `webhook_url` under `[notify.discord]` in the configuration file | None |
 
 On Windows and macOS, paste it into "New webhook URL" in the GUI settings and save (see
 [Configuration file](/recslot/settings/config-file/#editing-the-settings-in-the-gui)).
 
-- **On Windows**: it is saved in the user environment variable.
+- **On Windows**: it is saved in the Credential Manager.
 - **On macOS**: it is saved in the keychain.
 - **On Linux**: write it in a [file for environment variables](#write-it-in-a-file-for-environment-variables-linux).
 
-### Set it with a command (Windows)
+Windows encrypts what is in the Credential Manager, and recslot saves it for this computer only. Unlike
+an environment variable, it is not handed to every program you start. A program that runs under your
+account can still read it by its name.
 
-This sets the environment variable in PowerShell, with `<id>` and `<token>` from the
-webhook you made in Discord:
+### Move values left in environment variables (Windows)
 
-```powershell
-[Environment]::SetEnvironmentVariable("RECSLOT_DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/<id>/<token>", "User")
-```
+Up to recslot 0.10.0, the webhook URL and the bot token were saved in user environment variables. A
+value left there still works, but every program you start gets it. To move it:
 
-It applies to terminals opened after that.
+1. Open the GUI settings and choose "Move to the Credential Manager" under "Values left in environment
+   variables".
+2. Press **Save**. The value is moved, and removed from the environment variables.
+3. Restart the computer, because programs that are open keep the old environment variables.
+
+If someone else may know the value, make a new one in Discord instead and save it in the settings. This
+also removes the old one from the environment variables.
 
 ### Write it in a file for environment variables (Linux)
 

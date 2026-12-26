@@ -113,12 +113,15 @@ On Windows there are also these fields, for NVIDIA App:
 
 ### Discord notifications
 
-The webhook URL is saved in the `RECSLOT_DISCORD_WEBHOOK_URL` user environment variable on Windows, and in the
+The webhook URL is saved in the Credential Manager on Windows, and in the
 keychain on macOS. On Linux there is no field for it: write it in the
 [file for environment variables](/recslot/settings/notifications/#write-it-in-a-file-for-environment-variables-linux).
 
-- **Environment variable** (Windows, Linux) or **Keychain** (macOS): the current webhook URL, masked. If `config.toml` also has a
+- **Credential Manager** (Windows), **Keychain** (macOS) or **Environment variable** (Linux): the current webhook URL, masked. If `config.toml` also has a
   `webhook_url`, that line is shown too.
+- **Values left in environment variables** (Windows): whether to move or delete a webhook URL or bot token
+  that an earlier version saved in the user environment variables. It is shown only when there is one (see
+  [Move values left in environment variables](/recslot/settings/notifications/#move-values-left-in-environment-variables-windows)).
 - **New webhook URL** (Windows, macOS): fill it in only to change the URL. What you type is hidden.
 - **Delete the saved webhook URL** (Windows, macOS): tick it and press **Save** to delete the saved URL and stop the
   notifications. It is shown only when a URL is saved.
@@ -136,7 +139,7 @@ as it is.
 
 - **State**: whether the bot is connected to Discord.
 - **Bot token** (Windows, macOS): fill it in only to change the token. A saved one shows as `XXXX`. Saving writes it to the
-  `RECSLOT_DISCORD_BOT_TOKEN` user environment variable on Windows, and to the keychain on macOS. On Linux, set it
+  Credential Manager on Windows, and to the keychain on macOS. On Linux, set it
   in the environment variable `RECSLOT_DISCORD_BOT_TOKEN`.
 - **Discord user ID**: the ID of your own Discord account, which sends `/status` (`user_id` in
   `[discord_bot]`). Fill it in only to change it. It always shows as `XXXX`.

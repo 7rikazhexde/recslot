@@ -15,28 +15,32 @@ URL を知っている人は誰でも、そのチャンネルに投稿できま�
 
 recslot は、次の場所から URL を読み取ります（先に見つかった方を使います）。
 
-| | Windows、Linux の場合 | macOS の場合 |
-| --- | --- | --- |
-| 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
-| 2 | 設定ファイルの `[notify.discord]` にある `webhook_url` | キーチェーンの `recslot` という項目 |
-| 3 | なし | 設定ファイルの `[notify.discord]` にある `webhook_url` |
+| | Windows の場合 | macOS の場合 | Linux の場合 |
+| --- | --- | --- | --- |
+| 1 | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` | 環境変数 `RECSLOT_DISCORD_WEBHOOK_URL` |
+| 2 | 資格情報マネージャーの `recslot:RECSLOT_DISCORD_WEBHOOK_URL` という項目 | キーチェーンの `recslot` という項目 | 設定ファイルの `[notify.discord]` にある `webhook_url` |
+| 3 | 設定ファイルの `[notify.discord]` にある `webhook_url` | 設定ファイルの `[notify.discord]` にある `webhook_url` | なし |
 
 Windows と macOS では、GUI の設定画面で「新しい Webhook URL」に貼り付けて保存します（[設定ファイル](/recslot/ja/settings/config-file/#gui-で設定を編集する)を参照）。
 
-- **Windows の場合**：ユーザー環境変数に保存します。
+- **Windows の場合**：資格情報マネージャーに保存します。
 - **macOS の場合**：キーチェーンに保存します。
 - **Linux の場合**：[環境変数のファイル](#環境変数のファイルに書くlinux-の場合)に書きます。
 
-### コマンドで設定する（Windows の場合）
+資格情報マネージャーに保存した値は Windows が暗号化し、ほかの PC には同期しません。
+環境変数と違い、起動したほかのプログラムに自動で渡ることもありません。
+ただし、自分のアカウントで動くプログラムは、項目の名前を指定すれば読み取れます。
 
-環境変数は、PowerShell の次のコマンドでも設定できます。
-`<id>` と `<token>` は、Discord で作った Webhook の URL に合わせて置き換えてください。
+### 環境変数に残っている値を移す（Windows の場合）
 
-```powershell
-[Environment]::SetEnvironmentVariable("RECSLOT_DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/<id>/<token>", "User")
-```
+recslot 0.10.0 までは、Webhook URL と bot トークンをユーザー環境変数に保存していました。
+残っている値は今も使えますが、起動したほかのプログラムにも渡ります。次の手順で移してください。
 
-設定したあとに開いたターミナルから有効になります。
+1. GUI の設定画面を開き、「環境変数に残っている値」で「資格情報マネージャーに移す」を選びます。
+2. 「保存」を押します。値が移り、環境変数からは消えます。
+3. PC を再起動します。開いたままのプログラムには、前の環境変数が残っているためです。
+
+値がほかの人に知られた可能性があるときは、移す代わりに Discord で作り直し、新しい値を設定画面で保存します。このときも、環境変数の古い値は消えます。
 
 ### 環境変数のファイルに書く（Linux の場合）
 

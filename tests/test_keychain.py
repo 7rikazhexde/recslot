@@ -110,15 +110,12 @@ def test_the_environment_wins(monkeypatch: pytest.MonkeyPatch) -> None:
         assert with_saved([ENV_WEBHOOK_URL])[ENV_WEBHOOK_URL] == value
 
 
-def test_commands_use_the_keychain_on_a_mac_only(
-    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> None:
+def test_commands_use_the_saved_url(monkeypatch: pytest.MonkeyPatch) -> None:
     """Checks: the notifications that recslot status shows, with a URL saved but no variable.
-    Expected: off on Windows, where a new terminal has the variable; on, and masked, on a Mac.
+    Expected: on, and masked.
     """
     monkeypatch.delenv(ENV_WEBHOOK_URL, raising=False)
+    assert "RECSLOT_DISCORD_WEBHOOK_URL" in describe_notifications(Config())
     UserEnvironment().write(ENV_WEBHOOK_URL, "https://discord.com/api/webhooks/1234/abcd")
-    assert "[notify.discord]" in describe_notifications(Config())
-    request.getfixturevalue("mac")
     shown = describe_notifications(Config())
     assert "****" in shown and "abcd" not in shown

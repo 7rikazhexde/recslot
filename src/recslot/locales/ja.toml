@@ -93,7 +93,7 @@ checkbox = "Discord に通知"
 not_set = "Discord に通知（未設定）"
 test = "テスト送信"
 test_hint = "右クリックでテスト送信できます"
-hint = "環境変数 RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します"
+hint = "設定画面の Webhook URL か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します"
 
 [gui.button]
 start = "予約を開始"
@@ -105,6 +105,7 @@ yes = "はい"
 no = "いいえ"
 
 [gui.log]
+secrets_left = "{names} が Windows のユーザー環境変数に残っていて、起動したほかのプログラムにも渡ります。設定画面の「環境変数に残っている値」で移すか消してください"
 show = "ログを表示"
 hide = "ログを隠す"
 source_tooltip = "録画と動画処理のどちらの行を表示するか（警告とエラーは、どれを選んでも表示します）"
@@ -200,8 +201,13 @@ remove_url = "保存済みの Webhook URL を削除する（「保存」を押�
 url_by_hand = "Webhook URL は、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します。"
 token_by_hand = "bot トークンは、環境変数 RECSLOT_DISCORD_BOT_TOKEN で設定します。"
 remove_bot = "保存済みの bot トークンとユーザー ID を削除する（「保存」を押すと削除）"
-url_env = "環境変数: {url}"
-url_file = "config.toml: {url}（環境変数が優先）"
+url_env = "資格情報マネージャー: {url}"
+url_file = "config.toml: {url}（資格情報マネージャーが優先）"
+left = "環境変数に残っている値"
+left_help = "{names} が Windows のユーザー環境変数に残っています。環境変数の値は、起動したほかのプログラムにも渡ります。"
+left_keep = "そのままにする"
+left_move = "資格情報マネージャーに移す"
+left_delete = "環境変数から消すだけ"
 events = "通知するイベント"
 crop = "crop処理・resize処理"
 crop_help = "crop処理の範囲をプリセットとして登録します。範囲は元の動画の座標で、幅:高さ:左上X:左上Y です。幅は resize処理の初期値です。"
@@ -310,8 +316,10 @@ other_running = "別の recslot が動いています（pid {pid}、{status}）"
 invalid = "入力値が正しくありません"
 
 [settings]
-env_set = "環境変数 {name} を設定しました（{url}）"
-env_removed = "環境変数 {name} を削除しました"
+env_set = "資格情報マネージャーに {name} を保存しました（{url}）"
+env_removed = "保存済みの {name} を削除しました"
+left_moved = "{name} を環境変数から資格情報マネージャーに移しました"
+left_deleted = "環境変数 {name} を削除しました"
 
 [settings.error]
 resize_width = "resize処理の幅は整数（px）で入力してください"
@@ -427,7 +435,7 @@ output_needs_watch_dir = "--output には録画の保存先が必要です。NVI
 crop_needs_watch_dir = "--crop と --resize-width には録画の保存先が必要です。NVIDIA App から読めなかったので、config.toml の watch_dir か --watch-dir で指定してください"
 resize_width = "--resize-width は 2 以上にしてください"
 unknown_preset = "crop のプリセット {preset} はありません（プリセット: {known}）"
-no_webhook = "エラー: Discord の Webhook URL がありません。RECSLOT_DISCORD_WEBHOOK_URL か、config.toml の [notify.discord] の webhook_url で設定してください"
+no_webhook = "エラー: Discord の Webhook URL がありません。GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定してください"
 no_width = "幅を -w で指定してください（または config.toml の [resize] に width を設定してください）"
 not_a_file = "ファイルではありません: {path}"
 no_rect = "エラー: crop の範囲が見つかりませんでした。プリセットを使うか、手で選んでください"
@@ -452,7 +460,7 @@ stale = "（PID {pid} の古い状態ファイルがあります。次の実行�
 recording = "録画（{path} から推定、{source}）: {state}"
 not_recording = "            予約は録画中ですが、増えているファイルがありません。録画が止まっている可能性があります。"
 notifications = "通知: {value}"
-notify_off = "オフ（RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します）"
+notify_off = "オフ（GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します）"
 
 [cli.state]
 status = "状態:       {value}"
@@ -840,18 +848,13 @@ cancelled = "録画の前に予約を取り消しました。"
 direct = "{time} に録画が途中で終わりました。ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました"
 direct_body = "ウインドウが閉じられたか、macOS が録画を止めました。そこまでの録画は保存しました。"
 
-[mac.gui.notify]
-hint = "設定画面の Webhook URL か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します"
-
 [mac.settings]
 env_set = "キーチェーンに {name} を保存しました（{url}）"
 env_removed = "キーチェーンから {name} を削除しました"
 
-[mac.cli.error]
-no_webhook = "エラー: Discord の Webhook URL がありません。GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定してください"
-
-[mac.cli.status]
-notify_off = "オフ（GUI の設定画面か、環境変数 RECSLOT_DISCORD_WEBHOOK_URL で設定します）"
+[error.credentials]
+save = "資格情報マネージャーに {name} を保存できませんでした（Windows のエラー {code}）"
+remove = "資格情報マネージャーから {name} を削除できませんでした（Windows のエラー {code}）"
 
 [error.keychain]
 save = "キーチェーンに {name} を保存できませんでした（security のコード {code}）"
@@ -875,6 +878,8 @@ video_target = "処理する動画かフォルダ"
 show_file = "フォルダを開く: {name}"
 
 [linux.gui.settings]
+url_env = "環境変数: {url}"
+url_file = "config.toml: {url}（環境変数が優先）"
 remove_bot = "保存済みの Discord ユーザー ID を削除する（「保存」を押すと削除）"
 language_auto = "自動（システムの言語）"
 
@@ -896,3 +901,12 @@ no_ffmpeg = "ffmpeg が見つかりません。Ubuntu では sudo apt install ff
 
 [linux.error.config]
 env_windows_only = "Linux では、ここから {name} を保存できません。recslot を起動する前に、環境変数を自分で設定してください"
+
+[linux.gui.notify]
+hint = "環境変数 RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します"
+
+[linux.cli.error]
+no_webhook = "エラー: Discord の Webhook URL がありません。RECSLOT_DISCORD_WEBHOOK_URL か、config.toml の [notify.discord] の webhook_url で設定してください"
+
+[linux.cli.status]
+notify_off = "オフ（RECSLOT_DISCORD_WEBHOOK_URL か config.toml の [notify.discord] で設定します）"

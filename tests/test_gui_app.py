@@ -1293,6 +1293,26 @@ class TestWindow:
             assert labelled(dialog, t(f"gui.settings.{name}")).visible is False
         assert labelled(dialog, t("gui.settings.bot_user_id")).visible
 
+    @pytest.mark.parametrize("choice", ["", "move", "delete"])
+    def test_a_secret_left_in_the_environment_variables(self, app: App, choice: str) -> None:
+        """Checks: the settings with a webhook URL still in the environment variables of Windows,
+            saved with each choice for it.
+        Expected: it stays, is moved, or is deleted; without one, the choice is hidden.
+        """
+        environment = FakeEnvironment()
+        app.app.environment = environment  # type: ignore[assignment]
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        assert not labelled(app.page.dialogs[-1], t("gui.settings.left")).visible
+        url = "https://discord.com/api/webhooks/1/x"
+        environment.left[ENV_WEBHOOK_URL] = url
+        app.app._open_settings(None)  # type: ignore[arg-type]
+        shown = labelled(app.page.dialogs[-1], t("gui.settings.left"))
+        assert shown.visible
+        shown.value = choice
+        app.dialog_button(t("gui.button.save"))()
+        assert environment.left == ({} if choice else {ENV_WEBHOOK_URL: url})
+        assert environment.values == ({ENV_WEBHOOK_URL: url} if choice == "move" else {})
+
     def test_settings_on_a_mac(self, app: App, mac: None) -> None:
         """Checks: the rows of the settings on a Mac, by the fields in them.
         Expected: the hotkeys and the folder of NVIDIA App are hidden; the margin is shown.
@@ -1331,6 +1351,13 @@ BOT_USER = "123456789012345678"
 class FakeEnvironment:
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
+        self.left: dict[str, str] = {}
+
+    def left_over(self, name: str) -> str | None:
+        return self.left.get(name)
+
+    def forget_left_over(self, name: str) -> None:
+        self.left.pop(name, None)
 
     def read(self, name: str) -> str | None:
         return self.values.get(name)
@@ -1340,6 +1367,7 @@ class FakeEnvironment:
             self.values.pop(name, None)
         else:
             self.values[name] = value
+        self.left.pop(name, None)
 
 
 class FakeBot:
