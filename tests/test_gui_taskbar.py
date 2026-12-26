@@ -90,7 +90,7 @@ def test_descendants_include_a_child_process() -> None:
     """
     import subprocess
 
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         assert child.pid in taskbar.descendant_pids(os.getpid())
     finally:

@@ -4,8 +4,6 @@ grow, and which program writes them.
 
 import os
 import re
-import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -23,31 +21,21 @@ from recslot.holders import file_holders
 INTERVAL = 0.3
 
 
-def _append_while_running(path: Path, stop: threading.Event) -> None:
-    with path.open("ab") as file:
-        while not stop.is_set():
-            file.write(b"\0" * 4096)
-            file.flush()
-            time.sleep(0.02)
-
-
 def test_growing_file_is_recording_likely(tmp_path: Path) -> None:
-    """Checks: a video in a subfolder that a thread keeps appending to, checked over 0.3 seconds.
+    """Checks: a video in a subfolder that is held open and grows during the check.
     Expected: recording likely.
-    Notes: runs with real time.
     """
     sub = tmp_path / "Game"
     sub.mkdir()
     video = sub / "clip.mp4"  # inside a subfolder on purpose
     video.write_bytes(b"\0" * 1024)
-    stop = threading.Event()
-    writer = threading.Thread(target=_append_while_running, args=(video, stop))
-    writer.start()
-    try:
-        result = detect_recording(tmp_path, interval=INTERVAL)
-    finally:
-        stop.set()
-        writer.join()
+    with video.open("ab") as file:
+
+        def append(seconds: float) -> None:
+            file.write(b"\0" * 4096)
+            file.flush()
+
+        result = detect_recording(tmp_path, interval=0, sleep=append)
     assert result is Detection.RECORDING_LIKELY
 
 

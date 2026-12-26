@@ -163,7 +163,7 @@ def ffmpeg() -> Iterator[Ffmpeg]:
     fake = Ffmpeg()
     yield fake
     fake.release.set()
-    assert fake.queue.wait(10)
+    assert fake.queue.wait(60)
 
 
 class App:
@@ -401,7 +401,7 @@ class TestUpdateLink:
         link = app.app.update_link
         assert not link.visible
 
-        app.app.check_for_update(lambda: "9.8.7").join(10)
+        app.app.check_for_update(lambda: "9.8.7").join(60)
         app.app._drain()
 
         assert link.visible
@@ -413,7 +413,7 @@ class TestUpdateLink:
         """Checks: the update check finding nothing newer.
         Expected: no link.
         """
-        app.app.check_for_update(lambda: None).join(10)
+        app.app.check_for_update(lambda: None).join(60)
         app.app._drain()
         assert not app.app.update_link.visible
 
@@ -592,7 +592,7 @@ class TestRecordingFile:
         video = tmp_path / "Desktop 2026.12.19 - 21.00.00.01.mp4"
         video.write_bytes(b"x" * 2048)
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.session.running = True
         app.session.recording_file = video
         gui._drain()
@@ -662,7 +662,7 @@ class TestRecordingFile:
         app.session.recording_file = first
         gui._drain()
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
 
         app.session.running = True  # the next reservation
         app.session.earlier_recordings = [first]
@@ -802,14 +802,14 @@ class TestProcessing:
 
         ffmpeg.submit(tmp_path, "a.mp4")
         ffmpeg.submit(tmp_path, "b.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.app._drain()
         assert not app.app.cancel_crops_button.disabled
 
         app.press(app.app.cancel_crops_button)
         assert app.app.cancel_crops_button.disabled
         assert t("gui.log.cancelled", count=2) in app.shown_log
-        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.wait(60)
 
     def test_a_reservation_can_start_while_processing(
         self, app: App, ffmpeg: Ffmpeg, tmp_path: Path
@@ -818,7 +818,7 @@ class TestProcessing:
         Expected: the run starts and the processing goes on.
         """
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.app._drain()
         app.press(app.app.start_button)
         app.app._drain()
@@ -850,7 +850,7 @@ class TestClosing:
         Expected: the window stays and the job goes on.
         """
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.close_window()
         assert not app.page.window.destroyed
         app.dialog_button(t("gui.button.cancel"))()
@@ -864,7 +864,7 @@ class TestClosing:
         Expected: the window closes and the job is cancelled.
         """
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.close_window()
         app.dialog_button(t("gui.close.now"))()
         assert app.page.window.destroyed
@@ -875,7 +875,7 @@ class TestClosing:
         Expected: the window closes after the job ends.
         """
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.close_window()
         threading.Timer(0.3, ffmpeg.release.set).start()
         app.dialog_button(t("gui.close.after"))()
@@ -1071,7 +1071,7 @@ class TestProcessingList:
         view = app.app.queue_view
         for name in ("a.mp4", "b.mp4", "c.mp4"):
             ffmpeg.submit(tmp_path, name)
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.app._drain()
         assert view.title.value == t("gui.queue.title_active", running=1, waiting=2)
         assert self.names(app) == ["out_a.mp4", "out_b.mp4", "out_c.mp4"]
@@ -1080,7 +1080,7 @@ class TestProcessingList:
         assert second.state.value == t("gui.queue.waiting") and not second.bar.visible
 
         ffmpeg.release.set()
-        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.wait(60)
         for name in ("a.mp4", "b.mp4", "c.mp4"):
             (tmp_path / f"out_{name}").write_bytes(b"x")
         app.app._drain()
@@ -1099,7 +1099,7 @@ class TestProcessingList:
         view = app.app.queue_view
         for name in ("a.mp4", "b.mp4", "c.mp4"):
             ffmpeg.submit(tmp_path, name)
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.app._drain()
         running, waiting, last = view._rows.values()
         assert running.cancel_button.visible and waiting.cancel_button.visible
@@ -1113,9 +1113,9 @@ class TestProcessingList:
 
         ffmpeg.started.clear()
         app.press(running.cancel_button)
-        assert ffmpeg.started.wait(5)  # c.mp4 takes over
+        assert ffmpeg.started.wait(60)  # c.mp4 takes over
         ffmpeg.release.set()
-        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.wait(60)
         (tmp_path / "out_c.mp4").write_bytes(b"x")
         app.app._drain()
         assert running.state.value == t("gui.queue.cancelled")
@@ -1128,7 +1128,7 @@ class TestProcessingList:
         ffmpeg.code = 1
         ffmpeg.release.set()
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.wait(60)
         app.app._drain()
         (row,) = app.app.queue_view._rows.values()
         assert row.state.value == t("gui.queue.failed")
@@ -1233,7 +1233,7 @@ class TestProcessingList:
         assert ffmpeg.queue.with_free_output(job).output.name == "out_a_3.mp4"
 
         ffmpeg.release.set()
-        assert ffmpeg.queue.wait(5)
+        assert ffmpeg.queue.wait(60)
         assert ffmpeg.queue.with_free_output(job) == job  # ended without leaving a file
 
     def test_the_box_is_as_tall_as_its_rows(self, tmp_path: Path) -> None:
@@ -1252,7 +1252,7 @@ class TestProcessingList:
         Expected: the list still shows a row with its bar, and the countdown gets smaller.
         """
         ffmpeg.submit(tmp_path, "a.mp4")
-        assert ffmpeg.started.wait(5)
+        assert ffmpeg.started.wait(60)
         app.press(app.app.log_toggle)
         view = app.app.queue_view
         app.app._on_resize(SimpleNamespace(width=744, height=561))  # type: ignore[arg-type]

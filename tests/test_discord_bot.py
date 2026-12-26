@@ -134,7 +134,7 @@ class Bot:
         self.bot.run()
         for thread in threading.enumerate():
             if thread.name == "recslot-bot-answer":
-                thread.join(5)
+                thread.join(60)
         return self
 
     def warnings(self) -> list[str]:
@@ -258,7 +258,7 @@ class TestConnection:
         def joined(seconds: float) -> None:
             for thread in threading.enumerate():
                 if thread.name == "recslot-bot-answer":
-                    thread.join(5)
+                    thread.join(60)
             wait(seconds)
 
         bot.bot._wait = joined
@@ -385,7 +385,7 @@ class TestRealSocket:
             logins.append(json.loads(socket.recv()))
             if len(logins) == 1:
                 socket.send(json.dumps(interaction()))
-                answered.wait(5)
+                answered.wait(60)
                 return  # drops the connection
             socket.close(4004, "Authentication failed.")
 

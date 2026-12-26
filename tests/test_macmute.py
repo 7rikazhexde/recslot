@@ -27,7 +27,7 @@ class FakeSpeakers:
 
     def wait_for_looks(self, count: int = 3) -> None:
         """Until the guard has looked ``count`` more times, however slow the computer is."""
-        wanted, end = self.looks + count, time.monotonic() + 5
+        wanted, end = self.looks + count, time.monotonic() + 60
         while self.looks < wanted:
             assert time.monotonic() < end, "the guard does not look any more"
             time.sleep(0.001)
@@ -53,7 +53,7 @@ def run_guard(speakers: FakeSpeakers, plug_in: int | None = None) -> bytes:
                 speakers.wait_for_looks()
         finally:
             os.close(writing)
-            thread.join(5)
+            thread.join(60)
         assert not thread.is_alive()
     return answers.getvalue()
 

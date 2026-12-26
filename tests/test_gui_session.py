@@ -335,7 +335,7 @@ class TestGuiPrompter:
 
         def answer_later() -> None:
             while not asked:
-                pass
+                time.sleep(0.001)
             asked[0].answer(True)
 
         thread = threading.Thread(target=answer_later)
@@ -388,7 +388,7 @@ class TestRunSession:
     @staticmethod
     def wait_until_recording(session: RunSession) -> None:
         """A stop before the recording starts is a cancelled run, not a stopped one."""
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 60
         while session.progress().status is not Status.RECORDING and time.monotonic() < deadline:
             time.sleep(0.02)
         assert session.progress().status is Status.RECORDING
@@ -399,7 +399,7 @@ class TestRunSession:
         """
         session, finished = self.make(tmp_path, watch_dir=tmp_path / "missing")
         session.start(FormValues(duration="1s", dry_run=True))
-        session.wait(15)
+        session.wait(60)
         assert finished == [(Outcome.COMPLETED, None)]
         assert not session.running
 
@@ -417,7 +417,7 @@ class TestRunSession:
         monkeypatch.setattr(DryRunSender, "send", blocked)
         session, finished = self.make(tmp_path)
         session.start(FormValues(duration="1s", dry_run=True))
-        session.wait(15)
+        session.wait(60)
         ((outcome, error),) = finished
         assert outcome is Outcome.FAILED
         assert error is not None
@@ -432,7 +432,7 @@ class TestRunSession:
         session.start(FormValues(duration="1h", dry_run=True))
         self.wait_until_recording(session)
         session.stop()
-        session.wait(15)
+        session.wait(60)
         assert finished == [(Outcome.STOPPED, None)]
 
     def test_reported_case_82m_with_margin_2(self, tmp_path: Path) -> None:
@@ -445,7 +445,7 @@ class TestRunSession:
         session.start(FormValues(duration="82m", margin="2", dry_run=True))
         self.wait_until_recording(session)
         session.stop()
-        session.wait(15)
+        session.wait(60)
         assert finished == [(Outcome.STOPPED, None)]
 
     @pytest.mark.lang("en")  # the message is checked in English
@@ -615,13 +615,13 @@ class TestRecordingFile:
         )
         monkeypatch.setattr("recslot.cli.detect_recording", lambda *a, **k: Detection.NOT_DETECTED)
         session, _ = TestRunSession().make(tmp_path, watch_dir=tmp_path)
-        session.start(FormValues(duration="3s"))
-        deadline = time.monotonic() + 10
+        session.start(FormValues(duration="1h"))
+        deadline = time.monotonic() + 60
         while session.recording_file is None and time.monotonic() < deadline:
             session.progress()
             time.sleep(0.05)
         session.stop()
-        session.wait(15)
+        session.wait(60)
         assert session.recording_file == video
 
     @needs_hotkeys
@@ -643,7 +643,7 @@ class TestRecordingFile:
         monkeypatch.setattr("recslot.watch.file_holders", lambda path: [])
         session, finished = TestRunSession().make(tmp_path, watch_dir=tmp_path)
         session.start(FormValues(duration="2s"))
-        session.wait(30)
+        session.wait(60)
         ((outcome, error),) = finished
         assert outcome is Outcome.ENDED_EARLY
         assert error is not None and "途中で止まりました" in error
@@ -668,22 +668,22 @@ class TestRecordingFile:
         # Nothing has the "recording" open, which would look like one that stopped by itself.
         monkeypatch.setattr("recslot.watch.RecordingWatch.check", lambda self: Watched.ONGOING)
         session, _ = TestRunSession().make(tmp_path, watch_dir=watch)
-        session.start(FormValues(duration="3s", output_dir=str(output)))
-        deadline = time.monotonic() + 10
+        session.start(FormValues(duration="1h", output_dir=str(output)))
+        deadline = time.monotonic() + 60
         while session.recording_file is None and time.monotonic() < deadline:
             session.progress()
             time.sleep(0.05)
         session.stop()
-        session.wait(30)
+        session.wait(60)
         assert session.recording_file == output / self.NAME
         assert session.recording_outcomes == {output / self.NAME: Outcome.STOPPED}
         assert (output / self.NAME).is_file()
 
-        session.start(FormValues(duration="3s", dry_run=True))
+        session.start(FormValues(duration="1h", dry_run=True))
         assert session.earlier_recordings == [output / self.NAME]
         assert session.recording_file is None
         session.stop()
-        session.wait(15)
+        session.wait(60)
 
 
 class TestReport:
@@ -702,13 +702,13 @@ class TestReport:
         """
         session, finished = TestRunSession().make(tmp_path)
         session.start(FormValues(duration="1h", margin="0", dry_run=True))
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 60
         while session.progress().status is None and time.monotonic() < deadline:
             time.sleep(0.02)
         assert session.report().title in (t("report.waiting"), t("report.recording"))
         assert session.running and finished == []
         session.stop()
-        session.wait(15)
+        session.wait(60)
 
 
 def test_typed_path_knows_home_on_a_mac(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

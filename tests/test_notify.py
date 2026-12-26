@@ -317,7 +317,7 @@ class TestDiscordNotifier:
         with pytest.raises(NotifyError) as info:
             notifier.deliver(Notification("start", "hi"))
         notifier.send(Notification("start", "hi"))
-        notifier.close(5)
+        notifier.close(60)
         assert len(logged) == 1
         for text in (str(info.value), logged[0]):
             assert TOKEN not in text and "123456789012345678" not in text
@@ -369,7 +369,7 @@ class TestDiscordNotifier:
         )
         notifier.send(Notification("start", "a"))
         notifier.send(Notification("complete", "b"))  # not selected
-        notifier.close(5)
+        notifier.close(60)
         assert [call[1]["embeds"][0]["title"] for call in post.calls] == ["a"]  # type: ignore[index]
         assert errors == []
 
@@ -389,7 +389,7 @@ class TestDiscordNotifier:
             title = json.loads(body)["embeds"][0]["title"]
             if title == "warn":
                 first_started.set()
-                release.wait(5)
+                release.wait(60)
             titles.append(title)
             return 204, {}, b""
 
@@ -397,10 +397,10 @@ class TestDiscordNotifier:
             DiscordSettings(URL, events=frozenset({"warn", "complete"})), post=slow_first
         )
         notifier.send(Notification("warn", "warn"))
-        assert first_started.wait(5)
+        assert first_started.wait(60)
         notifier.send(Notification("complete", "complete"))
         release.set()
-        notifier.close(5)
+        notifier.close(60)
         assert titles == ["warn", "complete"]
 
     def test_close_without_sends_is_harmless(self) -> None:
@@ -418,7 +418,7 @@ class TestDiscordNotifier:
             DiscordSettings(URL), post=FakePost((500, {}, b"")), on_error=errors.append
         )
         notifier.send(Notification("start", "a"))
-        notifier.close(5)
+        notifier.close(60)
         assert errors and "HTTP 500" in errors[0] and TOKEN not in errors[0]
 
     def test_dry_run_notifier_only_logs(self) -> None:
@@ -645,7 +645,7 @@ class TestAlsoFor:
         notifier = DiscordNotifier(DiscordSettings(URL), post=post)  # start and complete only
         notifier.send(Notification("error", "plain error"))
         notifier.send(Notification("error", "could not stop", also_for=frozenset({"complete"})))
-        notifier.close(5)
+        notifier.close(60)
         titles = [call[1]["embeds"][0]["title"] for call in post.calls]  # type: ignore[index]
         assert titles == ["could not stop"]
 

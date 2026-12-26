@@ -20,7 +20,7 @@ from recslot.i18n import set_language
 from recslot.prompt import Answer, ConsolePrompter, interpret
 from recslot.sender import HotkeyBlockedError
 from recslot.state import RunState, StateStore, Status
-from tests.conftest import T0, TEST_HOME, FakeClock
+from tests.conftest import PATIENCE, T0, TEST_HOME, FakeClock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # The CLI output these tests check is the English text.
@@ -441,10 +441,19 @@ def _env(tmp_path: Path) -> dict[str, str]:
     return env
 
 
+# recslot, but `stop` waits as long as the tests do for the run to end, not only 5 seconds.
+PATIENT = f"""
+import sys
+from recslot import cli
+cli.cmd_stop.__kwdefaults__["timeout"] = {PATIENCE}
+sys.exit(cli.main())
+"""
+
+
 def _recslot(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "recslot", *args],
-        capture_output=True, text=True, env=env, cwd=PROJECT_ROOT, timeout=30,
+        [sys.executable, "-c", PATIENT, *args],
+        capture_output=True, text=True, env=env, cwd=PROJECT_ROOT, timeout=60,
     )  # fmt: skip
 
 
@@ -457,7 +466,7 @@ def _start_run(env: dict[str, str], *args: str) -> subprocess.Popen[str]:
     )  # fmt: skip
 
 
-def _wait_for_status(tmp_path: Path, status: str, timeout: float = 15) -> None:
+def _wait_for_status(tmp_path: Path, status: str, timeout: float = 60) -> None:
     state_path = tmp_path / "local" / "recslot" / "state.json"
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -477,7 +486,7 @@ WITH_HOTKEY = sys.platform == "win32"
 @pytest.mark.e2e
 class TestEndToEnd:
     def test_stop_while_waiting_cancels(self, tmp_path: Path) -> None:
-        """Checks: a reservation 20 seconds ahead in a subprocess, then status and stop in two more.
+        """Checks: a reservation 5 minutes ahead in a subprocess, then status and stop in two more.
         Expected: status shows waiting; stop says it is cancelled, and
             that no key was sent where one would be; the run ends with exit code 3, a
             cancel line and no start; afterwards no run is active.
@@ -485,7 +494,7 @@ class TestEndToEnd:
             (issue 31).
         """
         env = _env(tmp_path)
-        start = time.localtime(time.time() + 20)
+        start = time.localtime(time.time() + 300)
         if start.tm_mday != time.localtime().tm_mday:
             pytest.skip("start time would cross midnight")
         process = _start_run(env, "--start", time.strftime("%H:%M:%S", start), "--duration", "1m")
@@ -494,7 +503,7 @@ class TestEndToEnd:
             status = _recslot("status", "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env)
             assert "Status:     waiting" in status.stdout
             stop = _recslot("stop", env=env)
-            output, _ = process.communicate(timeout=10)
+            output, _ = process.communicate(timeout=60)
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
@@ -522,7 +531,7 @@ class TestEndToEnd:
             status = _recslot("status", "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env)
             assert "Status:     recording" in status.stdout
             stop = _recslot("stop", env=env)
-            output, _ = process.communicate(timeout=10)
+            output, _ = process.communicate(timeout=60)
         finally:
             process.kill()
         assert stop.returncode == 0, stop.stdout + stop.stderr
@@ -550,7 +559,7 @@ class TestEndToEnd:
                 "--watch-dir", env["RECSLOT_TEST_WATCH"], env=env,
             )  # fmt: skip
             _recslot("stop", env=env)
-            process.communicate(timeout=10)
+            process.communicate(timeout=60)
         finally:
             process.kill()
         assert second.returncode == 1

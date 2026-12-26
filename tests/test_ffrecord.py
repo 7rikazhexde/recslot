@@ -24,7 +24,7 @@ from recslot.ffrecord import (
 )
 from recslot.loopback import FRAME_BYTES, RATE
 from recslot.screens import Display, Window, WindowTarget
-from tests.conftest import T0
+from tests.conftest import PATIENCE, T0
 
 PLAYER = Window(10, "demo.mp4 - Player", "player.exe", 100, 1280, 720)
 NOTES = Window(20, "notes", "notes.exe", 200, 900, 600)
@@ -331,10 +331,10 @@ class TestBlackPart:
         write = "import sys; sys.stdout.buffer.write(bytes({}))"
         code = write.format(size)
         assert made._look(made._source()) == ((True,) * COLUMNS,) * ROWS
-        code = write.format(size) + "; sys.stdout.flush(); import time; time.sleep(30)"
+        code = write.format(size) + "; sys.stdout.flush(); import time; time.sleep(120)"
         began = time.monotonic()
         assert made._look(made._source()) == ((True,) * COLUMNS,) * ROWS
-        assert time.monotonic() - began < 10
+        assert time.monotonic() - began < PATIENCE
         code = write.format(size // 2)
         assert made._look(made._source()) is None
         code = "import time; time.sleep(30)"

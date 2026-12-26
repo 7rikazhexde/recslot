@@ -181,13 +181,13 @@ def test_in_a_terminal() -> None:
     )  # fmt: skip
     try:
         seen = b""
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 60
         while b"\x1b[J" not in seen and time.monotonic() < deadline:
             seen += os.read(ours, 4096)
         os.write(ours, b"\x1b[B\r")
         while b"chose B" not in seen and time.monotonic() < deadline:
             seen += os.read(ours, 4096)
-        assert process.wait(10) == 0
+        assert process.wait(60) == 0
         assert seen.index(b"\x1b[?7h\x1b[?25h\x1b[?1049l") < seen.index(b"chose B")
         assert termios.tcgetattr(theirs)[3] == before
     finally:
