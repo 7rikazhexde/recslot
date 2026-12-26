@@ -72,8 +72,8 @@ def numbered_uri(folder: Path) -> str | None:
 def with_link(text: str, path: Path | None, stream: TextIO) -> str:
     """``text``, as ``hide_home`` made it, with ``path`` in it as a link to its folder.
 
-    In Terminal of macOS, the address follows on a line of its own instead: one that is broken at
-    the edge of the window may not open.
+    In Terminal of macOS, the address follows on a line of its own instead: after a path on the same
+    line it did not open.
 
     Unchanged if ``stream`` is no terminal, so that no control sequence gets into a file.
     """
