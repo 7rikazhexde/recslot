@@ -168,7 +168,9 @@ class TestSystem:
             return 0 if "libx264" in command else 1
 
         info = VideoInfo("h264", 1920, 1080, 5.0)
-        cropper = Cropper(runner=run, echo=lambda text: None, prober=lambda path: info)
+        cropper = Cropper(
+            ffmpeg="ffmpeg", runner=run, echo=lambda text: None, prober=lambda path: info
+        )
         job = CropJob(tmp_path / "a.mp4", tmp_path / "b.mp4", CropRect(640, 360, 0, 0))
         assert cropper.run(job)
         assert len(commands) == 2 and "h264_nvenc" not in commands[1]
