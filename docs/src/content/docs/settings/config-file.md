@@ -27,7 +27,8 @@ For the other tables see [Recorder](#recorder),
 ```toml
 hotkey = "alt+f9"
 stop_hotkey = "alt+f9"
-watch_dir = "%USERPROFILE%\\Videos"   # used only if the NVIDIA App setting cannot be read
+# used only if the NVIDIA App setting cannot be read
+watch_dir = "%USERPROFILE%\\Videos"
 ```
 
 Supported hotkeys: modifiers `ctrl`, `alt`, `shift`, `win` combined with `f1`-`f24`, `a`-`z` or

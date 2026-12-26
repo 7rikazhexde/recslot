@@ -83,7 +83,7 @@ GUI と CLI の設定は共通です。
 
 **Windows の場合**：
 
-![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
+![録画中の recslot のウインドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
 
 **macOS の場合**：
 

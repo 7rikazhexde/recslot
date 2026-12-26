@@ -113,7 +113,7 @@ Windows の画面を録画するには、Windows 版の recslot を使ってく�
 | `xdg-desktop-portal-gtk` | GUI でファイルやフォルダを選ぶ画面。パスを直接入力する場合は不要 |
 | `fonts-noto-cjk` | GUI の日本語の表示。英語で使う場合は不要 |
 
-GUI は、Windows のウィンドウと並んで開きます。
+GUI は、Windows のウインドウと並んで開きます。
 動画のリンクを押すと、保存先のフォルダを Windows のエクスプローラーで開きます。
 
 ## CLI

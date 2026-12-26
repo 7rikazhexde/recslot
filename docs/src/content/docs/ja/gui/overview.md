@@ -8,7 +8,7 @@ title: GUI の使い方
 
 **Windows の場合**：
 
-![録画中の recslot のウィンドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
+![録画中の recslot のウインドウ。左にフォーム、右に残り時間と、録画と動画処理の一覧がある。](../../../../assets/screenshots/gui-ja.png)
 
 **macOS の場合**：
 
@@ -29,7 +29,7 @@ title: GUI の使い方
 - Windows の NVIDIA App の場合、すでに録画中の可能性があるときは、続行するかをダイアログで尋ねます。
 - 録画が途中で止まると、予約を終えて、止まった時刻を赤い字で表示します（[録画が途中で止まったとき](/recslot/ja/reference/notes/#録画が途中で止まったとき)を参照）。
 - 赤い字で出た理由は、右の×で消せます。
-- 録画中にウィンドウを閉じると、録画を止めてから閉じます。
+- 録画中にウインドウを閉じると、録画を止めてから閉じます。
 - 画面は日本語か英語で表示します（[表示言語](/recslot/ja/settings/config-file/#表示言語)を参照）。
   `recslot-gui --lang en` のように指定すると英語で開きます。
 
@@ -90,13 +90,13 @@ title: GUI の使い方
 
 ## ライトモードとダークモード
 
-ウィンドウは、初めは OS の設定に合わせて、ライトモードかダークモードで開きます。
+ウインドウは、初めは OS の設定に合わせて、ライトモードかダークモードで開きます。
 右上の月のボタンを押すと、ライトモードとダークモードを切り替えます。
 切り替えた結果は保存しないので、次に開いたときは OS の設定に合わせた表示に戻ります。
 
-![ライトモードの recslot のウィンドウ。](../../../../assets/screenshots/gui-light-ja.png)
+![ライトモードの recslot のウインドウ。](../../../../assets/screenshots/gui-light-ja.png)
 
-![ダークモードの recslot のウィンドウ。](../../../../assets/screenshots/gui-dark-ja.png)
+![ダークモードの recslot のウインドウ。](../../../../assets/screenshots/gui-dark-ja.png)
 
 ## 更新の確認
 
@@ -116,13 +116,13 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 
 ![「recslot について」の画面。バージョンとリンクがある。](../../../../assets/screenshots/about-ja.png)
 
-「バージョン情報」を押すと、recslot、Python、Flet、`PATH` にある `ffmpeg`、OS のバージョンを別のウィンドウに表示します。
+「バージョン情報」を押すと、recslot、Python、Flet、`PATH` にある `ffmpeg`、OS のバージョンを別のウインドウに表示します。
 「コピー」を押すと、すべてを文字としてコピーします。
 [不具合を報告する](/recslot/ja/reference/bug-report/)ときに貼り付けてください。
 
 **Windows の場合**：
 
-![「バージョン情報」のウィンドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
+![「バージョン情報」のウインドウ。「コピー」と「閉じる」のボタンがある。](../../../../assets/screenshots/versions-ja.png)
 
 **macOS の場合**：
 
@@ -143,7 +143,7 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 - **流れ**：残り時間が減って録画が始まり、10 秒後に止まります。そのあと、録画を移動先に移して crop処理と resize処理をし、一覧に「完了」と表示します。
 
 右上に一時的に出る四角は、NVIDIA App の録画の開始と停止の通知です。
-動画は、VLC と recslot のウィンドウの部分だけを切り出して並べたものです。
+動画は、VLC と recslot のウインドウの部分だけを切り出して並べたものです。
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/reserve-flow-ja.jpg" width="1280" height="674" src="/recslot/videos/reserve-flow-ja.mp4"></video>
 
@@ -153,7 +153,7 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 
 - **予約**：録画する範囲に、サンプル動画のウインドウを選びます。開始時刻を 24 秒後に、録画時間を 10 秒にします。移動先は `$HOME/Movies/clips` です。
 - **処理**：プリセット「player」（`1248:702:16:64`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、タイトルバーとウインドウの黒い角を除いた映像の部分です。
-- **流れ**：残り時間が減って録画が始まり、停止時刻に止まります。そのあと、録画を移動先に移して crop処理と resize処理をし、一覧に「完了」と表示します。
+- **流れ**：残り時間が減って録画が始まり、終了時刻に止まります。そのあと、録画を移動先に移して crop処理と resize処理をし、一覧に「完了」と表示します。
 
 録画中は、録画しているウインドウの左上に、macOS が画面共有のボタンを出します。
 動画は、サンプル動画と recslot のウインドウだけを写して並べたものです。
@@ -166,6 +166,6 @@ recslot のバージョンとライセンスを表示し、ドキュメント、
 
 - **予約**：録画する範囲を「ウインドウ」にします。開始時刻と、録画時間の 10 秒を指定して「予約を開始」を押し、Ubuntu のダイアログでサンプル動画のウインドウを選んで「共有」を押します。
 - **処理**：プリセット「player」（`1280:720:0:74`）で crop処理をし、幅 640 に resize処理をします。プリセットの範囲は、タイトルバーを除いた映像の部分です。
-- **流れ**：残り時間が減って録画が始まり、停止時刻に止まります。そのあと、crop処理と resize処理をし、一覧に「完了」と表示します。
+- **流れ**：残り時間が減って録画が始まり、終了時刻に止まります。そのあと、crop処理と resize処理をし、一覧に「完了」と表示します。
 
 <video controls muted playsinline preload="none" poster="/recslot/videos/linux-reserve-flow-ja.jpg" width="1280" height="670" src="/recslot/videos/linux-reserve-flow-ja.mp4"></video>
