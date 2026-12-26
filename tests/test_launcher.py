@@ -7,12 +7,14 @@ import plistlib
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from recslot import launcher, reveal
 from recslot.launcher import launcher_for
+from tests.conftest import PATIENCE
 
 
 @pytest.fixture
@@ -24,28 +26,31 @@ def video(tmp_path: Path) -> Path:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
-def test_shortcut(tmp_path: Path, video: Path) -> None:
-    """Checks: the shortcut for a video with special characters, read back by Windows, twice.
-    Expected: Python without a window runs reveal.py with the video; the same file both times.
+def test_shortcut(tmp_path: Path, video: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks: the shortcut for a video with special characters, opened as a terminal does, with a
+    script that writes down what it got instead of reveal.py; and the shortcut asked for twice.
+    Expected: the script gets the path of the video; the same file both times.
     Notes: Windows only.
     """
+    script, got = tmp_path / "script.py", tmp_path / "got.txt"
+    script.write_text(
+        "import os, sys\n"
+        "place = os.path.dirname(__file__)\n"
+        "with open(os.path.join(place, 'new.txt'), 'w', encoding='utf-8') as file:\n"
+        "    file.write(sys.argv[1])\n"
+        "os.replace(os.path.join(place, 'new.txt'), os.path.join(place, 'got.txt'))\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(reveal, "__file__", str(script))
     made = launcher_for(video, tmp_path / "links")
     assert made is not None and made.suffix == ".lnk"
-    code = (
-        "[Console]::OutputEncoding = [Text.Encoding]::UTF8;"
-        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:SHORTCUT);"
-        "$s.TargetPath; $s.Arguments"
-    )
-    shown = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", code],
-        env={**os.environ, "SHORTCUT": str(made)},
-        capture_output=True,
-        check=True,
-    ).stdout.decode("utf-8")
-    program, arguments = shown.split("\r\n")[:2]
-    assert Path(program).samefile(Path(sys.base_prefix) / "pythonw.exe")
-    assert arguments == f'-I -S "{reveal.__file__}" "{video}"'
     assert launcher_for(video, tmp_path / "links") == made
+    if sys.platform == "win32":
+        os.startfile(made)
+    deadline = time.monotonic() + PATIENCE
+    while not got.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert got.read_text(encoding="utf-8") == str(video)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
