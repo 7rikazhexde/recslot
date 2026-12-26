@@ -10,7 +10,8 @@ created: 2026-12-25
 
 A recording with ffmpeg on Windows lost its end when the picture stood still at the stop and the
 window changed while ffmpeg was ending (up to 1.5 s). A recording of 2 min 30 s was saved with 19 s.
-0.9.0 has this too. Only the still part at the end is lost; the pictures before it are kept.
+0.9.0 has this too; fixed in 0.10.0. Only the still part at the end is lost; the pictures before it
+are kept.
 
 ## Tasks
 
