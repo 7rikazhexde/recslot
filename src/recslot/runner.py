@@ -147,7 +147,6 @@ class RunOptions:
     crop_skipped: str = ""
     # What is recorded, for the log, when recslot records itself.
     capture: str = ""
-    show: bool = False  # the finished video is shown in its folder afterwards
 
 
 class Runner:
@@ -219,8 +218,6 @@ class Runner:
         self._unknown_reported = False
         # Where --output moved each recording, for the GUI's list.
         self.moved_files: dict[Path, Path] = {}
-        # The last video that was saved, moved or processed, for --show.
-        self.finished: Path | None = None
         # What went wrong when the outcome is FAILED or ENDED_EARLY, for the GUI to show.
         self.failure: str | None = None
 
@@ -553,7 +550,7 @@ class Runner:
         finally:
             if recorder.speaker_problem != before:
                 self._log.event("WARN", recorder.speaker_problem or "")
-        self.finished = self.recorded
+        self._store.remember_video(self.recorded)
         self._log.event("SAVED", f"{self.recorded} ({format_size(self.recorded)})", self.recorded)
 
     def _not_recorded(self, exc: CaptureError) -> Outcome:
@@ -600,17 +597,17 @@ class Runner:
                 t("notify.still_recording.title"),
                 t("notify.still_recording.body"),
             )
+        if self._direct is None:
+            # Only the recorder knows the name of its file.
+            new = list_videos(opts.watch_dir) - self._videos_before
+            if new:
+                self._store.remember_video(max(new, key=_changed_at))
         if opts.output_dir is not None:
             self._move_recordings(opts.watch_dir, opts.output_dir)
             if opts.crop is not None:
                 self._crop_sources = _unique(self._moved)
         elif opts.crop is not None:
             self._crop_sources = _unique(self._find_recordings(opts.watch_dir))
-            self.finished = next(reversed(self._crop_sources), self.finished)
-        elif opts.show and self._direct is None:
-            # Only the recorder knows the name of its file.
-            found = find_new_recordings(opts.watch_dir, self._videos_before, self._clock)
-            self.finished = next((path for path, _ in reversed(found.moved)), None)
 
     def _find_recordings(self, watch_dir: Path) -> list[Path]:
         result = find_new_recordings(watch_dir, self._videos_before, self._clock)
@@ -647,7 +644,7 @@ class Runner:
         plan = self.options.crop
         action = plan.action if plan is not None else t("crop.action.process")
         if result.ok:
-            self.finished = job.output
+            self._store.remember_video(job.output)
             self._log.event(
                 "CROP",
                 f"done: {job.output} ({format_size(job.output)}, {result.seconds:.1f} s)",
@@ -693,7 +690,7 @@ class Runner:
             else:
                 self._log.event("MOVE", f"{source} -> {destination}", destination)
             self._moved.append(destination)
-            self.finished = destination
+            self._store.remember_video(destination)
             self.moved_files[source] = destination
         for path in result.pending:
             self._warn(
@@ -1154,6 +1151,13 @@ def outcome_text(outcome: Outcome) -> str:
     """How the result of a recording is shown in the completion notification."""
     key = OUTCOME_KEYS.get(outcome)
     return t(key) if key else outcome.value
+
+
+def _changed_at(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:  # gone in the meantime
+        return 0.0
 
 
 def _unique(paths: list[Path]) -> list[Path]:

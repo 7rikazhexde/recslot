@@ -494,6 +494,7 @@ window = "window to record: a part of its title. Without a title, or if several 
 display = "number of the display to record with ffmpeg (default: the main one)"
 sound = "whether ffmpeg records the sound (default: yes)"
 windows = "list the windows and displays that can be recorded"
+show = "open the folder of the last finished video with the video selected (Linux: only the folder)"
 config = 'config file (default: %%APPDATA%%\recslot\config.toml)'
 lang = "display language (default: the RECSLOT_LANG environment variable, then language in config.toml, then the Windows display language)"
 run = "schedule an NVIDIA App recording and wait for it"
@@ -510,7 +511,6 @@ dry_run = "log instead of sending hotkeys"
 lead = "countdown length (default: {default})"
 margin = "send the start key this much earlier and the stop key this much later (seconds such as 2 or 1.5, or a duration such as 2s; default 0)"
 log_file = "also append log to a file"
-show = "at the end, open the folder with the finished video selected (Linux: only the folder)"
 no_notify = "do not send Discord notifications for this run"
 run_crop = "after recording, crop the new recordings with this preset from [crop.presets] in config.toml (in the background; with no presets registered, no crop is done), or 'auto' to detect the rectangle in each recording (see detect-crop)"
 run_resize_width = "after recording, resize the new recordings to this width, keeping the aspect ratio (alone or together with --crop, in one pass)"
@@ -777,6 +777,11 @@ keys = "↑↓ move   Enter choose   Esc cancel"
 number = "Number: "
 wrong = "Type a number from 1 to {count}"
 cancelled = "No window was chosen. Nothing is recorded"
+
+[cli.show]
+none = "No video to show yet: run, crop and resize remember the last one they make."
+no_folder = "The folder of the last video is gone: {path}"
+gone = "The video is gone, so only its folder was opened: {path}"
 
 [cli.windows]
 hidden = "minimized or on another desktop"

@@ -1,6 +1,7 @@
-"""Tests for --show, which opens the folder of the finished video with the video selected."""
+"""Tests for ``recslot show``, which opens the folder of the last finished video, and for what is
+remembered as that video.
+"""
 
-import io
 from pathlib import Path
 from typing import Any
 
@@ -9,10 +10,10 @@ import pytest
 from recslot import cli
 from recslot.config import Config
 from recslot.gui import session
-from recslot.runner import Runner
 from recslot.state import StateStore
-from tests.conftest import FakeClock, Harness
+from tests.conftest import Harness
 from tests.test_crop_after_recording import PLAN, FakeQueue, record_on_start, schedule
+from tests.test_runner_direct import Direct
 
 
 @pytest.fixture
@@ -24,75 +25,52 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 
 @pytest.mark.parametrize(
-    ("options", "expected"),
+    ("moved", "cropped", "expected"),
     [
-        ({"show": True}, "Videos/rec.mp4"),
-        ({}, None),
-        ({"output_dir": True}, "out/rec.mp4"),
-        ({"crop": True}, "Videos/rec_crop_resize.mp4"),
-        ({"output_dir": True, "crop": True}, "out/rec_crop_resize.mp4"),
+        (False, False, "Videos/rec.mp4"),
+        (True, False, "out/rec.mp4"),
+        (False, True, "Videos/rec_crop_resize.mp4"),
+        (True, True, "out/rec_crop_resize.mp4"),
     ],
 )
-def test_the_finished_video(
-    harness: Harness, tmp_path: Path, options: dict[str, Any], expected: str | None
+def test_what_a_run_remembers(
+    harness: Harness, tmp_path: Path, moved: bool, cropped: bool, expected: str
 ) -> None:
-    """Checks: a recording of NVIDIA App with --show, without, moved, processed, and both.
-    Expected: the last file made. Without an option recslot does not look for the file.
+    """Checks: a recording of NVIDIA App that stays where it is, is moved, processed, and both.
+    Expected: the last file made, not one that was there before.
     """
     videos = tmp_path / "Videos"
     videos.mkdir()
     (videos / "older.mp4").touch()
     record_on_start(harness, videos / "rec.mp4")
-    if "output_dir" in options:
-        options = {**options, "output_dir": tmp_path / "out"}
-    if "crop" in options:
-        options = {**options, "crop": PLAN, "crop_queue": FakeQueue()}
-    runner = harness.runner(schedule(), watch_dir=videos, **options)
+    options: dict[str, Any] = {"crop": PLAN, "crop_queue": FakeQueue()} if cropped else {}
+    output = tmp_path / "out" if moved else None
+    harness.runner(schedule(), watch_dir=videos, output_dir=output, **options).run()
+    assert harness.store.last_video() == tmp_path / expected
+
+
+def test_no_new_recording(harness: Harness, tmp_path: Path) -> None:
+    """Checks: a reservation after which there is no new file.
+    Expected: the video remembered before stays.
+    """
+    (tmp_path / "older.mp4").touch()
+    harness.store.remember_video(tmp_path / "before.mp4")
+    harness.runner(schedule(), watch_dir=tmp_path).run()
+    assert harness.store.last_video() == tmp_path / "before.mp4"
+
+
+def test_a_recording_of_recslot(harness: Harness, tmp_path: Path) -> None:
+    """Checks: a recording that recslot makes itself.
+    Expected: its file is remembered.
+    """
+    runner = Direct(harness, tmp_path).runner()
     runner.run()
-    assert runner.finished == (tmp_path / expected if expected else None)
+    assert harness.store.last_video() == runner.recorded
 
 
-@pytest.mark.parametrize("option", [["--show"], []])
-def test_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opened: list[Any], option: list[str]
-) -> None:
-    """Checks: run with and without --show, when a video was made.
-    Expected: Explorer selects the video; nothing is opened.
-    """
-    video = tmp_path / "a.mp4"
-    video.touch()
-    original = Runner.run
-
-    def run(self: Runner) -> Any:
-        outcome = original(self)
-        self.finished = video
-        return outcome
-
-    monkeypatch.setattr(Runner, "run", run)
-    args = cli.build_parser().parse_args(["run", "--now", "--duration", "1s", "--dry-run", *option])
-    store = StateStore(tmp_path / "state")
-    assert cli.cmd_run(args, Config(), clock=FakeClock(), store=store, stdout=io.StringIO()) == 0
-    assert opened == ([f'explorer /select,"{video}"'] if option else [])
-
-
-def test_no_file_manager(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Checks: showing a video where no file manager can be started.
-    Expected: a warning, and no error: the video is there all the same.
-    """
-
-    def start(command: Any) -> None:
-        raise OSError("no file manager")
-
-    monkeypatch.setattr(session, "start_file_manager", start)
-    cli._show(tmp_path / "a.mp4")
-    assert "no file manager" in capsys.readouterr().err
-
-
-def test_resize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opened: list[Any]) -> None:
-    """Checks: resize of a folder with two videos, where the second one fails, with --show.
-    Expected: the video that was made is selected.
+def test_resize_and_show(tmp_path: Path, opened: list[Any]) -> None:
+    """Checks: resize of two videos, where the second one fails, and then show.
+    Expected: Explorer selects the video that was made.
     """
 
     class Cropper:
@@ -101,8 +79,41 @@ def test_resize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opened: list[An
             job.output.touch()
             return job.source.name == "a.mp4"
 
+    videos = tmp_path / "videos"
+    videos.mkdir()
     for name in ("a.mp4", "b.mp4"):
-        (tmp_path / name).touch()
-    args = cli.build_parser().parse_args(["resize", str(tmp_path), "-w", "640", "--show"])
-    assert cli.cmd_resize(args, Config(), cropper=Cropper()) == cli.EXIT_ERROR  # type: ignore[arg-type]
-    assert opened == [f'explorer /select,"{tmp_path / "resized" / "a_resize.mp4"}"']
+        (videos / name).touch()
+    args = cli.build_parser().parse_args(["resize", str(videos), "-w", "640"])
+    cli.cmd_resize(args, Config(), cropper=Cropper())  # type: ignore[arg-type]
+    assert opened == []
+    assert cli.main(["show"]) == 0
+    assert opened == [f'explorer /select,"{videos / "resized" / "a_resize.mp4"}"']
+
+
+@pytest.mark.lang("en")
+def test_nothing_to_select(
+    tmp_path: Path, opened: list[Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Checks: show before any video was made, for a deleted video, and for a deleted folder.
+    Expected: an error each time; only the deleted video has a folder to open.
+    """
+    store = StateStore(tmp_path / "state")
+    assert cli.cmd_show(store=store) == cli.EXIT_ERROR
+    assert "No video to show yet" in capsys.readouterr().err
+    store.remember_video(tmp_path / "a.mp4")
+    assert cli.cmd_show(store=store) == cli.EXIT_ERROR
+    assert "The video is gone" in capsys.readouterr().err
+    store.remember_video(tmp_path / "missing" / "a.mp4")
+    assert cli.cmd_show(store=store) == cli.EXIT_ERROR
+    assert "The folder of the last video is gone" in capsys.readouterr().err
+    assert opened == [f'explorer "{tmp_path}"']
+
+
+def test_a_place_that_cannot_be_written(tmp_path: Path) -> None:
+    """Checks: remembering a video where the folder for it is a file.
+    Expected: no error, and nothing remembered: the recording goes on.
+    """
+    (tmp_path / "file").touch()
+    store = StateStore(tmp_path / "file")
+    store.remember_video(tmp_path / "a.mp4")
+    assert store.last_video() is None

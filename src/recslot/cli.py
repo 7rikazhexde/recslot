@@ -198,7 +198,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--margin", metavar="DURATION", help=_help("margin"))
     run.add_argument("--log-file", type=Path, metavar="PATH", help=_help("log_file"))
-    run.add_argument("--show", action="store_true", help=_help("show"))
     run.add_argument("--no-notify", action="store_true", help=_help("no_notify"))
     run.add_argument("--crop", metavar="PRESET|auto", help=_help("run_crop"))
     run.add_argument("--resize-width", type=int, metavar="PIXELS", help=_help("run_resize_width"))
@@ -249,6 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("windows", help=_help("windows"))
 
+    sub.add_parser("show", help=_help("show"))
+
     status = sub.add_parser("status", help=_help("status"))
     status.add_argument("--watch-dir", type=Path, metavar="PATH", help=_help("status_watch_dir"))
     return parser
@@ -273,7 +274,6 @@ def _add_encode_arguments(parser: argparse.ArgumentParser, folder: str) -> None:
     )
     parser.add_argument("--method", choices=METHODS, default="auto", help=_help("encode_method"))
     parser.add_argument("-y", "--overwrite", action="store_true", help=_help("overwrite"))
-    parser.add_argument("--show", action="store_true", help=_help("show"))
 
 
 # --------------------------------------------------------------------- helpers
@@ -494,7 +494,6 @@ def build_runner(
         crop=crop_plan,
         crop_skipped=crop_skipped,
         capture=capture_text,
-        show=args.show,
     )
     if crop_plan is not None and crop_queue is None:
         crop_queue = CropQueue()
@@ -647,8 +646,6 @@ def cmd_run(
             queue.wait(timeout=CANCEL_WAIT_SECONDS)
             return 130
         runner.close_notifications()
-    if args.show and runner.finished is not None:
-        _show(runner.finished)
     return outcome.exit_code
 
 
@@ -894,7 +891,6 @@ def _process(
     detect: bool = False,
 ) -> int:
     failed = 0
-    finished: Path | None = None
     for index, (source, output) in enumerate(pairs, start=1):
         prefix = f"[{index}/{len(pairs)}] " if len(pairs) > 1 else ""
         _echo(f"{prefix}{source} -> {output}")
@@ -908,28 +904,34 @@ def _process(
             failed += 1
             _print_err(t("cli.error.not_processed", path=source))
         else:
-            finished = output
+            StateStore().remember_video(output)
             _echo(t("cli.saved", path=output), link=output)
     if len(pairs) > 1:
         _echo(t("cli.finished", done=len(pairs) - failed, failed=failed))
-    if args.show and finished is not None:
-        _show(finished)
     return EXIT_ERROR if failed else 0
 
 
-def _show(video: Path) -> None:
-    """Open the folder of ``video`` with the video selected, as a click in the GUI does.
+def cmd_show(*, store: StateStore | None = None) -> int:
+    """Open the folder of the last finished video with the video selected, as the GUI does.
 
     On Linux only the folder is opened. The video itself is never opened.
     """
     from recslot.gui.session import reveal_command, start_file_manager  # needs no Flet
 
-    try:
-        command = reveal_command(str(video.absolute()))
-        if command is not None:
-            start_file_manager(command)
-    except OSError as exc:  # the video is there all the same
-        _print_err(t("cli.warning", error=exc))
+    video = (store or StateStore()).last_video()
+    if video is None:
+        _print_err(t("cli.show.none"))
+        return EXIT_ERROR
+    command = reveal_command(str(video))
+    if command is None:
+        _print_err(t("cli.show.no_folder", path=video))
+        return EXIT_ERROR
+    start_file_manager(command)
+    if video.is_file():
+        _echo(str(video))
+        return 0
+    _print_err(t("cli.show.gone", path=video))
+    return EXIT_ERROR
 
 
 def _describe_state(state: RunState, clock: Clock) -> str:
@@ -1020,6 +1022,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_detect_crop(args, config)
         if args.command == "windows":
             return cmd_windows()
+        if args.command == "show":
+            return cmd_show()
         if args.command == "gui":
             from recslot.gui import main as gui_main
 

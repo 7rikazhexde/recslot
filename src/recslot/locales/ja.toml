@@ -493,6 +493,7 @@ window = "録画するウインドウ。題名の一部を書く。題名なし�
 display = "ffmpeg で録画するディスプレイの番号（既定: メイン）"
 sound = "ffmpeg で音を録るかどうか（既定: 録る）"
 windows = "録画できるウインドウとディスプレイの一覧"
+show = "最後にできた動画を選んだ状態で、フォルダを開きます（Linux ではフォルダのみ）"
 config = '設定ファイル（既定: %%APPDATA%%\recslot\config.toml）'
 lang = "表示言語（既定: 環境変数 RECSLOT_LANG、config.toml の language、Windows の表示言語の順）"
 run = "NVIDIA App の録画を予約して、終わるまで待ちます"
@@ -509,7 +510,6 @@ dry_run = "ホットキーを送らずにログだけ出します"
 lead = "カウントダウンの長さ（既定: {default}）"
 margin = "開始キーをこの分だけ早く、停止キーをこの分だけ遅く送ります（2 や 1.5 のような秒数か、2s のような時間。既定 0）"
 log_file = "ログをファイルにも追記します"
-show = "終わったら、できた動画を選んだ状態でフォルダを開きます（Linux ではフォルダのみ）"
 no_notify = "この実行では Discord に通知しません"
 run_crop = "録画後に、config.toml の [crop.presets] のこのプリセットで新しい録画をクロップします（裏で実行。プリセットが 1 つもなければクロップしません）。auto なら録画ごとに範囲を解析します（detect-crop を参照）"
 run_resize_width = "録画後に、縦横比を保って新しい録画をこの幅にリサイズします（単独でも、--crop と一緒に 1 回でも処理できます）"
@@ -776,6 +776,11 @@ keys = "↑↓ 移動   Enter 決定   Esc 取り消し"
 number = "番号: "
 wrong = "1 から {count} までの番号を入力してください"
 cancelled = "ウインドウを選ばなかったので、録画しません"
+
+[cli.show]
+none = "表示できる動画がまだありません。run、crop、resize で動画を作ると表示できます。"
+no_folder = "最後にできた動画のフォルダが見つかりません: {path}"
+gone = "動画が見つからないため、フォルダのみ開きました: {path}"
 
 [cli.windows]
 hidden = "最小化中、または別のデスクトップ"
