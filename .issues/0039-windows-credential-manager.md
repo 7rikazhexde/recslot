@@ -27,5 +27,5 @@ program gets a copy of them, and any list of the variables shows them.
 - [x] Move or delete the values left in the environment variables
 - [x] Tests, one of them with the real Windows in CI
 - [x] Documentation (en/ja)
-- [ ] Try it on a Windows PC
+- [x] Try it on a Windows PC
 - [ ] New pictures of the settings screen on Windows
